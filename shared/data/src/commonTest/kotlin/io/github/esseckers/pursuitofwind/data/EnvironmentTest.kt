@@ -4,14 +4,16 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
-/** One build property moves the app from its in-app fake backend to a server. */
+/** A build always talks to a server; one without an address fails at the start and says so. */
 class EnvironmentTest {
     @Test
-    fun `a build without a server address runs on the fake backend`() {
-        assertEquals(Environment.Fake, Environment.of(null))
-        assertEquals(Environment.Fake, Environment.of(""))
-        assertEquals(Environment.Fake, Environment.of("  "))
+    fun `a build without a server address fails and says what is missing`() {
+        listOf(null, "", "  ").forEach { address ->
+            val failure = assertFailsWith<IllegalStateException>(address.toString()) { Environment.of(address) }
+            assertTrue("without a server address" in failure.message.orEmpty())
+        }
     }
 
     @Test

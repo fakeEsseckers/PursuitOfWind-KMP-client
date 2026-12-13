@@ -62,8 +62,8 @@ internal fun appModules(
     )
 
 /**
- * Starts Koin once per process with [platform] bindings, in [environment]: the in-app fake backend, which behaves like
- * a live server, or a real server when the build was given its base URL ([Environment.of]). From here on the
+ * Starts Koin once per process with [platform] bindings, in [environment]: the real server the build was given the
+ * base URL of ([Environment.of]); the in-app fake backend is for tests. From here on the
  * platform's background check follows the rider's choice ([AlertsSchedule]), also when the system started the process
  * without a screen, and the server is told the device's push token, if the device has one.
  */

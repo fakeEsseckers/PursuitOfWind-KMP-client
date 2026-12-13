@@ -29,7 +29,11 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      # With the repository variable API_BASE_URL set, the uploaded debug APK talks to that server; without it
+      # (or empty) check.sh builds it with a placeholder address.
       - name: Check
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
         run: ./scripts/check.sh
 
       - name: Upload debug APK

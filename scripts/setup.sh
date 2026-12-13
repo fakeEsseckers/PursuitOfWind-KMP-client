@@ -36,6 +36,28 @@ else
   fail "Android SDK not found. Install Android Studio or set ANDROID_HOME."
 fi
 
+# The server this build talks to: the app has no fake backend to fall back to, so a build needs an address.
+# An existing value is never overwritten.
+if grep -Eq '^[[:space:]]*pursuitofwind\.apiBaseUrl[[:space:]]*[=:][[:space:]]*[^[:space:]]' local.properties; then
+  ok "server address in local.properties"
+else
+  api_base_url="${API_BASE_URL:-}"
+  if [ -z "$api_base_url" ] && [ -t 0 ]; then
+    read -r -p "  Server address for this build, an origin such as https://api.example.com (empty to skip): " api_base_url || api_base_url=""
+  fi
+  api_base_url="$(printf '%s' "$api_base_url" | tr -d '[:space:]')"
+  if [ -n "$api_base_url" ] && ! printf '%s\n' "$api_base_url" | grep -Eq '^https?://[^/?#]+$'; then
+    warn "'$api_base_url' is not an origin (http:// or https:// and a host, no path): nothing was written. Run this script again with the right address."
+  elif [ -n "$api_base_url" ]; then
+    # local.properties may lack a final newline.
+    if [ -s local.properties ] && [ -n "$(tail -c1 local.properties)" ]; then printf '\n' >> local.properties; fi
+    printf 'pursuitofwind.apiBaseUrl=%s\n' "$api_base_url" >> local.properties
+    ok "wrote the server address to local.properties"
+  else
+    warn "No server address: ./gradlew :androidApp:assembleDebug will fail until there is one. Add pursuitofwind.apiBaseUrl=https://api.example.com to local.properties, pass -Ppursuitofwind.apiBaseUrl=..., or set API_BASE_URL, then run this script again."
+  fi
+fi
+
 if [ "$(uname)" = "Darwin" ]; then
   if xcode_version=$(xcodebuild -version 2>/dev/null | head -1); then ok "$xcode_version"; else warn "Xcode not found: iOS builds will not work. Install Xcode from the App Store and run it once."; fi
 else

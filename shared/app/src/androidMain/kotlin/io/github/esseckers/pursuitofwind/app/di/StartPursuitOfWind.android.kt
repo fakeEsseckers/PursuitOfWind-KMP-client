@@ -29,12 +29,12 @@ import org.maplibre.compose.map.MapUiOptions
 
 /**
  * Starts the app's dependency graph. Call from `Application.onCreate`, before any screen is shown. [apiBaseUrl] is the
- * origin of the server the build was made for (`https://api.example.com`); null or blank runs the app on its in-app
- * fake backend.
+ * origin of the server the build was made for (`https://api.example.com`); the app always talks to a server, so a
+ * blank or malformed address fails the start ([Environment.of]).
  */
 fun startPursuitOfWind(
     application: Application,
-    apiBaseUrl: String? = null,
+    apiBaseUrl: String,
 ) {
     startKoinOnce(
         environment = Environment.of(apiBaseUrl),
