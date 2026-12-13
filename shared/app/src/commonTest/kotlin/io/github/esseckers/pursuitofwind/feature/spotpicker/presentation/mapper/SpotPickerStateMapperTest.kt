@@ -9,6 +9,7 @@ import io.github.esseckers.pursuitofwind.core.ui.DEFAULT_SPOT_DRIVE_MINUTES
 import io.github.esseckers.pursuitofwind.core.ui.SPOT_DRIVE_STEPS
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
+import io.github.esseckers.pursuitofwind.data.model.MySpot
 import io.github.esseckers.pursuitofwind.feature.spotpicker.CATALOG
 import io.github.esseckers.pursuitofwind.feature.spotpicker.FETCHED_AT
 import io.github.esseckers.pursuitofwind.feature.spotpicker.domain.entity.SpotChangeEntity
@@ -21,6 +22,7 @@ import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.S
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.preview.SpotPickerPreviewData.dune
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.preview.SpotPickerPreviewData.nordstrand
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.preview.SpotPickerPreviewData.saltLagoon
+import io.github.esseckers.pursuitofwind.feature.spotpicker.snapshot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,6 +30,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
@@ -46,6 +49,51 @@ class SpotPickerStateMapperTest {
         assertEquals(DEFAULT_SPOT_DRIVE_MINUTES.minutes, spots.first().drive)
         assertEquals(1, state.selectedCount)
         assertFalse(state.hasChanges)
+    }
+
+    private fun capped(
+        maxDrive: Duration?,
+        vararg mySpots: MySpot,
+    ) = SpotPickerInputs(snapshot = snapshot(*mySpots).copy(maxDrive = maxDrive))
+
+    @Test
+    fun `a rider who drives at most half an hour sees new spots at that drive and followed spots as they are`() {
+        val spots = (SpotPickerStateMapper.map(capped(30.minutes, following(nordstrand, 2.hours))).content as Content.Ready).spots
+
+        assertEquals(30.minutes, spots.single { it.id == dune.id }.drive)
+        assertEquals(30.minutes, spots.single { it.id == saltLagoon.id }.drive)
+        assertEquals(2.hours, spots.single { it.id == nordstrand.id }.drive)
+    }
+
+    @Test
+    fun `a rider whose longest drive is zero sees new spots at no drive`() {
+        val spots = (SpotPickerStateMapper.map(capped(Duration.ZERO)).content as Content.Ready).spots
+
+        assertEquals(listOf(Duration.ZERO), spots.map { it.drive }.distinct())
+    }
+
+    @Test
+    fun `a rider who drives more than an hour or has no profile yet gets the usual drive`() {
+        val long = (SpotPickerStateMapper.map(capped(3.hours)).content as Content.Ready).spots
+        val unknown = (SpotPickerStateMapper.map(capped(null)).content as Content.Ready).spots
+
+        assertEquals(listOf(DEFAULT_SPOT_DRIVE_MINUTES.minutes), long.map { it.drive }.distinct())
+        assertEquals(listOf(DEFAULT_SPOT_DRIVE_MINUTES.minutes), unknown.map { it.drive }.distinct())
+    }
+
+    @Test
+    fun `done follows a newly chosen spot at the capped drive and keeps a drive set by hand`() {
+        val toggled =
+            capped(30.minutes).let {
+                it.copy(
+                    choices =
+                        mapOf(saltLagoon.id to SpotPickerStateMapper.choiceOf(it, saltLagoon.id).copy(selected = true)),
+                )
+            }
+        val byHand = capped(30.minutes).copy(choices = mapOf(dune.id to SpotChoice(selected = true, driveMinutes = 90)))
+
+        assertEquals(listOf(SpotChangeEntity(saltLagoon.id, 30.minutes, favorite = true)), SpotPickerStateMapper.map(toggled).changes)
+        assertEquals(listOf(SpotChangeEntity(dune.id, 90.minutes, favorite = true)), SpotPickerStateMapper.map(byHand).changes)
     }
 
     @Test

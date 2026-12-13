@@ -23,10 +23,12 @@ import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.model.MySpot
 import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.data.repository.AccountRepository
+import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
 import io.github.esseckers.pursuitofwind.engine.model.Bearing
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
+import io.github.esseckers.pursuitofwind.feature.spotdetail.alex
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapEffect
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapIntent
@@ -154,6 +156,40 @@ class SpotMapViewModelTest {
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) { assertEquals(SpotMapEffect.Finished, awaitItem()) }
 
             assertEquals(listOf(Triple(saltLagoon, 45.minutes, true)), mySpots().map { Triple(it.spot.id, it.drive, it.favorite) })
+        }
+
+    @Test
+    fun `a rider who drives at most half an hour follows a tapped spot at that drive`() =
+        runTest(dispatcher) {
+            koin.get<ProfileRepository>().save(alex().let { it.copy(rider = it.rider.copy(maxDrive = 30.minutes)) }).value()
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitLoaded()
+                viewModel.onIntent(SpotMapIntent.SelectSpot(saltLagoon))
+                viewModel.onIntent(SpotMapIntent.Follow)
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) { assertEquals(SpotMapEffect.Finished, awaitItem()) }
+            assertEquals(listOf(30.minutes), mySpots().map { it.drive })
+        }
+
+    @Test
+    fun `a rider who drives at most half an hour adds a placed spot at that drive`() =
+        runTest(dispatcher) {
+            koin.get<ProfileRepository>().save(alex().let { it.copy(rider = it.rider.copy(maxDrive = 30.minutes)) }).value()
+            val adding = viewModel()
+            adding.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitLoaded()
+                adding.onIntent(SpotMapIntent.LongPress(beach))
+                adding.onIntent(SpotMapIntent.Tap(westOfBeach))
+                adding.onIntent(SpotMapIntent.Rename("Sand Spit"))
+                adding.onIntent(SpotMapIntent.Save)
+                cancelAndIgnoreRemainingEvents()
+            }
+            adding.effects.test(timeout = TURBINE_TIMEOUT) { assertEquals(SpotMapEffect.Finished, awaitItem()) }
+
+            val added = catalog().single { it.name == "Sand Spit" }
+            assertEquals(30.minutes, mySpots().single { it.spot.id == added.id }.drive)
         }
 
     @Test

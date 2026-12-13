@@ -6,6 +6,7 @@ import io.github.esseckers.pursuitofwind.core.map.SpotMarkerUi
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNoticeMapper
 import io.github.esseckers.pursuitofwind.core.ui.DEFAULT_SPOT_DRIVE_MINUTES
 import io.github.esseckers.pursuitofwind.core.ui.SPOT_DRIVE_STEPS
+import io.github.esseckers.pursuitofwind.core.ui.assumedSpotDrive
 import io.github.esseckers.pursuitofwind.core.ui.coordinatesText
 import io.github.esseckers.pursuitofwind.core.ui.message
 import io.github.esseckers.pursuitofwind.data.model.Spot
@@ -54,7 +55,11 @@ internal object SpotPickerStateMapper {
         )
     }
 
-    /** The rider's choice for [spotId]: their edit, else how it is followed, else not chosen with the default drive. */
+    /**
+     * The rider's choice for [spotId]: their edit, else how it is followed, else not chosen with the default drive,
+     * capped at the profile's longest drive once it is known (the snapshot carries it, so the rows never show the bare
+     * default first).
+     */
     fun choiceOf(
         inputs: SpotPickerInputs,
         spotId: SpotId,
@@ -64,9 +69,15 @@ internal object SpotPickerStateMapper {
         return if (mine != null) {
             SpotChoice(selected = mine.favorite, driveMinutes = mine.drive.inWholeMinutes.toInt())
         } else {
-            SpotChoice(selected = false, driveMinutes = DEFAULT_SPOT_DRIVE_MINUTES)
+            SpotChoice(selected = false, driveMinutes = newSpotDrive(inputs))
         }
     }
+
+    private fun newSpotDrive(inputs: SpotPickerInputs): Int =
+        inputs.snapshot
+            ?.maxDrive
+            ?.let { assumedSpotDrive(it).inWholeMinutes.toInt() }
+            ?: DEFAULT_SPOT_DRIVE_MINUTES
 
     /**
      * What "Done" saves, in the order the picker lists the spots: every spot whose choice differs from how it is

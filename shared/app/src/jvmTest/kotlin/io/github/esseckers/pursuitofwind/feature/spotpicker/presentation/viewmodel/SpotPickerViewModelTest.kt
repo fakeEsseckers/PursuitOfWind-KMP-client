@@ -19,10 +19,12 @@ import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
 import io.github.esseckers.pursuitofwind.data.fake.NetworkMode
 import io.github.esseckers.pursuitofwind.data.model.MySpot
+import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
+import io.github.esseckers.pursuitofwind.feature.spotdetail.alex
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.PickSpotUi
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerEffect
@@ -118,6 +120,36 @@ class SpotPickerViewModelTest {
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) { assertEquals(SpotPickerEffect.Finished, awaitItem()) }
 
             assertEquals(listOf(Triple(saltLagoon, 75.minutes, true)), mySpots().map { Triple(it.spot.id, it.drive, it.favorite) })
+        }
+
+    @Test
+    fun `a rider who drives at most half an hour sees and follows a chosen spot at that drive`() =
+        runTest(dispatcher) {
+            koin.get<ProfileRepository>().save(alex().let { it.copy(rider = it.rider.copy(maxDrive = 30.minutes)) }).value()
+            spots.follow(NORDSTRAND, 2.hours, favorite = true).value()
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                val ready = awaitReady()
+                assertEquals(
+                    listOf(30.minutes),
+                    ready
+                        .spots()
+                        .filter { !it.selected }
+                        .map { it.drive }
+                        .distinct(),
+                )
+                assertEquals(2.hours, ready.spots().single { it.selected }.drive)
+
+                viewModel.onIntent(SpotPickerIntent.Toggle(saltLagoon))
+                viewModel.onIntent(SpotPickerIntent.Done)
+                awaitState { !it.saving && !it.hasChanges && it.selectedCount == 2 }
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertEquals(
+                listOf(Triple(NORDSTRAND, 2.hours, true), Triple(saltLagoon, 30.minutes, true)),
+                mySpots().map { Triple(it.spot.id, it.drive, it.favorite) }.sortedBy { it.second }.reversed(),
+            )
         }
 
     @Test

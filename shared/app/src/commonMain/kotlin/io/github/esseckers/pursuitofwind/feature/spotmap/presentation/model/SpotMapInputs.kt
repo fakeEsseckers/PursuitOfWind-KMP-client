@@ -21,7 +21,9 @@ import io.github.esseckers.pursuitofwind.feature.spotmap.domain.entity.SpotMapSn
  * @property draft the spot being placed or changed: its pin, water and name.
  * @property selected the spot whose marker the rider tapped.
  * @property nearbyDismissed the rider wants a new spot at the pin although one is near it.
- * @property driveMinutes the drive to follow a new or selected spot with.
+ * @property driveMinutes the drive to follow a new or selected spot with: the default capped at the profile's longest
+ *   drive once that is known.
+ * @property driveChosen the rider set the drive, or it is the one of a followed spot: the profile no longer changes it.
  * @property baseMapFailed the base map could not load: without it the map shows nothing, not even the spots.
  * @property baseMapAttempt how many times the rider asked to load the base map again.
  * @property location the rider's own position on the map: whether it shows, where the camera goes, and what to tell.
@@ -36,6 +38,7 @@ internal data class SpotMapInputs(
     val selected: SpotId? = null,
     val nearbyDismissed: Boolean = false,
     val driveMinutes: Int = DEFAULT_SPOT_DRIVE_MINUTES,
+    val driveChosen: Boolean = false,
     val saving: Boolean = false,
     val saveError: AppError? = null,
     val baseMapFailed: Boolean = false,
