@@ -5,7 +5,7 @@ description: Contract-first workflow for the Pursuit Of Wind API — editing api
 
 # API contract workflow
 
-`api/openapi.yaml` (OpenAPI 3.1) is the single source of truth. The client, the in-app fake server and the future Ktor server all conform to it.
+`api/openapi.yaml` (OpenAPI 3.1) is the single source of truth. The client, the fake server the tests use and the Ktor server (a separate repository) all conform to it.
 
 ## Order of changes (never skip a step)
 

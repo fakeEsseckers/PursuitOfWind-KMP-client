@@ -4,17 +4,17 @@
 
 Kitesurfers who live hours from the water lose whole days to forecasts that looked fine on paper. Pursuit Of Wind turns the raw forecast into one answer — *go or no-go, when, where, with which kite and when to leave* — and shows who from your crew is driving with free seats.
 
-> **Status:** client phase. The decision engine, the API contract, the in-app fake backend, the data layer, onboarding with the profile and the spot picker, the app language, the Today screen, the Spots tab and the Crew tab (hidden for now), the spot's hourly wind chart and Android notifications about new session windows are done; iOS notifications are next. See the [roadmap](#roadmap).
+> **Status:** client phase. The decision engine, the API contract, the data layer, a server that implements it (separate repository), onboarding with the profile and the spot picker, the app language, the Today screen, the Spots tab and the Crew tab (hidden for now), the spot's hourly wind chart and Android notifications about new session windows are done; iOS notifications are next. See the [roadmap](#roadmap).
 
 ## What is in this repository
 
-A Kotlin Multiplatform client for Android and iOS with a shared Compose Multiplatform UI. The backend is a separate project; until it exists, the app runs against an in-app fake backend that implements the same API contract.
+A Kotlin Multiplatform client for Android and iOS with a shared Compose Multiplatform UI. The backend is a separate project, [`PursuitOfWind-backend`](https://github.com/fakeEsseckers/PursuitOfWind-backend) (Ktor on PostgreSQL), which implements the same API contract and uses the engine and the contract from here as Maven artifacts. Every build of the app talks to a server; the address is given to the build and is not in this repository ([ADR 0018](docs/adr/0018-every-build-talks-to-a-server.md)). An in-app fake backend remains for automated tests.
 
 ```mermaid
 graph LR
     androidApp --> app[":shared:app<br/>UI, presentation, DI"]
     iosApp["iosApp (Xcode)"] --> app
-    app --> data[":shared:data<br/>network, fake backend, storage"]
+    app --> data[":shared:data<br/>network, storage, test fake"]
     data --> engine[":shared:windengine<br/>decision engine"]
     data --> contract[":shared:contract<br/>API DTOs"]
 ```
@@ -23,7 +23,7 @@ graph LR
 | --- | --- | --- |
 | `:shared:windengine` | Android, iOS, JVM | Pure-Kotlin decision engine: verdicts, session windows, kite size, day decisions. Reused by the server. |
 | `:shared:contract` | Android, iOS, JVM | DTOs mirroring [`api/openapi.yaml`](api/openapi.yaml). Reused by the server. |
-| `:shared:data` | Android, iOS, JVM | Ktor client, offline cache (Room 3, DataStore), repositories, secure token storage, in-app fake backend. |
+| `:shared:data` | Android, iOS, JVM | Ktor client, offline cache (Room 3, DataStore), repositories, secure token storage. Also holds the fake backend that the tests use. |
 | `:testing:openapi` | JVM, tests only | Validates requests and responses against [`api/openapi.yaml`](api/openapi.yaml). |
 | `:shared:app` | Android, iOS (JVM for tests) | Compose Multiplatform UI in feature packages with MVI, the design system, navigation, DI. Exported to iOS as `PursuitOfWindKit`. |
 | `:androidApp` | Android | Android entry point and manifest. |
@@ -39,15 +39,17 @@ The rules, thresholds and formulas are in [`docs/domain-rules.md`](docs/domain-r
 
 ## API contract
 
-[`api/openapi.yaml`](api/openapi.yaml) (OpenAPI 3.1) is the single source of truth for the client, the in-app fake server and the future backend: anonymous auth, rider profile, spots, hourly forecasts per weather model, crews, rides with seats, and a crew event feed. Errors are `application/problem+json` with a machine-readable code; mutations accept an `Idempotency-Key`.
+[`api/openapi.yaml`](api/openapi.yaml) (OpenAPI 3.1) is the single source of truth for the client, the server and the fake backend the tests use: anonymous auth, rider profile, spots, hourly forecasts per weather model, crews, rides with seats, and a crew event feed. Errors are `application/problem+json` with a machine-readable code; mutations accept an `Idempotency-Key`.
 
 Contract tests in `:shared:contract` parse the spec, check its conventions (operation ids, `401` on authenticated calls, `Idempotency-Key` on mutations, problem bodies for every error), validate every example against its schema, and require each schema and its DTO to have exactly the same fields, required fields and types. The shared route table `ApiRoute` is checked against the spec too. Changes are logged in [`api/CHANGELOG.md`](api/CHANGELOG.md).
 
-## Fake backend
+## Fake backend (tests only)
 
-Until the server exists, the app talks to `FakePursuitOfWindServer`: an in-process Ktor engine that implements every operation of the contract with in-memory state — anonymous sign-in with rotating refresh tokens, profiles, a spot catalog with cursor paging that riders add spots to, generated forecasts for three weather models at any place, crews with invite codes, rides with seat counting and versions, a crew feed with paging and `410 FEED_RESET`, and `Idempotency-Key` replay. The app's real HTTP client runs against it, so moving to the real backend means a different engine and base URL ([ADR 0005](docs/adr/0005-contract-first-api-with-in-app-fake-backend.md)).
+The app never runs on it: `Environment.of(baseUrl)` throws on a missing address, and no entry point can choose `Environment.Fake` ([ADR 0018](docs/adr/0018-every-build-talks-to-a-server.md)). Its code is still compiled into the app, but nothing turns it on. About 1,700 tests stand on it (the data layer, the ViewModels and screens through `testGraph(...)`, the contract tests), with no fake repositories.
 
-It behaves like a live server: every forecast request is a new model run that moves the wind a little — less for the next hours, more three days out — so pulling to refresh always brings a slightly different forecast. There is no separate demo mode ([ADR 0010](docs/adr/0010-live-fake-backend-instead-of-demo-mode.md)).
+`FakePursuitOfWindServer` is an in-process Ktor engine that implements every operation of the contract with in-memory state — anonymous sign-in with rotating refresh tokens, profiles, a spot catalog with cursor paging that riders add spots to, generated forecasts for three weather models at any place, crews with invite codes, rides with seat counting and versions, a crew feed with paging and `410 FEED_RESET`, and `Idempotency-Key` replay. The app's real HTTP client runs against it in tests, so the real backend is a different engine and base URL ([ADR 0005](docs/adr/0005-contract-first-api-with-in-app-fake-backend.md)).
+
+It behaves like a live server: every forecast request is a new model run that moves the wind a little — less for the next hours, more three days out — so tests meet data that changes under them. There is no demo mode ([ADR 0010](docs/adr/0010-live-fake-backend-instead-of-demo-mode.md)).
 
 The Weekend Crew's members act on their own, as people in a crew do. Every one to three minutes of the server's clock one of them may take a free seat, offer a ride to a spot where the decision engine finds a GO window for them, or now and then give up a seat (`MemberActivity`). When a rider goes for the last free seat of a car, a member sometimes gets it first, so the app meets the `409 SEATS_FULL` race it is built to handle.
 
@@ -62,7 +64,7 @@ Screens read from a local cache and never wait for the network: repositories exp
 - **Retries:** reads, and writes that carry an `Idempotency-Key`, are retried with exponential back-off that honors `Retry-After`; every user action gets its own key, so a retry is never applied twice.
 - **Crew updates:** rides carry a server `version`, and the cache only moves a ride forward. The crew feed is replayed from the last applied event; when the server resets it (`410 FEED_RESET`) the crew is loaded again.
 - **Optimistic seats:** taking or releasing a seat shows the result at once and is rolled back, with the server's state, if the server says no (for example `409 SEATS_FULL`).
-- **Isolation:** each environment (fake backend, real server) has its own database, settings and secure store. With the fake backend no data leaves the device.
+- **Isolation:** each environment (real server, and the fake backend in tests) has its own database, settings and secure store. A build made before ADR 0018 on the fake backend kept its data under another name; it stays unused, so remove that app once before installing a new build.
 
 Platform services (notifications, the location permission, the background check, share sheet, clipboard) are interfaces in `:shared:app`; the Android implementations sit in its `androidMain` and are bound in Koin. Links into the app (`pursuitofwind://invite/…`, `pursuitofwind://spot/…`) are read by common code; `:androidApp` only hands them over from its activity.
 
@@ -124,7 +126,7 @@ The first screen answers "go?" for today and the next two days, across the rider
 
 Each screen is a feature package with `domain`, `data`, `presentation` and `di` layers, and its ViewModel follows MVI: intents and incoming data become results, a pure reducer folds them into the state the view renders ([ADR 0008](docs/adr/0008-mvi-presentation-in-feature-packages.md)).
 
-The screen is tested on the desktop JVM without an emulator: its ViewModel against the real data layer (fake backend, Room, DataStore), and the UI with Compose UI tests.
+The screen is tested on the desktop JVM without an emulator: its ViewModel against the real data layer (the fake backend, Room, DataStore), and the UI with Compose UI tests.
 
 ## Spot detail
 
@@ -142,17 +144,17 @@ Screens are connected with Navigation 3 in one place, `app.navigation`. The back
 
 ## Notifications
 
-The app can tell the rider about a new session window while it is closed. There is no server yet, so the phone checks by itself.
+The app can tell the rider about a new session window while it is closed. The server does not send pushes yet, so the phone checks by itself.
 
 - **What the rider sees:** one notification per GO day. The title names the day and the spot. The text gives the riding time in the spot's local time, the kite, and the time to leave in the rider's time zone, as the Today card does. It is in the language picked for the app. Tapping it opens that spot's forecast at that day.
 - **Switch:** in the profile, off by default. The system asks for notification permission only when the rider turns the switch on. The switch shows what the rider wants and can always be turned off again; if the system does not show the app's notifications, the profile says so and offers the system's settings, and the choice is stored once notifications are allowed.
 - **How it works:** the check is common code. It fetches the forecasts of the favorite spots, decides today and the next two days with the same rule as Today, and announces each GO day that is news. A window counts as the announced one when spot, local date and time overlap, and a day is news only when none of its windows was announced, so a forecast that moves the start by an hour, or ranks another favorite first, announces nothing again. A favorite whose forecast cannot be fetched is left out of that check; for a lost connection or a 5xx the check also asks the scheduler to try again.
 - **Android:** WorkManager runs the check once an hour, only with a network connection, with exponential backoff. The schedule follows the stored choice and is put right every time the app's process starts. Turning off the app's notifications, or just their category, in the system's settings shows in the profile as blocked.
-- **Limits:** local notifications only. A check runs at best once an hour; Doze and battery optimisation decide when it really runs. A notification is not withdrawn when a later forecast changes its mind. Nothing is announced while notifications are blocked. In this phase the fake backend lives in the app's process and forgets the rider when the process ends, so hourly alerts last only while the process lives; a real server does not have this limit. On iOS the profile does not offer the switch yet: the real implementation (`BGTaskScheduler`, `UNUserNotificationCenter`) is the next change, and iOS background refresh will be best effort. When the server exists it will send pushes; whether the local check stays as a fallback is undecided ([ADR 0011](docs/adr/0011-local-notifications-until-the-server-exists.md)).
+- **Limits:** local notifications only. A check runs at best once an hour; Doze and battery optimisation decide when it really runs. A notification is not withdrawn when a later forecast changes its mind. Nothing is announced while notifications are blocked. On iOS the profile does not offer the switch yet: the real implementation (`BGTaskScheduler`, `UNUserNotificationCenter`) is the next change, and iOS background refresh will be best effort. When the server sends pushes, whether the local check stays as a fallback is undecided ([ADR 0011](docs/adr/0011-local-notifications-until-the-server-exists.md)).
 
 Like the verdicts they repeat, notifications support a decision and are not safety advice.
 
-The rule and the check are tested without a device: the rule as plain unit tests, the check on the real data layer and the fake backend with recording doubles for the notifier, permission and scheduler.
+The rule and the check are tested without a device: the rule as plain unit tests, the check on the real data layer and the test fake backend with recording doubles for the notifier, permission and scheduler.
 
 ## Build and run
 
@@ -161,26 +163,33 @@ Requirements: JDK 21, Android Studio with the Android SDK (API 37), and Xcode 26
 Xcode builds the shared framework by running Gradle from a build phase with a minimal environment. If Xcode cannot find Java, set `JAVA_HOME` or install a JDK that `/usr/libexec/java_home` can see; the build phase also looks for SDKMAN's current JDK and Android Studio's bundled runtime.
 
 ```bash
-./scripts/setup.sh                      # checks the toolchain, writes local.properties
+./scripts/setup.sh                      # checks the toolchain, asks for the server address, writes local.properties
 ./scripts/check.sh                      # what CI runs: ktlint, detekt, Lint, tests, module rules, coverage, debug APK
-./gradlew :androidApp:installDebug      # run on a connected device or emulator
+./gradlew :androidApp:installDebug      # run on a connected device or emulator, against that address
 open iosApp/iosApp.xcodeproj            # then Run on an iOS simulator
 ```
 
-### Against a server
+### The server address
 
-A build runs on the in-app fake backend unless it is given the origin of a server that implements [`api/openapi.yaml`](api/openapi.yaml):
+Every build of the app needs the origin of a server that implements [`api/openapi.yaml`](api/openapi.yaml). It is an origin (`https://api.example.com`), without a path, and it is not kept in the repository. On Android the build takes the first of these:
+
+1. `-Ppursuitofwind.apiBaseUrl=<origin>` on the Gradle command line;
+2. the key `pursuitofwind.apiBaseUrl` in the git-ignored `local.properties`, which `./scripts/setup.sh` writes once (it asks, or takes `$API_BASE_URL`, and never overwrites a value);
+3. the environment variable `API_BASE_URL`.
 
 ```bash
+./scripts/setup.sh                                                                      # once; then installDebug needs no parameter
 ./gradlew :androidApp:installDebug -Ppursuitofwind.apiBaseUrl=http://10.0.2.2:8080    # a server on this machine, from an emulator
 ./gradlew :androidApp:installDebug -Ppursuitofwind.apiBaseUrl=https://api.example.com
 ```
 
-The address is an origin, without a path. Debug builds alone allow plain HTTP, and only to the developer's machine (`10.0.2.2`, `localhost`); everything else is HTTPS. A server build keeps its data apart from the fake backend's, so switching back and forth mixes nothing. On iOS the same address goes into `API_BASE_URL` in `iosApp/Configuration/Config.xcconfig` (written as `https:/$()/api.example.com`, because `//` starts a comment there); the app reads it from `Info.plist`. The server will send pushes; the app's seam for the device's token is `PushTokenSource`, which no platform fills yet.
+The address is resolved when the app's `BuildConfig` is generated, so tasks that do not build the app (`./gradlew :shared:data:jvmTest`, publishing the artifacts) need none. A build of the app without one fails with a message that names the three ways, and an address that is not an origin fails the build. `./scripts/check.sh` builds the debug APK with the placeholder `https://api.example.invalid` when it finds no address, and says so; that APK is not for installing.
+
+Debug builds alone allow plain HTTP, and only to the developer's machine (`10.0.2.2`, `localhost`); everything else is HTTPS. On iOS the address is `API_BASE_URL` in the git-ignored `iosApp/Configuration/Config.local.xcconfig` (written as `https:/$()/api.example.com`, because `//` starts a comment there); `setup.sh` copies it there from `local.properties`, and the app reads it from `Info.plist`. A first Run Script phase in the Xcode project stops the build with an error while it is empty, and the app's start fails the same way as a backstop. That half was written without Xcode and has not been built or run yet. The server will send pushes; the app's seam for the device's token is `PushTokenSource`, which no platform fills yet.
 
 ### Releases
 
-A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full check, then the engine and the contract are published as Maven artifacts for the server ([ADR 0012](docs/adr/0012-sharing-the-engine-and-the-contract-with-the-server.md)), and a GitHub Release gets the Android APK and the `openapi.yaml` of that tag. Release builds shrink with R8. The key comes from repository secrets; without them the APK is built unsigned. With the repository variable `API_BASE_URL` set, the build talks to that server and an App Bundle for Google Play is built too. The same build runs locally with [`scripts/build-release-apk.sh`](scripts/build-release-apk.sh).
+A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full check, then the engine and the contract are published as Maven artifacts for the server ([ADR 0012](docs/adr/0012-sharing-the-engine-and-the-contract-with-the-server.md)), and a GitHub Release gets the Android APK and the `openapi.yaml` of that tag. Release builds shrink with R8. The key comes from repository secrets; without them the APK is built unsigned. The repository variable `API_BASE_URL` is required: without it the release does not build. The App Bundle for Google Play is always built too. The same build runs locally with [`scripts/build-release-apk.sh`](scripts/build-release-apk.sh).
 
 ## Engineering decisions
 
@@ -195,7 +204,7 @@ A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full che
 | [0007](docs/adr/0007-koin-for-dependency-injection.md) | Koin for dependency injection |
 | [0008](docs/adr/0008-mvi-presentation-in-feature-packages.md) | MVI presentation in feature packages |
 | [0009](docs/adr/0009-navigation-3.md) | Navigation 3 for moving between screens |
-| [0010](docs/adr/0010-live-fake-backend-instead-of-demo-mode.md) | A live fake backend instead of a demo mode |
+| [0010](docs/adr/0010-live-fake-backend-instead-of-demo-mode.md) | A live fake backend instead of a demo mode (for tests since 0018) |
 | [0011](docs/adr/0011-local-notifications-until-the-server-exists.md) | Local notifications until the server exists |
 | [0012](docs/adr/0012-sharing-the-engine-and-the-contract-with-the-server.md) | Sharing the engine and the contract with the server |
 | [0013](docs/adr/0013-riders-add-spots-on-a-map.md) | Riders add spots on a map |
@@ -203,19 +212,21 @@ A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full che
 | [0015](docs/adr/0015-links-into-the-app-with-a-custom-scheme.md) | Links into the app with a custom scheme |
 | [0016](docs/adr/0016-the-riders-position-on-the-map.md) | The rider's position on the map |
 | [0017](docs/adr/0017-the-profile-belongs-to-the-device.md) | The profile belongs to the device |
+| [0018](docs/adr/0018-every-build-talks-to-a-server.md) | Every build talks to a server |
 
 ## Roadmap
 
 1. Bootstrap: build, modules, CI — done
 2. Decision engine: verdicts, windows, kite sizing — done
-3. API contract and in-app fake backend — done
+3. API contract and a fake backend for tests — done
 4. Data layer: network, cache, offline — done
 5. Design system and the Today screen — done
 6. Spot detail with the hourly wind chart, and navigation — done
 7. Screens: onboarding, Profile with the app language, Spots, Crew with "I'm going" — done (its former Settings contents live in the profile)
 8. Background evaluation, local notifications and links into the app — Android done, iOS next
 9. Ready for a server: a build takes its address, the engine and the contract are published for it, release builds with R8 — done; store listings and push are with the server phase
-10. Server phase (separate repository), with guided tours and spotlight hints
+10. Every build talks to a server; the fake backend is for tests only — done (the iOS half is not yet built on a Mac)
+11. Server phase, in its [own repository](https://github.com/fakeEsseckers/PursuitOfWind-backend): the API and a staging are running; push, store listings, guided tours and spotlight hints are still to come
 
 ## Disclaimer
 

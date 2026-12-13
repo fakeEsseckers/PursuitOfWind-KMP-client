@@ -10,6 +10,8 @@
 
 > **Изменения плана (2026-11-05).** Навигация — Navigation 3 ([ADR 0009](../adr/0009-navigation-3.md)), а не Navigation Compose. Presentation — MVI в пакетах `feature.<name>` на своём `MviViewModel` ([ADR 0008](../adr/0008-mvi-presentation-in-feature-packages.md)). Экранов больше шести: к разделу 9 добавились Welcome (онбординг), выбор спота, добавление спота на карте и «Я еду» (поездка). Settings ещё не сделан. Где бриф расходится с ADR, `CLAUDE.md` или кодом, верны они.
 
+> **Изменения плана (2026-12-13).** Сборка приложения всегда ходит на настоящий сервер (`fakeEsseckers/PursuitOfWind-backend`). Встроенный фейковый бэкенд остался только для автоматических тестов: ни одна точка входа не может его выбрать, а `Environment.of` без адреса падает. Адрес сервера хранится вне репозитория (`-Ppursuitofwind.apiBaseUrl`, `local.properties`, который пишет `scripts/setup.sh`, или переменная `API_BASE_URL`; на iOS — `Config.local.xcconfig`). Фраза брифа «приложение работает на фейковом бэкенде» больше не верна. Решение: [ADR 0018](../adr/0018-every-build-talks-to-a-server.md).
+
 ---
 
 ## 0. Роль и режим работы

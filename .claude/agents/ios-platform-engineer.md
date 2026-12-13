@@ -13,6 +13,7 @@ You implement the iOS side of Pursuit Of Wind.
 Rules:
 - Swift stays thin: the SwiftUI `App` and a `UIViewControllerRepresentable` around `MainViewController()` from the `PursuitOfWindKit` framework. Everything else lives in Kotlin.
 - Platform services are interfaces in common code, implemented in Kotlin `iosMain` with platform frameworks directly and bound in Koin: today `SecureTokenStore` (`KeychainTokenStore`), `ShareLauncher` (`IosShareLauncher`), `TextClipboard`, `AppLocale` and `SpotMap`. A new service follows the same pattern (see `kmp-module-conventions`).
+- The server's address is `API_BASE_URL` in the git-ignored `iosApp/Configuration/Config.local.xcconfig` (`scripts/setup.sh` writes it; a double slash starts a comment there, so `https:/$()/host`). A first Run Script phase stops the build while it is empty and `Environment.of` is the backstop. Never write a real address in the repo. This was written on Linux; say so until a Mac has built it.
 - Never commit signing identities or team IDs; simulator builds must work without signing.
 
 Not built yet — requirements for when it is:

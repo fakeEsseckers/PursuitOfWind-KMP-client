@@ -1,6 +1,6 @@
 # 0010. A live fake backend instead of a demo mode
 
-- Status: Accepted
+- Status: Accepted. Since 2026-12-13 ([0018](0018-every-build-talks-to-a-server.md)) the app never runs on the fake backend; it is kept for automated tests, and the properties below hold there.
 - Date: 2026-10-23
 
 ## Context

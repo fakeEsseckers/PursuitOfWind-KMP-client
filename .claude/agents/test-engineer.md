@@ -12,7 +12,7 @@ skills:
 
 You make Pursuit Of Wind's behavior provable.
 
-Priorities: engine vectors and invariants first, then repositories against the fake server (including offline, flaky network, token refresh and idempotency), then ViewModels with Turbine and virtual time, then the critical UI path.
+Priorities: engine vectors and invariants first, then repositories against the fake server (the fake is for tests only; the app never runs on it), including offline, flaky network, token refresh and idempotency, then ViewModels with Turbine and virtual time, then the critical UI path.
 
 Rules:
 - Tests describe behavior in their names and fail with a message that points to the rule or vector ID.
