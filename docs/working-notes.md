@@ -21,13 +21,20 @@ Last updated: 2026-12-13.
 - Seven test spots around Nha Trang are in the staging's catalog; six of them belong to a technical user whose key the owner holds.
 - Client: a plan of eight steps is approved (below). The working branch `claude/intelligent-gauss-rf6hse` was started again from `main`.
 - Client, block 1 of the plan (steps 1 to 3) is on the working branch, checked by `./scripts/check.sh` and an independent review: no transitions, the crew hidden behind `AppFeatures.crew`, a floating Done in the spot picker and no way past onboarding without a spot (a restart with a profile and no spot opens the picker again). Not yet checked on an emulator: that is the owner's.
+- Client, block 2 of the plan (steps 4 to 6) is on the working branch, checked the same way:
+  - a small floating "Add a spot" button (`AppIcons.AddSpot`) in place of the banner; it stacks above Done when the two do not fit in a row (`feature/spotpicker/presentation/view/FloatingButtons.kt`);
+  - a "Map / List" switch (`core/map/CatalogViewSwitch`), the map first, in the picker and on the Spots tab. The tab's map shows the whole catalog, the rider's spots in another colour, a tap opens the spot's screen; the list shows when the base map fails. The switch is on the tab only while the rider follows a spot. The catalog is refreshed when it is older than ten minutes (`SpotRepository.refreshCatalogIfStale`);
+  - "My location" on every map: `core/platform/LocationPermission` (Android through `VisibleActivity`, iOS through `CLLocationManager`), the shared logic in `core/location`, the position drawn by MapLibre's own location layer. A map that was not opened for a particular spot goes to the rider, asking for the permission once ever (`PreferencesRepository.claimLocationAsk()`). The position stays on the device. ADR 0016.
 
 ## Open problems
 
 - The owner's build did not reach the staging: it was installed without `-Ppursuitofwind.apiBaseUrl`, so it showed the fake backend's spots. To be reinstalled from the terminal with the parameter, after removing the app.
-- A cloud session cannot build or run iOS, show permission dialogs, use GPS or draw the map. The owner checks those on emulators and on a Mac.
+- A cloud session cannot link or run iOS, show permission dialogs, use GPS or draw the map. The owner checks those on emulators and on a Mac. What it can do for iOS is compile the Kotlin sources (`./gradlew :shared:app:compileKotlinIosArm64 :shared:app:compileKotlinIosSimulatorArm64`), which type-checks `iosMain`.
 - Maven Central answers `429 Too Many Requests` now and then during a cold build: run the Gradle command again.
 - For the owner to look at on an emulator after block 1: the back gesture without animation; a first launch without a connection stays on the spot picker with Retry (there is no Skip any more); on a two-pane window the list-detail panes may still animate, which comes from the adaptive library, not from the navigation.
+- For the owner to look at on an emulator after block 2: the permission dialog shows over the spot picker's map during onboarding (the map opens first now); the camera goes to the rider at zoom 10; the button's place under the map's own controls, also with a large font; the refusal notice and its button to the system settings, and the dot showing after the permission is allowed there; on Android, rotating the phone while the system's dialog is up (`PermissionDialog` registers the question again on the new activity; checked by reading only); the iOS half of all of this, which was only compiled.
+- `AndroidNotificationPermission` still has the defect `PermissionDialog` was written for: a rotation while its dialog is up leaves the request waiting for ever. It is in `v0.1.0`; moving it onto `PermissionDialog` is a few lines and waits for the owner's word.
+- Known and left as it is until the owner says otherwise: in the Spots tab's add flow, unchoosing every spot hides Done; the tab's switch does not show while the rider follows no spot; a tap on a spot that is not the rider's opens the old "not one of yours" state until step 7.
 - On the staging most hours in the tropics come with a medium thunder risk (the CAPE threshold is reached almost always there). The rule is the server's and needs a second look with real data.
 
 ## Next tasks
@@ -37,11 +44,11 @@ The approved plan. One commit per item; before a push `./scripts/check.sh` and a
 1. Done. No transitions between screens (`app/navigation/AppNavigation.kt`).
 2. Done. Hide the crew behind one flag: the tab, "I'm going" and the rides on Today, the crew lines on Welcome, invitation links.
 3. Done. "Done" in place of "Skip for now" in the spot picker: a floating button, shown once a spot is chosen; onboarding does not go on without a spot; the list keeps clear of the button.
-4. "My location" on the map: `core/platform/LocationPermission` (Android and iOS), the permissions in the manifest and `Info.plist`, the position and the camera move with MapLibre Compose, a button under the zoom controls, and the camera going to the rider when a map opens (the permission is asked for once).
-5. A small "Add a spot" button at the bottom right in place of the banner and the wide button; the action stays. Its icon, on the 24-unit grid with 2-unit strokes: `M17.5 10.5c0 4.7-6.5 11-6.5 11s-6.5-6.3-6.5-11a6.5 6.5 0 0 1 8.7-6.1`, `M13 10.5a2 2 0 1 1-4 0a2 2 0 1 1 4 0`, `M18.5 3v5`, `M16 5.5h5`.
-6. A "Map / List" switch, the map first, in the spot picker and on the Spots tab. On the tab's map every spot shows, the rider's own in another colour, and a tap opens the spot's screen; without a connection the list shows. The two screens keep their own logic.
+4. Done. "My location" on the map: `core/platform/LocationPermission` (Android and iOS), the permissions in the manifest and `Info.plist`, the position and the camera move with MapLibre Compose, a button under the zoom controls, and the camera going to the rider when a map opens (the permission is asked for once).
+5. Done. A small "Add a spot" button at the bottom right in place of the banner and the wide button; the action stays. Its icon, on the 24-unit grid with 2-unit strokes: `M17.5 10.5c0 4.7-6.5 11-6.5 11s-6.5-6.3-6.5-11a6.5 6.5 0 0 1 8.7-6.1`, `M13 10.5a2 2 0 1 1-4 0a2 2 0 1 1 4 0`, `M18.5 3v5`, `M16 5.5h5`.
+6. Done. A "Map / List" switch, the map first, in the spot picker and on the Spots tab. On the tab's map every spot shows, the rider's own in another colour, and a tap opens the spot's screen; without a connection the list shows. The two screens keep their own logic.
 7. The spot screen shows one day (today from the current hour), without the day chips and the list of windows: windows are coloured on the chart, the chosen hour's details are one line, and a map preview above the chart opens the map on the spot. A spot that is not the rider's gets "Add to mine".
-8. The profile belongs to the device: on Android the installation id is derived from `ANDROID_ID`, a stored id is kept, a random one is the fallback; iOS stays as it is; the description of `installationId` in `api/openapi.yaml` is brought up to date; ADR 0016.
+8. The profile belongs to the device: on Android the installation id is derived from `ANDROID_ID`, a stored id is kept, a random one is the fallback; iOS stays as it is; the description of `installationId` in `api/openapi.yaml` is brought up to date (it stays `format: uuid`, so the derived id is a name-based UUID, not the raw device id); ADR 0017 (0016 is the rider's position on the map).
 
 Waiting for the owner's decision: contract tests of the server against `openapi.yaml` (the proposal is to publish `:testing:openapi` as a third artifact in a `v0.1.1`); the iOS half of alerts and links; the store releases; the crew features.
 
@@ -50,6 +57,8 @@ Waiting for the owner's decision: contract tests of the server against `openapi.
 - No sign-in by e-mail: the account is the device.
 - The spot picker and the Spots tab stay two screens.
 - The crew is hidden, not removed.
+- The rider's position never leaves the device: it is not sent to the server and not stored.
+- The permission for the position is asked for once without a tap (when a map first opens); after that only the button asks.
 - On the server: a forecast is kept per place (coordinates to a hundredth of a degree) for an hour; after a failure of Open-Meteo a place is left alone for five minutes; changes in one crew happen one at a time.
 
 ## A cloud session's set-up
