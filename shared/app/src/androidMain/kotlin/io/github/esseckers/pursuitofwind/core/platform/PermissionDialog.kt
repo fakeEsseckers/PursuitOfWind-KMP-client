@@ -7,6 +7,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.coroutines.resume
@@ -21,11 +23,20 @@ import kotlin.time.Duration.Companion.seconds
  * activity's registry, so the question keeps one key, random per question (a stale result left by a dead process never
  * matches it), and registers it again on the activity that replaces the old one, as `rememberLauncherForActivityResult`
  * does. Only the first activity launches the dialog. Everything runs on the main thread.
+ *
+ * One instance serves every permission of the app, and it shows one dialog at a time: the system answers a request made
+ * while another dialog is up at once, with nothing granted, which a caller would take for a refusal.
  */
 internal class PermissionDialog(
     private val visibleActivity: VisibleActivity,
 ) {
+    private val showing = Mutex()
+
     suspend fun ask(permissions: Array<String>) {
+        showing.withLock { show(permissions) }
+    }
+
+    private suspend fun show(permissions: Array<String>) {
         withContext(Dispatchers.Main.immediate) {
             var host = visibleActivity.get() as? ComponentActivity ?: return@withContext
             val key = "permission-dialog-${UUID.randomUUID()}"

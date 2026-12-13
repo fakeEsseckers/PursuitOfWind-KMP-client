@@ -18,10 +18,10 @@ import kotlinx.coroutines.sync.withLock
 internal class AndroidLocationPermission(
     private val context: Context,
     private val visibleActivity: VisibleActivity,
+    private val dialog: PermissionDialog,
 ) : LocationPermission {
-    /** One question at a time: the system cancels a second request made while its dialog is up. */
+    /** One caller at a time checks and asks, so a refusal is not followed by the same question from a second caller. */
     private val asking = Mutex()
-    private val dialog = PermissionDialog(visibleActivity)
 
     override suspend fun granted(): Boolean =
         POSITION_PERMISSIONS.any {

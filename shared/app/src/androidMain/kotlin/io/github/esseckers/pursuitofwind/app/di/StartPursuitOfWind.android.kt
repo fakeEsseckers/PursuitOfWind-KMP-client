@@ -16,6 +16,7 @@ import io.github.esseckers.pursuitofwind.core.platform.LocalNotifier
 import io.github.esseckers.pursuitofwind.core.platform.LocationPermission
 import io.github.esseckers.pursuitofwind.core.platform.NoPushToken
 import io.github.esseckers.pursuitofwind.core.platform.NotificationPermission
+import io.github.esseckers.pursuitofwind.core.platform.PermissionDialog
 import io.github.esseckers.pursuitofwind.core.platform.PushTokenSource
 import io.github.esseckers.pursuitofwind.core.platform.ShareLauncher
 import io.github.esseckers.pursuitofwind.core.platform.TextClipboard
@@ -44,8 +45,10 @@ fun startPursuitOfWind(
                 single(createdAtStart = true) { VisibleActivity(application) }
                 single<ShareLauncher> { AndroidShareLauncher(get()) }
                 single<LocalNotifier> { AndroidLocalNotifier(application) }
-                single<NotificationPermission> { AndroidNotificationPermission(application, get()) }
-                single<LocationPermission> { AndroidLocationPermission(application, get()) }
+                // One for both permissions, so their system dialogs never overlap.
+                single { PermissionDialog(get()) }
+                single<NotificationPermission> { AndroidNotificationPermission(application, get(), get()) }
+                single<LocationPermission> { AndroidLocationPermission(application, get(), get()) }
                 single<BackgroundRefreshScheduler> { WorkManagerRefreshScheduler(application) }
                 single<AppLocale> { AndroidAppLocale() }
                 single<SpotMap> {
