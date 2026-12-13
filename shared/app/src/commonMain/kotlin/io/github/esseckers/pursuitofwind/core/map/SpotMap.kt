@@ -17,7 +17,9 @@ internal interface SpotMap {
      * is the part of the map the screen draws over, kept clear for the map's own credits and controls. [onBaseMap] says
      * whether the base map (streets, water, names) loaded; without a connection it does not, and nothing shows. The map
      * opens at [SpotMapUi.start], fitting [MapCameraUi.fit] once it knows its size, and then belongs to the rider: later
-     * states do not move it, but a new [SpotMapUi.attempt] starts it over.
+     * states do not move it, but a new [SpotMapUi.attempt] starts it over. While [SpotMapUi.position] is shown, the map
+     * draws the rider's position; while it asks to be [MyPositionUi.centering], the camera goes to the rider once the
+     * position is known and [onCentered] says so (`true`), or says there is none (`false`) after a short wait.
      */
     @Composable
     fun Show(
@@ -27,6 +29,7 @@ internal interface SpotMap {
         onTap: (GeoPoint) -> Unit,
         onSpot: (SpotId) -> Unit,
         onBaseMap: (loaded: Boolean) -> Unit,
+        onCentered: (found: Boolean) -> Unit,
         modifier: Modifier,
     )
 }

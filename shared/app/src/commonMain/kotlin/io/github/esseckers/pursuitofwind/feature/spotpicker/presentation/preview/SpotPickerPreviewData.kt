@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.preview
 
+import io.github.esseckers.pursuitofwind.core.location.MyLocationResult
 import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
@@ -91,6 +92,34 @@ internal object SpotPickerPreviewData {
             SpotPickerResult.Toggled(lakeWeiss.id),
             SpotPickerResult.SaveStarted,
             SpotPickerResult.SaveFinished(AppError.Server(503)),
+        )
+
+    /** The map with "My location" tapped and the position allowed: the dot shows and the camera goes to it. */
+    val locating =
+        reduce(
+            SpotPickerResult.DataChanged(SpotPickerSnapshotEntity(Cached(catalog, fetchedAt), following)),
+            refreshed(),
+            SpotPickerResult.MapChange.ViewChosen(CatalogView.MAP),
+            SpotPickerResult.Location(MyLocationResult.Answered(granted = true)),
+        )
+
+    /** The map with "My location" tapped and the position off for the app. */
+    val locationOff =
+        reduce(
+            SpotPickerResult.DataChanged(SpotPickerSnapshotEntity(Cached(catalog, fetchedAt), following)),
+            refreshed(),
+            SpotPickerResult.MapChange.ViewChosen(CatalogView.MAP),
+            SpotPickerResult.Location(MyLocationResult.Answered(granted = false)),
+        )
+
+    /** The map with "My location" tapped, the position allowed and the phone without one. */
+    val noPosition =
+        reduce(
+            SpotPickerResult.DataChanged(SpotPickerSnapshotEntity(Cached(catalog, fetchedAt), following)),
+            refreshed(),
+            SpotPickerResult.MapChange.ViewChosen(CatalogView.MAP),
+            SpotPickerResult.Location(MyLocationResult.Answered(granted = true)),
+            SpotPickerResult.Location(MyLocationResult.Centered(found = false)),
         )
 
     private fun refreshed(error: AppError? = null) = SpotPickerResult.RefreshFinished(error)

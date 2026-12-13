@@ -29,6 +29,7 @@ internal object SpotPickerStateMapper {
                 saveError = inputs.saveError?.message(),
                 view = inputs.view,
                 baseMapFailed = inputs.baseMapFailed,
+                locationNotice = inputs.location.notice,
                 inputs = inputs,
             )
         val snapshot = inputs.snapshot ?: return base
@@ -111,6 +112,7 @@ internal object SpotPickerStateMapper {
                 },
             start = MapCameraUi.showing(catalog.map { it.location }),
             attempt = inputs.baseMapAttempt,
+            position = inputs.location.position(),
         )
     }
 

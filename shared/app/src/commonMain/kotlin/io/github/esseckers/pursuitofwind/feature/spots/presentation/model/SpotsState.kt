@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.model
 
+import io.github.esseckers.pursuitofwind.core.location.MyLocationNotice
 import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
@@ -19,6 +20,7 @@ import kotlin.time.Duration
  * @property followedOnMap the followed spots the [map] was made with, so it is built again only when they or the
  * catalog change.
  * @property baseMapFailed the map could not load, most likely without a connection; it says so, with a retry.
+ * @property locationNotice what the rider has to know about their position: it is off for the app, or not available.
  * @property inputs what the reducer computes the rest from. The view does not read it.
  */
 internal data class SpotsState(
@@ -30,6 +32,7 @@ internal data class SpotsState(
     val mapNotice: RefreshNotice? = null,
     val followedOnMap: Set<SpotId> = emptySet(),
     val baseMapFailed: Boolean = false,
+    val locationNotice: MyLocationNotice? = null,
     val inputs: SpotsInputs = SpotsInputs(),
 ) {
     /**
@@ -37,6 +40,9 @@ internal data class SpotsState(
      * catalog ([mapPending]) and the switch with it.
      */
     val showSwitch: Boolean get() = content is Content.Ready
+
+    /** The map is on screen: the followed spots are shown, the map is the view and its catalog is there to draw. */
+    val showsMap: Boolean get() = view == CatalogView.MAP && map != null
 
     /** The map is the view but there is no catalog to draw yet: the tab shows a placeholder, not the list for a moment. */
     val mapPending: Boolean get() = view == CatalogView.MAP && map == null

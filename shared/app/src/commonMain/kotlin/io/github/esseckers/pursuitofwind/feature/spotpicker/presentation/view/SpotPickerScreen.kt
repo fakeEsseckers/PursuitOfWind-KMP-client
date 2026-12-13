@@ -174,7 +174,14 @@ private fun CatalogViews(
         )
         val shown = state.map
         if (state.view == CatalogView.MAP && shown != null) {
-            SpotsOnMap(shown, state.mapSpot, MapNotices(state.notice, state.baseMapFailed), map, bottomClear, onIntent)
+            SpotsOnMap(
+                shown,
+                state.mapSpot,
+                MapNotices(state.notice, state.baseMapFailed, state.locationNotice),
+                map,
+                bottomClear,
+                onIntent,
+            )
         } else {
             SpotList(spots, state.notice, bottomClear, onIntent)
         }

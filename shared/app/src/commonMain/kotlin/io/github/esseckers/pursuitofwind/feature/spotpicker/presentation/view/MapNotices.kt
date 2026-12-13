@@ -35,6 +35,10 @@ import androidx.compose.ui.unit.Dp
 import io.github.esseckers.pursuitofwind.core.designsystem.component.RefreshNoticeBanner
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
+import io.github.esseckers.pursuitofwind.core.location.MyLocationButton
+import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
+import io.github.esseckers.pursuitofwind.core.location.MyLocationNotice
+import io.github.esseckers.pursuitofwind.core.location.MyLocationNoticeBanner
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
@@ -49,10 +53,14 @@ import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.P
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerIntent
 import org.jetbrains.compose.resources.stringResource
 
-/** What the panel under the map says first: a catalog that did not refresh ([catalog]), and a base map that failed. */
+/**
+ * What the panel under the map says first: a catalog that did not refresh ([catalog]), a base map that failed, and
+ * what the rider has to know about their position ([location]).
+ */
 internal data class MapNotices(
     val catalog: RefreshNotice?,
     val baseMapFailed: Boolean,
+    val location: MyLocationNotice? = null,
 )
 
 /**
@@ -93,12 +101,14 @@ internal fun SpotsOnMap(
             onTap = { onIntent(SpotPickerIntent.TapMap) },
             onSpot = { onIntent(SpotPickerIntent.PickOnMap(it)) },
             onBaseMap = { onIntent(SpotPickerIntent.BaseMap(loaded = it)) },
+            onCentered = { onIntent(SpotPickerIntent.Location(MyLocationIntent.Centered(found = it))) },
             modifier =
                 Modifier.fillMaxSize().semantics {
                     contentDescription = description
                     customActions = actions
                 },
         )
+        MyLocationButton(onClick = { onIntent(SpotPickerIntent.Location(MyLocationIntent.Tap)) }, tagPrefix = "spots")
         MapPanel(
             spot = spot,
             notices = notices,
@@ -135,6 +145,9 @@ private fun MapPanel(
                 .testTag("spots.mapPanel"),
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
+        notices.location?.let {
+            MyLocationNoticeBanner(notice = it, onIntent = { intent -> onIntent(SpotPickerIntent.Location(intent)) }, tagPrefix = "spots")
+        }
         notices.catalog?.let {
             RefreshNoticeBanner(
                 notice = it,

@@ -3,6 +3,7 @@ package io.github.esseckers.pursuitofwind.testing
 import io.github.esseckers.pursuitofwind.core.platform.BackgroundRefreshScheduler
 import io.github.esseckers.pursuitofwind.core.platform.LocalNotification
 import io.github.esseckers.pursuitofwind.core.platform.LocalNotifier
+import io.github.esseckers.pursuitofwind.core.platform.LocationPermission
 import io.github.esseckers.pursuitofwind.core.platform.NotificationPermission
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first

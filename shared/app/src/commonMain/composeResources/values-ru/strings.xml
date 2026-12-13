@@ -372,6 +372,9 @@
     <string name="offer_no_crew_title">Компании пока нет</string>
     <string name="offer_no_crew_body">Создай компанию или вступи в неё на вкладке «Компания», чтобы предлагать поездки.</string>
     <!-- Карта спотов -->
+    <string name="action_my_location">Моё местоположение</string>
+    <string name="my_location_off">Доступ к местоположению выключен для приложения в настройках телефона.</string>
+    <string name="my_location_unavailable">Не удалось определить, где ты. Проверь, что на телефоне включена геолокация.</string>
     <string name="spot_map_title">Споты на карте</string>
     <string name="spot_map_title_edit">Изменить спот</string>
     <string name="spot_map_loading">Загружаем споты…</string>

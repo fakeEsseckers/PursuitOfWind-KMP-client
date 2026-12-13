@@ -2,6 +2,8 @@ package io.github.esseckers.pursuitofwind.feature.spotmap.presentation.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import io.github.esseckers.pursuitofwind.core.launchFinishing
+import io.github.esseckers.pursuitofwind.core.location.MyLocation
+import io.github.esseckers.pursuitofwind.core.location.MyLocationDriver
 import io.github.esseckers.pursuitofwind.core.mvi.MviViewModel
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
@@ -25,7 +27,9 @@ import kotlin.time.Duration.Companion.minutes
  * pin and a tap shows where its water lies; it is saved with a name and followed as a favorite. A tap on a marker
  * selects that spot to follow, and one the rider added can be changed ([editing] opens the map on it). While the map is
  * shown the cached spots come in as results; the first time it shows, it fetches them. A spot saved, followed or
- * changed closes the map ([SpotMapEffect.Finished]); a failed one stays on it with the reason.
+ * changed closes the map ([SpotMapEffect.Finished]); a failed one stays on it with the reason. The "My location"
+ * button, and the camera going to the rider when the map opens, follow the rules of [MyLocation]; a map opened to change
+ * a spot opens on it and asks nothing.
  *
  * @param deviceZone the device's time zone, the server's first guess at a new spot's.
  */
@@ -33,12 +37,21 @@ internal class SpotMapViewModel(
     private val repository: SpotMapRepository,
     private val deviceZone: TimeZone,
     editing: SpotId?,
+    myLocation: MyLocation,
 ) : MviViewModel<SpotMapState, SpotMapIntent, SpotMapResult, SpotMapEffect>(
         initialState = SpotMapState(inputs = SpotMapInputs(editing = editing, editOnly = editing != null)),
         reducer = SpotMapReducer,
     ) {
+    private val location =
+        MyLocationDriver(
+            myLocation,
+            viewModelScope,
+            current = { currentState.inputs.location },
+        ) { dispatchResult(SpotMapResult.Location(it)) }
+
     override fun onIntent(intent: SpotMapIntent) {
         when (intent) {
+            is SpotMapIntent.Location -> location.handle(intent.intent)
             SpotMapIntent.Follow -> follow()
             SpotMapIntent.Save -> save()
             SpotMapIntent.Refresh -> refreshAll()
@@ -60,13 +73,16 @@ internal class SpotMapViewModel(
             SpotMapIntent.EditSelected -> SpotMapResult.Choosing.EditStarted
             is SpotMapIntent.BaseMap -> SpotMapResult.BaseMap.Loaded(intent.loaded)
             SpotMapIntent.RetryBaseMap -> SpotMapResult.BaseMap.Retried
-            SpotMapIntent.Follow, SpotMapIntent.Save, SpotMapIntent.Refresh -> null
+            SpotMapIntent.Follow, SpotMapIntent.Save, SpotMapIntent.Refresh, is SpotMapIntent.Location -> null
         }
 
     override fun bind(): Flow<SpotMapResult> =
         repository.snapshot
             .map<_, SpotMapResult> { SpotMapResult.DataChanged(it) }
-            .onStart { if (!currentState.inputs.refresh.finished) refresh() }
+            .onStart {
+                if (!currentState.inputs.refresh.finished) refresh()
+                if (!currentState.inputs.editOnly) location.opened()
+            }
 
     /** The spots, and the base map if it did not load. */
     private fun refreshAll() {

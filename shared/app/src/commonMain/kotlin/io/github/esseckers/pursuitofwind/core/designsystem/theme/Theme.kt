@@ -69,6 +69,9 @@ internal object Sizes {
     /** Room left below a list for a floating action button, so the last item can scroll above it. */
     val fabClearance = 88.dp
 
+    /** Room at the top end of a map for the map's own compass, which the "My location" button sits under. */
+    val mapCompassClearance = 56.dp
+
     /** Height of a placeholder card while a day's answer loads. */
     val cardPlaceholder = 196.dp
 

@@ -360,6 +360,9 @@
     <string name="offer_no_crew_title">No crew yet</string>
     <string name="offer_no_crew_body">Create a crew or join one on the Crew tab to offer rides.</string>
     <!-- The map of spots -->
+    <string name="action_my_location">My location</string>
+    <string name="my_location_off">Location access is turned off for this app in the phone’s settings.</string>
+    <string name="my_location_unavailable">Your position is not available. Check that location is turned on on the phone.</string>
     <string name="spot_map_title">Spots on the map</string>
     <string name="spot_map_title_edit">Change the spot</string>
     <string name="spot_map_loading">Loading the spots…</string>

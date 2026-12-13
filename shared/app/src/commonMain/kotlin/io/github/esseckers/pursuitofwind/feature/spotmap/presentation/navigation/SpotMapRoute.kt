@@ -3,11 +3,14 @@ package io.github.esseckers.pursuitofwind.feature.spotmap.presentation.navigatio
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.esseckers.pursuitofwind.core.CollectEffects
+import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapEffect
+import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapIntent
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.view.SpotMapScreen
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.viewmodel.SpotMapViewModel
 import org.koin.compose.koinInject
@@ -28,6 +31,11 @@ internal fun SpotMapRoute(
     viewModel: SpotMapViewModel = koinViewModel { parametersOf(editing) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(viewModel) {
+        // Back from the system's settings, the permission may have changed: read it again.
+        viewModel.onIntent(SpotMapIntent.Location(MyLocationIntent.Resumed))
+        onPauseOrDispose {}
+    }
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
             SpotMapEffect.Finished -> onFinished()

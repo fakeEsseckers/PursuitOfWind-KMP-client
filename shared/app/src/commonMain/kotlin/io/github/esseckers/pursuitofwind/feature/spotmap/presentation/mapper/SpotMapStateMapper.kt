@@ -31,7 +31,14 @@ internal object SpotMapStateMapper {
 
     fun map(inputs: SpotMapInputs): SpotMapState {
         val notice = RefreshNoticeMapper.notice(inputs.refresh.shownError)
-        val snapshot = inputs.snapshot ?: return SpotMapState(notice = notice, baseMapFailed = inputs.baseMapFailed, inputs = inputs)
+        val snapshot =
+            inputs.snapshot
+                ?: return SpotMapState(
+                    notice = notice,
+                    baseMapFailed = inputs.baseMapFailed,
+                    locationNotice = inputs.location.notice,
+                    inputs = inputs,
+                )
         val followed = favorites(snapshot)
         val draft = inputs.draft
         val markers =
@@ -47,12 +54,14 @@ internal object SpotMapStateMapper {
                 sectors = draft?.water?.let(DecisionEngine::sectorsFacing),
                 start = start(inputs, snapshot),
                 attempt = inputs.baseMapAttempt,
+                position = inputs.location.position(),
             )
         return SpotMapState(
             map = map,
             panel = panel(inputs, snapshot),
             notice = notice,
             baseMapFailed = inputs.baseMapFailed,
+            locationNotice = inputs.location.notice,
             inputs = inputs,
         )
     }

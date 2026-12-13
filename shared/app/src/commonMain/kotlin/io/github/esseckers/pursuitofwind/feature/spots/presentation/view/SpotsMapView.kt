@@ -55,6 +55,10 @@ import io.github.esseckers.pursuitofwind.core.designsystem.component.screenInset
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
+import io.github.esseckers.pursuitofwind.core.location.MyLocationButton
+import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
+import io.github.esseckers.pursuitofwind.core.location.MyLocationNotice
+import io.github.esseckers.pursuitofwind.core.location.MyLocationNoticeBanner
 import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.map.CatalogViewSwitch
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
@@ -85,7 +89,8 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * Every spot of the catalog on the map, the followed ones in another colour; a tap on a spot opens its screen. The map
  * keeps room at the bottom for "Add spots", its own credits and the notices over it: a catalog or followed spots that
- * could not be refreshed ([notice], with a retry) and a base map that did not load. Screen readers hear what the map
+ * could not be refreshed ([notice], with a retry), a base map that did not load, and what the rider has to know about
+ * their position ([locationNotice]). Screen readers hear what the map
  * is and open each spot from it.
  */
 @Composable
@@ -93,6 +98,7 @@ internal fun SpotsOnMap(
     shown: SpotMapUi,
     notice: RefreshNotice?,
     baseMapFailed: Boolean,
+    locationNotice: MyLocationNotice?,
     map: SpotMap,
     onIntent: (SpotsIntent) -> Unit,
 ) {
@@ -109,7 +115,7 @@ internal fun SpotsOnMap(
             }
         }
     var noticesHeight by remember { mutableIntStateOf(0) }
-    val noticed = notice != null || baseMapFailed
+    val noticed = notice != null || baseMapFailed || locationNotice != null
     val covered = Sizes.fabClearance + if (noticed) with(LocalDensity.current) { noticesHeight.toDp() } else 0.dp
     Box(modifier = Modifier.fillMaxSize()) {
         map.Show(
@@ -119,16 +125,19 @@ internal fun SpotsOnMap(
             onTap = {},
             onSpot = { onIntent(SpotsIntent.OpenSpot(it)) },
             onBaseMap = { onIntent(SpotsIntent.BaseMap(loaded = it)) },
+            onCentered = { onIntent(SpotsIntent.Location(MyLocationIntent.Centered(found = it))) },
             modifier =
                 Modifier.fillMaxSize().semantics {
                     contentDescription = description
                     customActions = actions
                 },
         )
+        MyLocationButton(onClick = { onIntent(SpotsIntent.Location(MyLocationIntent.Tap)) }, tagPrefix = "myspots")
         if (noticed) {
             MapNotices(
                 notice = notice,
                 baseMapFailed = baseMapFailed,
+                locationNotice = locationNotice,
                 onIntent = onIntent,
                 modifier =
                     Modifier
@@ -141,15 +150,19 @@ internal fun SpotsOnMap(
     }
 }
 
-/** Over the map: the followed spots or catalog that could not be refreshed, and a base map that did not load. */
+/** Over the map: the followed spots or catalog that could not be refreshed, a base map that did not load, and the rider's position. */
 @Composable
 private fun MapNotices(
     notice: RefreshNotice?,
     baseMapFailed: Boolean,
+    locationNotice: MyLocationNotice?,
     onIntent: (SpotsIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        locationNotice?.let {
+            MyLocationNoticeBanner(notice = it, onIntent = { intent -> onIntent(SpotsIntent.Location(intent)) }, tagPrefix = "myspots")
+        }
         notice?.let {
             RefreshNoticeBanner(
                 notice = it,

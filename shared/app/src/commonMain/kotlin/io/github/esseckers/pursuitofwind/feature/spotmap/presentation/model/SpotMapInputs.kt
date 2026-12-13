@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model
 
+import io.github.esseckers.pursuitofwind.core.location.MyLocationState
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshStatus
 import io.github.esseckers.pursuitofwind.core.ui.DEFAULT_SPOT_DRIVE_MINUTES
 import io.github.esseckers.pursuitofwind.data.model.AppError
@@ -21,6 +22,7 @@ import io.github.esseckers.pursuitofwind.feature.spotmap.domain.entity.SpotMapSn
  * @property driveMinutes the drive to follow a new or selected spot with.
  * @property baseMapFailed the base map could not load: without it the map shows nothing, not even the spots.
  * @property baseMapAttempt how many times the rider asked to load the base map again.
+ * @property location the rider's own position on the map: whether it shows, where the camera goes, and what to tell.
  */
 internal data class SpotMapInputs(
     val snapshot: SpotMapSnapshotEntity? = null,
@@ -35,6 +37,7 @@ internal data class SpotMapInputs(
     val saveError: AppError? = null,
     val baseMapFailed: Boolean = false,
     val baseMapAttempt: Int = 0,
+    val location: MyLocationState = MyLocationState(),
 )
 
 /**

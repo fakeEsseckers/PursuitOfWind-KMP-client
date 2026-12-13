@@ -69,3 +69,19 @@ private fun NoSpotChosenPreview() = PursuitOfWindTheme(darkTheme = false) { NoSp
 @Preview
 @Composable
 private fun NoSpotChosenDarkPreview() = PursuitOfWindTheme(darkTheme = true) { NoSpotChosen() }
+
+@Preview
+@Composable
+private fun SpotsLocatingPreview() = SpotsPreview(SpotsPreviewData.locating)
+
+@Preview
+@Composable
+private fun SpotsLocationOffPreview() = SpotsPreview(SpotsPreviewData.locationOff)
+
+@Preview
+@Composable
+private fun SpotsLocationOffDarkPreview() = SpotsPreview(SpotsPreviewData.locationOff, darkTheme = true)
+
+@Preview
+@Composable
+private fun SpotsNoPositionPreview() = SpotsPreview(SpotsPreviewData.noPosition)

@@ -2,6 +2,7 @@ package io.github.esseckers.pursuitofwind.feature.spots.presentation.mapper
 
 import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.map.MapCameraUi
+import io.github.esseckers.pursuitofwind.core.map.MyPositionUi
 import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
 import io.github.esseckers.pursuitofwind.core.map.SpotMarkerUi
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNoticeMapper
@@ -22,7 +23,8 @@ import kotlin.time.Duration.Companion.minutes
 internal object SpotsStateMapper {
     /**
      * The tab for [inputs]. [previous] is the state they replace: the map model is built again only when the catalog,
-     * the followed spots or the attempt differ from what it was built with, not on every change (an edit, a tick).
+     * the followed spots, the rider's position or the attempt differ from what it was built with, not on every change
+     * (an edit, a tick).
      */
     fun map(
         inputs: SpotsInputs,
@@ -34,6 +36,7 @@ internal object SpotsStateMapper {
                 isRefreshing = refresh.refreshing,
                 view = if (inputs.listFallback) CatalogView.LIST else inputs.view,
                 baseMapFailed = inputs.baseMapFailed,
+                locationNotice = inputs.location.notice,
                 inputs = inputs,
             )
         val cached = inputs.cached ?: return base
@@ -75,8 +78,9 @@ internal object SpotsStateMapper {
         val inputs = state.inputs
         val unchanged =
             previous != null && previous.followedOnMap == followed &&
-                previous.inputs.catalog === inputs.catalog && previous.inputs.baseMapAttempt == inputs.baseMapAttempt
-        val map = if (unchanged) previous.map else catalogOnMap(inputs.catalog, followed, inputs.baseMapAttempt)
+                previous.inputs.catalog === inputs.catalog && previous.inputs.baseMapAttempt == inputs.baseMapAttempt &&
+                previous.inputs.location.position() == inputs.location.position()
+        val map = if (unchanged) previous.map else catalogOnMap(inputs.catalog, followed, inputs.baseMapAttempt, inputs.location.position())
         val error = inputs.refresh.shownError ?: inputs.catalogError.takeUnless { inputs.refresh.refreshing }
         return state.copy(
             map = map,
@@ -91,6 +95,7 @@ internal object SpotsStateMapper {
         catalog: List<Spot>,
         followed: Set<SpotId>,
         attempt: Int,
+        position: MyPositionUi,
     ): SpotMapUi? =
         if (catalog.isEmpty()) {
             null
@@ -99,6 +104,7 @@ internal object SpotsStateMapper {
                 markers = catalog.map { SpotMarkerUi(it.id, it.name, it.location, followed = it.id in followed, selected = false) },
                 start = MapCameraUi.showing(catalog.map { it.location }),
                 attempt = attempt,
+                position = position,
             )
         }
 

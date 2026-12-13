@@ -6,7 +6,12 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
+import io.github.esseckers.pursuitofwind.core.location.MyLocationNotice
+import io.github.esseckers.pursuitofwind.core.location.ScriptedPermission
 import io.github.esseckers.pursuitofwind.core.map.CatalogView
+import io.github.esseckers.pursuitofwind.core.map.MyPositionUi
+import io.github.esseckers.pursuitofwind.core.platform.LocationPermission
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.error_network
 import io.github.esseckers.pursuitofwind.core.ui.Step
@@ -60,6 +65,7 @@ class SpotsViewModelTest {
     private val server get() = koin.get<FakePursuitOfWindServer>()
     private val spots get() = koin.get<SpotRepository>()
     private val viewModels = ViewModelStore()
+    private val permission get() = koin.get<LocationPermission>() as ScriptedPermission
     private val saltLagoon = SpotId("salt-lagoon")
 
     @BeforeTest
@@ -77,7 +83,10 @@ class SpotsViewModelTest {
     }
 
     private fun viewModel(): SpotsViewModel =
-        ViewModelProvider.create(viewModels, viewModelFactory { initializer { SpotsViewModel(repository = koin.get()) } })[
+        ViewModelProvider.create(
+            viewModels,
+            viewModelFactory { initializer { SpotsViewModel(repository = koin.get(), myLocation = koin.get()) } },
+        )[
             SpotsViewModel::class,
         ]
 
@@ -502,9 +511,151 @@ class SpotsViewModelTest {
      * The list after the first refresh, with nothing waiting to be saved, and the map made from the catalog the test
      * cached first: no state from before it is left in the queue to be taken for a later one.
      */
+    @Test
+    fun `a map that opens with the position allowed shows the rider and goes to them`() =
+        runTest(dispatcher) {
+            permission.allowed = true
+
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                val located = awaitState { it.map?.position == MyPositionUi(shown = true, centering = true) }
+
+                assertEquals(null, located.locationNotice)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(0, permission.requests)
+        }
+
+    @Test
+    fun `a map that opens before the rider was ever asked asks and goes to them when they allow it`() =
+        runTest(dispatcher) {
+            permission.answer = true
+
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.map?.position == MyPositionUi(shown = true, centering = true) }
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(1, permission.requests)
+        }
+
+    @Test
+    fun `a map that opens after a refusal opens as it always did and never asks again`() =
+        runTest(dispatcher) {
+            permission.answer = false
+            val first = viewModel()
+            first.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.inputs.location.opened }
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModels.clear()
+
+            val second = viewModel()
+            second.state.test(timeout = TURBINE_TIMEOUT) {
+                val opened = awaitState { it.inputs.location.opened && it.map != null }
+
+                assertEquals(MyPositionUi(), opened.map?.position)
+                assertEquals(null, opened.locationNotice)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(1, permission.requests)
+        }
+
+    @Test
+    fun `the button asks the rider and goes to them when they allow it`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.inputs.location.opened }
+                permission.answer = true
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.Tap))
+                val tapped = awaitState { it.map?.position == MyPositionUi(shown = true, centering = true, byRider = true) }
+                assertEquals(null, tapped.locationNotice)
+
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.Centered(found = true)))
+                awaitState { it.map?.position == MyPositionUi(shown = true, centering = false) }
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a refusal after the button says the position is off and the settings button opens the settings`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.inputs.location.opened && it.map != null }
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.Tap))
+                val refused = awaitState { it.locationNotice == MyLocationNotice.PERMISSION_OFF }
+                assertEquals(MyPositionUi(), refused.map?.position)
+
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.OpenSettings))
+                awaitState { it.locationNotice == null }
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(1, permission.settingsOpened)
+        }
+
+    @Test
+    fun `the button with no position says so and moves nothing`() =
+        runTest(dispatcher) {
+            permission.allowed = true
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.map?.position?.centering == true }
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.Centered(found = true)))
+                awaitState { it.map?.position?.centering == false }
+
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.Tap))
+                awaitState { it.map?.position?.centering == true }
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.Centered(found = false)))
+                val none = awaitState { it.locationNotice == MyLocationNotice.NO_POSITION }
+
+                assertEquals(MyPositionUi(shown = true, centering = false), none.map?.position)
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.DismissNotice))
+                awaitState { it.locationNotice == null }
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `the question waits while the map is not showing and comes up when the rider switches to it`() =
+        runTest(dispatcher) {
+            permission.answer = true
+            val viewModel = viewModel()
+            viewModel.onIntent(SpotsIntent.Show(CatalogView.LIST))
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.map != null && it.view == CatalogView.LIST }
+                assertEquals(0, permission.requests)
+
+                viewModel.onIntent(SpotsIntent.Show(CatalogView.MAP))
+                awaitState { it.inputs.location.opened && it.map?.position?.shown == true }
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(1, permission.requests)
+        }
+
+    @Test
+    fun `coming back from the settings with the position allowed shows the rider and clears the refusal`() =
+        runTest(dispatcher) {
+            permission.answer = false
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.inputs.location.opened }
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.Tap))
+                awaitState { it.locationNotice == MyLocationNotice.PERMISSION_OFF }
+
+                permission.allowed = true
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.Resumed))
+                val back = awaitState { it.locationNotice == null && it.map?.position?.shown == true }
+
+                assertEquals(MyPositionUi(shown = true, centering = false), back.map?.position)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
     private suspend fun ReceiveTurbine<SpotsState>.awaitSettled(): SpotsState =
         awaitState {
-            it.inputs.refresh.finished && !it.isRefreshing && it.content is Content.Ready && it.map
+            it.inputs.refresh.finished && it.inputs.location.opened && !it.isRefreshing && it.content is Content.Ready && it.map
                 ?.markers
                 .orEmpty()
                 .size > 2

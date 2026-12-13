@@ -2,6 +2,8 @@ package io.github.esseckers.pursuitofwind.feature.spots.presentation.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import io.github.esseckers.pursuitofwind.core.launchFinishing
+import io.github.esseckers.pursuitofwind.core.location.MyLocation
+import io.github.esseckers.pursuitofwind.core.location.MyLocationDriver
 import io.github.esseckers.pursuitofwind.core.mvi.MviViewModel
 import io.github.esseckers.pursuitofwind.core.ui.SPOT_DRIVE_STEPS
 import io.github.esseckers.pursuitofwind.core.ui.message
@@ -18,8 +20,11 @@ import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsI
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsIntent
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.transform
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -33,12 +38,26 @@ import kotlin.time.Duration.Companion.minutes
  *   one at a time, so a refresh never brings back the spots from before a write.
  * - A failed save puts the spot back as cached and says why ([SpotsEffect.SaveFailed]); a removal offers to undo
  *   ([SpotsEffect.Removed]).
+ * - The "My location" button on the map, and the camera going to the rider when the tab first shows, follow the rules of
+ *   [MyLocation].
  */
 internal class SpotsViewModel(
     private val repository: SpotsRepository,
+    myLocation: MyLocation,
 ) : MviViewModel<SpotsState, SpotsIntent, SpotsResult, SpotsEffect>(SpotsState(), SpotsReducer) {
+    private val location =
+        MyLocationDriver(
+            myLocation,
+            viewModelScope,
+            current = { currentState.inputs.location },
+        ) { dispatchResult(SpotsResult.Location(it)) }
+
     override fun onIntent(intent: SpotsIntent) {
         when (intent) {
+            is SpotsIntent.Location -> {
+                location.handle(intent.intent)
+            }
+
             SpotsIntent.Refresh -> {
                 dispatchResult(SpotsResult.MapChange.BaseMapRetried)
                 refresh(asked = true)
@@ -90,9 +109,13 @@ internal class SpotsViewModel(
     }
 
     override fun bind(): Flow<SpotsResult> =
-        repository.snapshot
-            .map<_, SpotsResult> { SpotsResult.DataChanged(it.spots, it.riderId, it.catalog.value) }
-            .onStart { if (!currentState.inputs.refresh.finished) refresh(asked = false) }
+        merge(
+            repository.snapshot
+                .map<_, SpotsResult> { SpotsResult.DataChanged(it.spots, it.riderId, it.catalog.value) }
+                .onStart { if (!currentState.inputs.refresh.finished) refresh(asked = false) },
+            // The one-time question comes up when the map does (also when the rider switches to it, or it recovers), not over a list.
+            select { it.showsMap }.filter { it }.transform<Boolean, SpotsResult> { location.opened() },
+        )
 
     /**
      * One refresh at a time; a second pull while one runs does nothing. The catalog is fetched again only when the rider

@@ -1,6 +1,7 @@
 package io.github.esseckers.pursuitofwind.feature.spotmap.presentation.viewmodel
 
 import io.github.esseckers.pursuitofwind.core.domain.mapper.GeoMapper
+import io.github.esseckers.pursuitofwind.core.location.MyLocationReducer
 import io.github.esseckers.pursuitofwind.core.mvi.Reducer
 import io.github.esseckers.pursuitofwind.core.ui.SPOT_DRIVE_STEPS
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
@@ -35,6 +36,7 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
                 is SpotMapResult.Choosing -> if (inputs.saving) inputs else choose(inputs, result)
                 is SpotMapResult.Saving -> save(inputs, result)
                 is SpotMapResult.BaseMap -> baseMap(inputs, result)
+                is SpotMapResult.Location -> inputs.copy(location = MyLocationReducer.reduce(inputs.location, result.result))
             }
         val computed = SpotMapStateMapper.map(next)
         return if (computed.map == state.map) computed.copy(map = state.map) else computed

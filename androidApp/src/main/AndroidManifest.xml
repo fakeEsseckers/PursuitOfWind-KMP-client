@@ -5,6 +5,9 @@
     <!-- For the server once the build is given its address; the map's tiles need it already. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The rider's position on the map; it is read on the device and never sent anywhere. Either one is enough. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <application
         android:name=".PursuitOfWindApplication"

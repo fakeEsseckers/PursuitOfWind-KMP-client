@@ -11,6 +11,7 @@ import kotlin.math.log2
 /**
  * What a [SpotMap] draws: the spots of the catalog, and while the rider places a spot, its [pin], an arrow towards its
  * [water] and the [sectors] that follow from it. The map opens at [start]; each [attempt] loads the base map again.
+ * [position] is the rider's own position on it.
  */
 internal data class SpotMapUi(
     val markers: List<SpotMarkerUi> = emptyList(),
@@ -19,6 +20,20 @@ internal data class SpotMapUi(
     val sectors: ShoreSectors? = null,
     val start: MapCameraUi = MapCameraUi.WORLD,
     val attempt: Int = 0,
+    val position: MyPositionUi = MyPositionUi(),
+)
+
+/**
+ * The rider's own position on the map: whether it is [shown] (the system lets the app read it, so the map draws the
+ * rider's dot and follows the position), and whether the camera still has to go there ([centering]), at the rider's own
+ * request ([byRider], their tap on the button) or on the map's own (it just opened: the rider's gestures win). The request is
+ * answered once: the map says it went, or that there is no position ([SpotMap.Show]'s `onCentered`), and the screen
+ * clears it. The position is read by the map, on the device, and never leaves it.
+ */
+internal data class MyPositionUi(
+    val shown: Boolean = false,
+    val centering: Boolean = false,
+    val byRider: Boolean = false,
 )
 
 /** A spot of the catalog on the map; the rider's favorites ([followed]) stand out, the [selected] one most. */
@@ -48,6 +63,9 @@ internal data class MapCameraUi(
 
         /** A region around one of the rider's spots. */
         const val REGION_ZOOM: Double = 8.0
+
+        /** Where the camera goes to the rider: far enough in to see the spots around them, never further out than it was. */
+        const val MY_POSITION_ZOOM: Double = 10.0
 
         /**
          * Degrees of longitude a phone sees at zoom 0, across the narrower side of the map: about 300 dp of a world

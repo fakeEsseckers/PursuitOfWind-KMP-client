@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model
 
+import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
 import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.ui.Step
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
@@ -45,6 +46,11 @@ internal sealed interface SpotPickerIntent {
 
     /** Load the base map again after it failed. */
     data object RetryBaseMap : SpotPickerIntent
+
+    /** Something about the rider's own position on the map: the button, its notice, the camera going to them. */
+    data class Location(
+        val intent: MyLocationIntent,
+    ) : SpotPickerIntent
 
     /** Save the choices and leave. */
     data object Done : SpotPickerIntent

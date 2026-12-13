@@ -15,7 +15,7 @@ import io.github.esseckers.pursuitofwind.engine.model.SpotId
 /**
  * The map in tests, where MapLibre cannot run: an empty box tagged `map` that keeps what it was last asked to draw
  * ([shown]) and how much of it the screen covers ([covered]), and lets a test press, tap and pick spots as a rider
- * would, and say whether the base map loaded. Call those on the UI thread (`runOnIdle`).
+ * would, say whether the base map loaded and answer a request to go to the rider. Call those on the UI thread (`runOnIdle`).
  */
 internal class ScriptedSpotMap : SpotMap {
     var shown: SpotMapUi? = null
@@ -26,6 +26,7 @@ internal class ScriptedSpotMap : SpotMap {
     private var onTap: (GeoPoint) -> Unit = {}
     private var onSpot: (SpotId) -> Unit = {}
     private var onBaseMap: (Boolean) -> Unit = {}
+    private var onCentered: (Boolean) -> Unit = {}
 
     @Composable
     override fun Show(
@@ -35,6 +36,7 @@ internal class ScriptedSpotMap : SpotMap {
         onTap: (GeoPoint) -> Unit,
         onSpot: (SpotId) -> Unit,
         onBaseMap: (loaded: Boolean) -> Unit,
+        onCentered: (found: Boolean) -> Unit,
         modifier: Modifier,
     ) {
         SideEffect {
@@ -44,6 +46,7 @@ internal class ScriptedSpotMap : SpotMap {
             this.onTap = onTap
             this.onSpot = onSpot
             this.onBaseMap = onBaseMap
+            this.onCentered = onCentered
         }
         Box(modifier = modifier.fillMaxSize().testTag("map"))
     }
@@ -55,4 +58,7 @@ internal class ScriptedSpotMap : SpotMap {
     fun tapSpot(spotId: SpotId) = onSpot(spotId)
 
     fun baseMap(loaded: Boolean) = onBaseMap(loaded)
+
+    /** The real map's answer to a request to go to the rider: it went there ([found]), or the phone has no position. */
+    fun centered(found: Boolean) = onCentered(found)
 }

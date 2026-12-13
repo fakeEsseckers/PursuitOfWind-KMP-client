@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.model
 
+import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
 import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.ui.Step
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
@@ -55,4 +56,9 @@ internal sealed interface SpotsIntent {
 
     /** Load the base map again. */
     data object RetryBaseMap : SpotsIntent
+
+    /** Something about the rider's own position on the map: the button, its notice, the camera going to them. */
+    data class Location(
+        val intent: MyLocationIntent,
+    ) : SpotsIntent
 }

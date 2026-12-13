@@ -5,6 +5,7 @@ import io.github.esseckers.pursuitofwind.app.EarlyLink
 import io.github.esseckers.pursuitofwind.app.PushTokenRegistrar
 import io.github.esseckers.pursuitofwind.app.navigation.PendingLinks
 import io.github.esseckers.pursuitofwind.core.AppFeatures
+import io.github.esseckers.pursuitofwind.core.location.di.myLocationModule
 import io.github.esseckers.pursuitofwind.data.Environment
 import io.github.esseckers.pursuitofwind.data.di.dataModule
 import io.github.esseckers.pursuitofwind.feature.alerts.di.alertsModule
@@ -48,6 +49,7 @@ internal fun appModules(
             factory { PushTokenRegistrar(source = get(), account = get()) }
         },
         dataModule(environment, clock),
+        myLocationModule,
         todayModule,
         spotDetailModule,
         profileModule,

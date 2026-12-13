@@ -58,3 +58,19 @@ private fun SpotPickerMapOfflineDarkPreview() = SpotPickerPreview(SpotPickerPrev
 @Preview
 @Composable
 private fun SpotPickerSaveFailedPreview() = SpotPickerPreview(SpotPickerPreviewData.saveFailed)
+
+@Preview
+@Composable
+private fun SpotPickerLocatingPreview() = SpotPickerPreview(SpotPickerPreviewData.locating)
+
+@Preview
+@Composable
+private fun SpotPickerLocationOffPreview() = SpotPickerPreview(SpotPickerPreviewData.locationOff)
+
+@Preview
+@Composable
+private fun SpotPickerLocationOffDarkPreview() = SpotPickerPreview(SpotPickerPreviewData.locationOff, darkTheme = true)
+
+@Preview
+@Composable
+private fun SpotPickerNoPositionPreview() = SpotPickerPreview(SpotPickerPreviewData.noPosition)

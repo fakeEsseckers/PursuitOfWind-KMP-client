@@ -172,9 +172,24 @@ private fun ReadySpots(
         )
         val shown = state.map
         when {
-            state.view == CatalogView.MAP && shown != null -> SpotsOnMap(shown, state.mapNotice, state.baseMapFailed, map, onIntent)
-            state.mapPending -> LoadingSpots()
-            else -> Refreshable(state, { onIntent(SpotsIntent.Refresh) }) { SpotList(spots, state.notice, onIntent) }
+            state.view == CatalogView.MAP && shown != null -> {
+                SpotsOnMap(
+                    shown,
+                    state.mapNotice,
+                    state.baseMapFailed,
+                    state.locationNotice,
+                    map,
+                    onIntent,
+                )
+            }
+
+            state.mapPending -> {
+                LoadingSpots()
+            }
+
+            else -> {
+                Refreshable(state, { onIntent(SpotsIntent.Refresh) }) { SpotList(spots, state.notice, onIntent) }
+            }
         }
     }
 }

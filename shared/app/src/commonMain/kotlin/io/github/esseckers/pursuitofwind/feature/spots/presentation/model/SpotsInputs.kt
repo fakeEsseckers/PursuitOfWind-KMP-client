@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.model
 
+import io.github.esseckers.pursuitofwind.core.location.MyLocationState
 import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshStatus
 import io.github.esseckers.pursuitofwind.data.model.AppError
@@ -18,7 +19,7 @@ import kotlin.time.Duration
  * The map: the whole [catalog] and why it could not be fetched ([catalogError]), the [view] the rider is on (the map
  * first), whether they chose it themselves ([viewChosen]), and how the base map is doing ([baseMapFailed],
  * [baseMapAttempt]). A base map that fails before the rider chose a view puts the list on screen ([listFallback]);
- * choosing the map again keeps it, with its notice.
+ * choosing the map again keeps it, with its notice. The rider's own [location] on the map is the same on every map.
  */
 internal data class SpotsInputs(
     val cached: Cached<List<MySpot>>? = null,
@@ -35,6 +36,7 @@ internal data class SpotsInputs(
     val listFallback: Boolean = false,
     val baseMapFailed: Boolean = false,
     val baseMapAttempt: Int = 0,
+    val location: MyLocationState = MyLocationState(),
 )
 
 /** A followed spot's drive in minutes and favorite flag, as the rider set them. */

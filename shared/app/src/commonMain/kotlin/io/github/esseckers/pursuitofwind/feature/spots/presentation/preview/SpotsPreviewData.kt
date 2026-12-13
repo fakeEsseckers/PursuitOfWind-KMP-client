@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.preview
 
+import io.github.esseckers.pursuitofwind.core.location.MyLocationResult
 import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
@@ -61,6 +62,23 @@ internal object SpotsPreviewData {
             SpotsResult.MapChange.BaseMapLoaded(loaded = false),
             SpotsResult.MapChange.ViewChosen(CatalogView.MAP),
             SpotsResult.MapChange.BaseMapLoaded(loaded = false),
+        )
+
+    /** The map with "My location" tapped and the position allowed: the dot shows and the camera goes to it. */
+    val locating =
+        reduce(data(following), SpotsResult.RefreshFinished(null), SpotsResult.Location(MyLocationResult.Answered(granted = true)))
+
+    /** The map with "My location" tapped and the position off for the app. */
+    val locationOff =
+        reduce(data(following), SpotsResult.RefreshFinished(null), SpotsResult.Location(MyLocationResult.Answered(granted = false)))
+
+    /** The map with "My location" tapped, the position allowed and the phone without one. */
+    val noPosition =
+        reduce(
+            data(following),
+            SpotsResult.RefreshFinished(null),
+            SpotsResult.Location(MyLocationResult.Answered(granted = true)),
+            SpotsResult.Location(MyLocationResult.Centered(found = false)),
         )
 
     val ready = reduce(data(following), SpotsResult.RefreshFinished(null), asList)

@@ -61,6 +61,16 @@ internal object AppIcons {
             "M18.5 3v5",
             "M16 5.5h5",
         )
+    val MyLocation: ImageVector =
+        icon(
+            "MyLocation",
+            "M17 12a5 5 0 1 1-10 0a5 5 0 1 1 10 0",
+            "M12 2.5v3",
+            "M12 18.5v3",
+            "M2.5 12h3",
+            "M18.5 12h3",
+            "M12 12v0.01",
+        )
     val Map: ImageVector = icon("Map", "M9 4.5L3.5 6.5v13L9 17.5l6 2l5.5-2v-13L15 6.5Z", "M9 4.5v13", "M15 6.5v13")
     val Copy: ImageVector =
         icon(

@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.viewmodel
 
+import io.github.esseckers.pursuitofwind.core.location.MyLocationResult
 import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
@@ -80,6 +81,11 @@ internal sealed interface SpotsResult {
     data class RestoreFailed(
         val spotId: SpotId,
     ) : Restore
+
+    /** The rider's own position on the map: asked for, answered, centered on. */
+    data class Location(
+        val result: MyLocationResult,
+    ) : SpotsResult
 
     /** What happened on the map side of the tab. */
     sealed interface MapChange : SpotsResult {

@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.viewmodel
 
+import io.github.esseckers.pursuitofwind.core.location.MyLocationReducer
 import io.github.esseckers.pursuitofwind.core.mvi.Reducer
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.mapper.SpotsStateMapper
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsInputs
@@ -57,6 +58,10 @@ internal object SpotsReducer : Reducer<SpotsState, SpotsResult> {
 
                 is SpotsResult.MapChange -> {
                     inputs.mapChange(result)
+                }
+
+                is SpotsResult.Location -> {
+                    inputs.copy(location = MyLocationReducer.reduce(inputs.location, result.result))
                 }
             }
         val computed = SpotsStateMapper.map(next, previous = state)

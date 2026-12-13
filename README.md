@@ -64,7 +64,7 @@ Screens read from a local cache and never wait for the network: repositories exp
 - **Optimistic seats:** taking or releasing a seat shows the result at once and is rolled back, with the server's state, if the server says no (for example `409 SEATS_FULL`).
 - **Isolation:** each environment (fake backend, real server) has its own database, settings and secure store. With the fake backend no data leaves the device.
 
-Platform services (notifications, the background check, share sheet, clipboard) are interfaces in `:shared:app`; the Android implementations sit in its `androidMain` and are bound in Koin. Links into the app (`pursuitofwind://invite/…`, `pursuitofwind://spot/…`) are read by common code; `:androidApp` only hands them over from its activity.
+Platform services (notifications, the location permission, the background check, share sheet, clipboard) are interfaces in `:shared:app`; the Android implementations sit in its `androidMain` and are bound in Koin. Links into the app (`pursuitofwind://invite/…`, `pursuitofwind://spot/…`) are read by common code; `:androidApp` only hands them over from its activity.
 
 Choices and trade-offs: [ADR 0006](docs/adr/0006-room-3-as-the-offline-cache.md) (Room 3) and [ADR 0007](docs/adr/0007-koin-for-dependency-injection.md) (Koin).
 
@@ -91,6 +91,14 @@ The Spots tab opens on a map of the whole catalog, the spots the rider follows i
 - **Writes finish:** a write the rider asked for completes even if they leave the tab meanwhile. The writes of one spot (saves, a removal, its undo) run in the order they were made. "Undo" leaves a spot alone that was followed again meanwhile, from the picker for example.
 - **Failures:** a write that fails puts the spot back as it was and says why in a snackbar. "Remove" hides the spot at once, with "Undo" in the snackbar to follow it again with the same drive and favorite flag.
 - **Refresh:** the tab refreshes when it opens and on pull-to-refresh. `SpotRepository` runs refreshes and writes of the followed spots one at a time, from any screen, so a refresh never brings back the list from before a change.
+
+## Map and location
+
+Every map of spots has a "My location" button at its top end, under the map's own controls: on the map where a spot is added or changed, on the spot picker's map and on the Spots tab's map. Tapping it asks the system for the position where the app may not read it yet, shows the rider's position on the map and moves the camera there. If the rider refuses, a short notice says that location is turned off for the app, with a button to the app's settings; if the phone has no position (location services off, no fix), the notice says so and nothing moves.
+
+- **When a map opens:** a map that was not opened for a particular spot goes to the rider once their position is known when the permission is granted. A rider who was never asked is asked once, ever (the app remembers that it asked, as a device setting); after a refusal the map opens as it did before, on the rider's spots or the world. A map opened on a spot opens on that spot and asks nothing.
+- **Privacy:** the position is read on the phone, drawn on the map and used to move the camera. It is not sent to the server, not stored and not logged ([ADR 0016](docs/adr/0016-the-riders-position-on-the-map.md)).
+- **Permissions:** Android asks for the approximate and the precise location together and either is enough (`ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`); iOS asks "when in use" (`NSLocationWhenInUseUsageDescription`). The rules are plain Kotlin in `core/location`, tested without a device with a scripted permission; the map's drawing of the position and the system dialogs are checked on a device.
 
 ## Crew
 
@@ -189,6 +197,7 @@ A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full che
 | [0013](docs/adr/0013-riders-add-spots-on-a-map.md) | Riders add spots on a map |
 | [0014](docs/adr/0014-riding-hours-and-the-longest-window-first.md) | Riding hours, and the longest window first |
 | [0015](docs/adr/0015-links-into-the-app-with-a-custom-scheme.md) | Links into the app with a custom scheme |
+| [0016](docs/adr/0016-the-riders-position-on-the-map.md) | The rider's position on the map |
 
 ## Roadmap
 

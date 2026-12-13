@@ -7,11 +7,13 @@ import io.github.esseckers.pursuitofwind.app.language.AppLocale
 import io.github.esseckers.pursuitofwind.core.map.MapLibreSpotMap
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.platform.AndroidLocalNotifier
+import io.github.esseckers.pursuitofwind.core.platform.AndroidLocationPermission
 import io.github.esseckers.pursuitofwind.core.platform.AndroidNotificationPermission
 import io.github.esseckers.pursuitofwind.core.platform.AndroidShareLauncher
 import io.github.esseckers.pursuitofwind.core.platform.AndroidTextClipboard
 import io.github.esseckers.pursuitofwind.core.platform.BackgroundRefreshScheduler
 import io.github.esseckers.pursuitofwind.core.platform.LocalNotifier
+import io.github.esseckers.pursuitofwind.core.platform.LocationPermission
 import io.github.esseckers.pursuitofwind.core.platform.NoPushToken
 import io.github.esseckers.pursuitofwind.core.platform.NotificationPermission
 import io.github.esseckers.pursuitofwind.core.platform.PushTokenSource
@@ -41,6 +43,7 @@ fun startPursuitOfWind(
                 single<ShareLauncher> { AndroidShareLauncher(get()) }
                 single<LocalNotifier> { AndroidLocalNotifier(application) }
                 single<NotificationPermission> { AndroidNotificationPermission(application, get()) }
+                single<LocationPermission> { AndroidLocationPermission(application, get()) }
                 single<BackgroundRefreshScheduler> { WorkManagerRefreshScheduler(application) }
                 single<AppLocale> { AndroidAppLocale() }
                 single<SpotMap> { MapLibreSpotMap() }

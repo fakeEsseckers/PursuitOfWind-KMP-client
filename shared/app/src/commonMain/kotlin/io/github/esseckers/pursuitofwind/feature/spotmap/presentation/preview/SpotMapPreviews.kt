@@ -61,3 +61,19 @@ private fun SpotMapSelectedMinePreview() = SpotMapPreview(SpotMapPreviewData.sel
 @Preview
 @Composable
 private fun SpotMapEditingPreview() = SpotMapPreview(SpotMapPreviewData.editing)
+
+@Preview
+@Composable
+private fun SpotMapLocatingPreview() = SpotMapPreview(SpotMapPreviewData.locating)
+
+@Preview
+@Composable
+private fun SpotMapLocationOffPreview() = SpotMapPreview(SpotMapPreviewData.locationOff)
+
+@Preview
+@Composable
+private fun SpotMapLocationOffDarkPreview() = SpotMapPreview(SpotMapPreviewData.locationOff, darkTheme = true)
+
+@Preview
+@Composable
+private fun SpotMapNoPositionPreview() = SpotMapPreview(SpotMapPreviewData.noPosition)
