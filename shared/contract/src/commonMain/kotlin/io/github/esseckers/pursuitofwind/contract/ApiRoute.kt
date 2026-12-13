@@ -13,6 +13,7 @@ public enum class ApiRoute(
 ) {
     SIGN_IN_ANONYMOUSLY("POST", "/v1/auth/anonymous"),
     REFRESH_TOKENS("POST", "/v1/auth/refresh"),
+    DELETE_ACCOUNT("DELETE", "/v1/me"),
     GET_PROFILE("GET", "/v1/me/profile"),
     PUT_PROFILE("PUT", "/v1/me/profile"),
     LIST_SPOT_CATALOG("GET", "/v1/spots/catalog"),

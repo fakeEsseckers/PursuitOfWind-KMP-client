@@ -26,7 +26,7 @@ internal class User(
 
 internal class Member(
     val userId: String,
-    val role: MemberRoleDto,
+    var role: MemberRoleDto,
     val joinedAt: Instant,
 )
 
@@ -134,7 +134,8 @@ internal class FakeState(
     /** An unguessable-looking but seeded token. */
     fun newToken(prefix: String): String = nextId(prefix) + "_" + tokens.nextLong().toULong().toString(TOKEN_RADIX)
 
-    fun displayName(userId: String): String = profiles[userId]?.displayName ?: users[userId]?.fallbackName ?: userId
+    /** The profile's name, the anonymous label of a rider without one, or a placeholder for a user who no longer exists. */
+    fun displayName(userId: String): String = profiles[userId]?.displayName ?: users[userId]?.fallbackName ?: FORMER_RIDER
 
     fun person(userId: String): PersonDto = PersonDto(userId, displayName(userId))
 
@@ -192,6 +193,7 @@ internal class FakeState(
     }
 
     private companion object {
+        const val FORMER_RIDER = "Former rider"
         const val ID_DIGITS = 4
         const val EVENT_DIGITS = 6
         const val TOKEN_RADIX = 36

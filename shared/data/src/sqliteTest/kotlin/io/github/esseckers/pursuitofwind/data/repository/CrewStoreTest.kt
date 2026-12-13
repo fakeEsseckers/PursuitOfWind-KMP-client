@@ -1,6 +1,8 @@
 package io.github.esseckers.pursuitofwind.data.repository
 
+import androidx.room3.withWriteTransaction
 import io.github.esseckers.pursuitofwind.contract.CrewMemberDto
+import io.github.esseckers.pursuitofwind.contract.MemberLeftEventDto
 import io.github.esseckers.pursuitofwind.contract.MemberRoleDto
 import io.github.esseckers.pursuitofwind.contract.PersonDto
 import io.github.esseckers.pursuitofwind.contract.RideDto
@@ -140,6 +142,62 @@ class CrewStoreTest {
             assertEquals(2, database.crews().countMembers("crw_weekend"))
             assertEquals(
                 2,
+                database
+                    .crews()
+                    .crews()
+                    .first()
+                    .single()
+                    .memberCount,
+            )
+        }
+
+    @Test
+    fun `a member who left goes and the new owner is set and the count follows`() =
+        withStore { store, database ->
+            database.crews().upsertCrews(listOf(CrewEntity("crw_weekend", "Weekend Crew", "WIND-4KQ7", 2, 0)))
+            val jonas = PersonDto("usr_jonas", "Jonas")
+            store.saveMembers(
+                "crw_weekend",
+                listOf(
+                    CrewMemberDto(andrei.userId, andrei.displayName, MemberRoleDto.OWNER, THURSDAY_MORNING),
+                    CrewMemberDto(alex.userId, alex.displayName, MemberRoleDto.MEMBER, THURSDAY_MORNING + 1.hours),
+                    CrewMemberDto(jonas.userId, jonas.displayName, MemberRoleDto.MEMBER, THURSDAY_MORNING + 2.hours),
+                ),
+                THURSDAY_MORNING,
+            )
+
+            database.withWriteTransaction {
+                store.putEvent(MemberLeftEventDto("evt_1", "crw_weekend", THURSDAY_MORNING + 3.hours, andrei, newOwnerId = alex.userId))
+            }
+
+            val members = database.crews().members("crw_weekend").first()
+            assertEquals(listOf(alex.userId to "OWNER", jonas.userId to "MEMBER"), members.map { it.userId to it.role })
+            assertEquals(
+                2,
+                database
+                    .crews()
+                    .crews()
+                    .first()
+                    .single()
+                    .memberCount,
+            )
+        }
+
+    @Test
+    fun `a whole list from the server drops members it no longer has and a plain one does not`() =
+        withStore { store, database ->
+            database.crews().upsertCrews(listOf(CrewEntity("crw_weekend", "Weekend Crew", "WIND-4KQ7", 2, 0)))
+            val owner = CrewMemberDto(andrei.userId, andrei.displayName, MemberRoleDto.OWNER, THURSDAY_MORNING)
+            val gone = CrewMemberDto(alex.userId, alex.displayName, MemberRoleDto.MEMBER, THURSDAY_MORNING)
+            store.saveMembers("crw_weekend", listOf(owner, gone), THURSDAY_MORNING)
+
+            store.saveMembers("crw_weekend", listOf(owner), THURSDAY_MORNING)
+            assertEquals(2, database.crews().countMembers("crw_weekend"))
+
+            store.saveMembers("crw_weekend", listOf(owner), THURSDAY_MORNING, replace = true)
+            assertEquals(1, database.crews().countMembers("crw_weekend"))
+            assertEquals(
+                1,
                 database
                     .crews()
                     .crews()

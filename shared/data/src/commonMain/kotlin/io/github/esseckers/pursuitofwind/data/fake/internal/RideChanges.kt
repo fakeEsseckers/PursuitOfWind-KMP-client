@@ -1,7 +1,9 @@
 package io.github.esseckers.pursuitofwind.data.fake.internal
 
 import io.github.esseckers.pursuitofwind.contract.CreateRideRequestDto
+import io.github.esseckers.pursuitofwind.contract.RideCancelledEventDto
 import io.github.esseckers.pursuitofwind.contract.RideCreatedEventDto
+import io.github.esseckers.pursuitofwind.contract.RideStatusDto
 import io.github.esseckers.pursuitofwind.contract.SeatReleasedEventDto
 import io.github.esseckers.pursuitofwind.contract.SeatTakenEventDto
 import kotlin.time.Instant
@@ -47,4 +49,20 @@ internal fun FakeState.releaseSeat(
         addEvent(crew) { id -> SeatReleasedEventDto(id, crew.id, at, person(userId), ride.id, ride.version, ride.seatsFree) }
     }
     return released
+}
+
+/** Cancels [ride] on behalf of [actorId]; false if it was already cancelled. */
+internal fun FakeState.cancelRide(
+    ride: Ride,
+    crew: Crew,
+    actorId: String,
+    at: Instant,
+): Boolean {
+    val cancelled = ride.status == RideStatusDto.SCHEDULED
+    if (cancelled) {
+        ride.status = RideStatusDto.CANCELLED
+        ride.version++
+        addEvent(crew) { id -> RideCancelledEventDto(id, crew.id, at, person(actorId), ride.id, ride.version) }
+    }
+    return cancelled
 }

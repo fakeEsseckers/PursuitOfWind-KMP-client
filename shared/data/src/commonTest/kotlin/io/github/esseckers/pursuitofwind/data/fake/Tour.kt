@@ -81,6 +81,7 @@ private class Tour(
         feed()
         retries()
         tokens()
+        deleteAccount()
         authenticationAndKeys()
     }
 
@@ -212,6 +213,16 @@ private class Tour(
         expect(200) { send(ApiRoute.REFRESH_TOKENS, token = null, value = refresh) }
         expect(401) { send(ApiRoute.REFRESH_TOKENS, token = null, value = refresh) }
         expect(422) { call(ApiRoute.REFRESH_TOKENS, body = "{}") }
+    }
+
+    /** A rider with a profile and a crew deletes the account; a repeat is refused (the session is gone) and the crew sees them leave. */
+    private suspend fun deleteAccount() {
+        val rider = driver.signIn(5)
+        expect(200) { send(ApiRoute.PUT_PROFILE, token = rider, value = ALEX_PROFILE) }
+        expect(200) { send(ApiRoute.JOIN_CREW, token = rider, value = JoinCrewRequestDto("WIND-4KQ7")) }
+        expect(204) { call(ApiRoute.DELETE_ACCOUNT, token = rider, idempotencyKey = FakeApiDriver.key(3)) }
+        expect(401) { call(ApiRoute.DELETE_ACCOUNT, token = rider, idempotencyKey = FakeApiDriver.key(3)) }
+        expect(200) { get(ApiRoute.GET_CREW_FEED, "crw_weekend", token = alex, query = mapOf("limit" to "100")) }
     }
 
     /** Every authenticated route refuses a missing token, and every mutation an `Idempotency-Key` that is not a UUID. */

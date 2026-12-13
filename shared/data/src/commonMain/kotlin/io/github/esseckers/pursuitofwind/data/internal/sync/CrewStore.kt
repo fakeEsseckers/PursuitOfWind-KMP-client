@@ -4,6 +4,8 @@ import androidx.room3.withWriteTransaction
 import io.github.esseckers.pursuitofwind.contract.CrewEventDto
 import io.github.esseckers.pursuitofwind.contract.CrewMemberDto
 import io.github.esseckers.pursuitofwind.contract.MemberJoinedEventDto
+import io.github.esseckers.pursuitofwind.contract.MemberLeftEventDto
+import io.github.esseckers.pursuitofwind.contract.MemberRoleDto
 import io.github.esseckers.pursuitofwind.contract.PersonDto
 import io.github.esseckers.pursuitofwind.contract.RideCancelledEventDto
 import io.github.esseckers.pursuitofwind.contract.RideCreatedEventDto
@@ -39,13 +41,20 @@ internal class CrewStore(
     private val rides = database.rides()
     private val sync = database.syncState()
 
-    /** Adds [members] of [crewId], fetched [at]; members never leave a crew in `/v1`, so none are removed. */
+    /**
+     * Adds [members] of [crewId], fetched [at]; roles follow the server's. Members who left are removed by their
+     * `MEMBER_LEFT` event, so they stay here unless [replace] says [members] is the whole crew: only a list fetched
+     * after the feed position was taken can say so (events after that position are applied again, so one that joined
+     * in between is added again).
+     */
     suspend fun saveMembers(
         crewId: String,
         members: List<CrewMemberDto>,
         at: Instant,
+        replace: Boolean = false,
     ) {
         database.withWriteTransaction {
+            if (replace) crews.deleteMembersExcept(crewId, members.map { it.userId })
             members.forEach { putMember(crewId, it) }
             sync.markUpdated(SyncKeys.members(crewId), at)
         }
@@ -129,7 +138,10 @@ internal class CrewStore(
         }
     }
 
-    /** Applies a feed [event] (inside the page's transaction): rides only move forward, and new members are counted. */
+    /**
+     * Applies a feed [event] (inside the page's transaction): rides only move forward, members who join or leave are
+     * counted, and a new owner is set.
+     */
     suspend fun putEvent(event: CrewEventDto) {
         when (event) {
             is RideCreatedEventDto -> {
@@ -160,6 +172,12 @@ internal class CrewStore(
 
             is MemberJoinedEventDto -> {
                 putMember(event.crewId, event.member)
+            }
+
+            is MemberLeftEventDto -> {
+                crews.deleteMember(event.crewId, event.actor.userId)
+                event.newOwnerId?.let { crews.setRole(event.crewId, it, MemberRoleDto.OWNER.name) }
+                crews.setMemberCount(event.crewId, crews.countMembers(event.crewId))
             }
 
             is UnknownCrewEventDto -> {

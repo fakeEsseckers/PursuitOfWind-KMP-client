@@ -5,6 +5,7 @@ import io.github.esseckers.pursuitofwind.contract.ApiLimits
 import io.github.esseckers.pursuitofwind.contract.CrewEventDto
 import io.github.esseckers.pursuitofwind.contract.CrewFeedDto
 import io.github.esseckers.pursuitofwind.contract.MemberJoinedEventDto
+import io.github.esseckers.pursuitofwind.contract.MemberLeftEventDto
 import io.github.esseckers.pursuitofwind.contract.ProblemCode
 import io.github.esseckers.pursuitofwind.contract.RideCancelledEventDto
 import io.github.esseckers.pursuitofwind.contract.RideCreatedEventDto
@@ -30,8 +31,9 @@ import kotlin.time.Clock
  * Without a position yet, or when the server answers `410 FEED_RESET`, it starts over: it remembers the newest event
  * first and then reloads members and rides, so no event between the two calls is lost (events are applied by version,
  * so seeing one twice is harmless). Syncs run one at a time, so a sync from the UI and one from a background task
- * cannot interleave. [refreshMembers] and [refreshRides] on their own (a pull to refresh) can run beside a sync: the
- * store only moves rides forward, so the two cannot undo each other's changes.
+ * cannot interleave. [refreshRides] on its own (a pull to refresh) can run beside a sync: the store only moves rides
+ * forward, so the two cannot undo each other's changes. [refreshMembers] takes its turn with the syncs, because a
+ * member can leave: a list fetched before the leaving must not be saved after the event that removed the member.
  */
 internal class CrewFeedSync(
     private val api: PursuitOfWindApi,
@@ -52,9 +54,9 @@ internal class CrewFeedSync(
         }
     }
 
-    /** Adds the server's members of [crewId]. */
+    /** Adds the server's members of [crewId], between two syncs and never beside one. */
     suspend fun refreshMembers(crewId: String) {
-        store.saveMembers(crewId, api.members(crewId).items, clock.now())
+        syncing.withLock { store.saveMembers(crewId, api.members(crewId).items, clock.now()) }
     }
 
     /** Brings the rides of [crewId] to the server's list (see [CrewStore.saveRides]). */
@@ -66,7 +68,8 @@ internal class CrewFeedSync(
 
     private suspend fun resync(crewId: String) {
         val newest = api.feed(crewId, since = null, limit = 1).lastEventId
-        refreshMembers(crewId)
+        // The list is fetched after the feed position was taken, so the cache holds exactly these members afterwards.
+        store.saveMembers(crewId, api.members(crewId).items, clock.now(), replace = true)
         refreshRides(crewId)
         saveCursor(crewId, newest)
     }
@@ -153,7 +156,7 @@ internal class CrewFeedSync(
             // Brings its ride along.
             is RideCreatedEventDto -> null
 
-            is MemberJoinedEventDto, is UnknownCrewEventDto -> null
+            is MemberJoinedEventDto, is MemberLeftEventDto, is UnknownCrewEventDto -> null
         }
 
     private companion object {

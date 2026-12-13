@@ -17,6 +17,7 @@ internal class FakeApi(
     private val state = FakeState(seed)
     private val auth = AuthRoutes(state)
     private val profile = ProfileRoutes(state)
+    private val account = AccountRoutes(state)
     private val spots = SpotRoutes(state, forecastSeed = seed.randomSeed)
     private val crews = CrewRoutes(state)
     private val life = CrewLife(state, seed.memberActivity, seed.randomSeed)
@@ -26,6 +27,7 @@ internal class FakeApi(
         mapOf(
             ApiRoute.SIGN_IN_ANONYMOUSLY to auth::signIn,
             ApiRoute.REFRESH_TOKENS to auth::refresh,
+            ApiRoute.DELETE_ACCOUNT to account::delete,
             ApiRoute.GET_PROFILE to profile::get,
             ApiRoute.PUT_PROFILE to profile::put,
             ApiRoute.LIST_SPOT_CATALOG to spots::catalog,
@@ -84,7 +86,12 @@ internal class FakeApi(
             }
 
             stored == null -> {
-                run(call).also { if (it.status.value < SERVER_ERROR) state.idempotency[scope] = StoredResponse(call.body, it, call.now) }
+                // Deleting the account stores nothing: the user the key belongs to is gone, so it could never be replayed.
+                run(call).also {
+                    if (it.status.value < SERVER_ERROR && call.route != ApiRoute.DELETE_ACCOUNT) {
+                        state.idempotency[scope] = StoredResponse(call.body, it, call.now)
+                    }
+                }
             }
 
             stored.requestBody == call.body -> {

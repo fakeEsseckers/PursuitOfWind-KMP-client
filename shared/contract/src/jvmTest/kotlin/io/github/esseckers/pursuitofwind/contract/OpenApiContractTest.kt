@@ -82,6 +82,7 @@ class OpenApiContractTest {
             "SeatReleasedEvent" to (SeatReleasedEventDto.serializer() to SeatReleasedEventDto::class),
             "RideCancelledEvent" to (RideCancelledEventDto.serializer() to RideCancelledEventDto::class),
             "MemberJoinedEvent" to (MemberJoinedEventDto.serializer() to MemberJoinedEventDto::class),
+            "MemberLeftEvent" to (MemberLeftEventDto.serializer() to MemberLeftEventDto::class),
         )
 
     /** Building blocks that never travel on their own. */

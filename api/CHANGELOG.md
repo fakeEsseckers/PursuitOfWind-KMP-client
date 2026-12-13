@@ -1,6 +1,6 @@
 # API changelog
 
-The contract is [`openapi.yaml`](openapi.yaml). Within `/v1` only optional fields, new endpoints and new crew event types are added; anything else, including a new enum value, is a breaking change and needs `/v2`.
+The contract is [`openapi.yaml`](openapi.yaml). Within `/v1` only optional fields, new endpoints and new crew event types are added; anything else, including a new enum value, is a breaking change and needs `/v2`. Since the first release of a client and a server, such an addition raises the minor number of `info.version`; a change of wording leaves it.
 
 | Date | Change | Breaking |
 | --- | --- | --- |
@@ -11,3 +11,5 @@ The contract is [`openapi.yaml`](openapi.yaml). Within `/v1` only optional field
 | 2026-10-28 | `Spot` gains the required `createdAt`: when the spot was added to the catalog. Changing a spot keeps it; the app lists the catalog newest first. | No — `/v1` has no server or released client yet |
 | 2026-10-28 | `RiderProfile` gains the optional `ridingFromHour` (0–23, default 9) and `ridingToHour` (1–24, default 21): the hours of the day the rider rides, in each spot's local time. `ridingFromHour` must be below `ridingToHour` (`422 VALIDATION_FAILED`). The server always returns both. | No — optional fields with defaults |
 | 2026-12-13 | Wording only: `AnonymousSignInRequest.installationId` says what the id is now (the installation's only credential, which the server stores as a hash; on Android derived from the device's app-scoped id, so a reinstall on the same phone returns the same user). The shape is unchanged; `info.version` stays. | No |
+| 2026-12-13 | `DELETE /v1/me` (`deleteAccount`): the rider deletes their account. Removes the profile, followed spots, push token, sessions, idempotency keys and the installation link (the next sign-in with the same installation id is a new user, `201`); keeps the spots the rider added (`createdBy` stays, nobody can change them). The rider leaves every crew: their upcoming rides are cancelled and seats released, then a new crew event type `MEMBER_LEFT` (optional `newOwnerId`) is added; the earliest member becomes owner, a crew with nobody left is removed. `Idempotency-Key` is accepted but nothing is stored: the call cannot be replayed (a repeat is `401`). `info.version` goes from 1.0.0 to 1.1.0. | No — a new operation and a new crew event type |
+| 2026-12-13 | Wording only: the description no longer says the apps run against an in-app fake server or that the backend is not deployed. The apps talk to a real server (its address is not published here); the fake backend serves the automated tests. | No |
