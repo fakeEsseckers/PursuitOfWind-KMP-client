@@ -21,7 +21,7 @@ The whole data layer — serialization, headers, token refresh, error mapping, r
 | `Seed`, `SeedSpot`, `SeedCrew`, `SeedMember`, `SeedRide`, `ForecastProfile`, `MemberActivity` | deterministic initial state; `Seed.default(now)` has five spots, the Weekend Crew (`WIND-4KQ7`), one ride, and members who act on their own |
 | `internal/Router` | method + path → `ApiRoute` and path parameters |
 | `internal/FakeApi` | one handler per `ApiRoute` (checked complete at startup), Bearer authentication, `Idempotency-Key` storage and replay |
-| `internal/*Routes` | `AuthRoutes`, `ProfileRoutes`, `SpotRoutes`, `CrewRoutes`, `RideRoutes`: the operations |
+| `internal/*Routes` | `AuthRoutes`, `ProfileRoutes`, `AccountRoutes` (`DELETE /v1/me`, which also removes the user from every crew), `SpotRoutes`, `CrewRoutes`, `RideRoutes`: the operations |
 | `internal/FakeState` | users, tokens, profiles, the catalog (seeded spots, then the ones riders add), followed spots, crews with their feeds, rides, idempotency records, model runs per spot; `RideChanges.kt` holds the ride changes routes and members share |
 | `internal/CrewLife` | the seeded members acting: caught up before every request, plus the race for a ride's last seat |
 | `internal/ForecastGenerator` | hourly forecasts for `ecmwf`, `icon`, `gfs` as a pure function of seed, spot, hour, model and model run; `SunTimes` sets `isDaylight` |

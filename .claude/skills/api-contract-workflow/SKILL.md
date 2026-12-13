@@ -14,7 +14,7 @@ description: Contract-first workflow for the Pursuit Of Wind API — editing api
 3. **Fake server.** Update the handler in `FakePursuitOfWindServer` (see skill `fake-server`).
 4. **Contract tests.** Reach every new status in the tour (`Tour.kt` in `:shared:data` `commonTest`). `FakeServerContractTest` (`jvmTest`) replays every exchange against the spec and fails on an unreached documented status, a schema violation, a missing required header, or a request the spec rejects that the fake accepted. Behavior beyond the schema (seat math, paging, idempotency) gets its own `commonTest`.
 5. **Mappers and repositories.** Update DTO↔domain mappers in `:shared:data`. Domain types never leak DTOs to the UI.
-6. **Changelog.** Add a line to `api/CHANGELOG.md` (date, change, breaking or not).
+6. **Changelog.** Add a line to `api/CHANGELOG.md` (date, change, breaking or not). Raise the minor number of `info.version` in `api/openapi.yaml` for an addition (a new operation, an optional field, a crew event type); a change of wording leaves it.
 
 ## Conventions
 
@@ -67,4 +67,4 @@ DTOs use `ContractJson` (`ignoreUnknownKeys`, `explicitNulls = false`, `encodeDe
 - [ ] `./gradlew :shared:contract:jvmTest` is green (spec, examples, DTO parity).
 - [ ] DTO round-trip test (serialize → deserialize) for new types in `commonTest` if the type has special serialization.
 - [ ] Contract test passes for the fake.
-- [ ] `api/CHANGELOG.md` updated.
+- [ ] `api/CHANGELOG.md` updated, and `info.version` raised by a minor number if the change is an addition.

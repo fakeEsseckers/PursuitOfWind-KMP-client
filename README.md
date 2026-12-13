@@ -39,7 +39,7 @@ The rules, thresholds and formulas are in [`docs/domain-rules.md`](docs/domain-r
 
 ## API contract
 
-[`api/openapi.yaml`](api/openapi.yaml) (OpenAPI 3.1) is the single source of truth for the client, the server and the fake backend the tests use: anonymous auth, rider profile, spots, hourly forecasts per weather model, crews, rides with seats, and a crew event feed. Errors are `application/problem+json` with a machine-readable code; mutations accept an `Idempotency-Key`.
+[`api/openapi.yaml`](api/openapi.yaml) (OpenAPI 3.1) is the single source of truth for the client, the server and the fake backend the tests use: anonymous auth, rider profile and deleting the account, spots, hourly forecasts per weather model, crews, rides with seats, and a crew event feed. Errors are `application/problem+json` with a machine-readable code; mutations accept an `Idempotency-Key`.
 
 Contract tests in `:shared:contract` parse the spec, check its conventions (operation ids, `401` on authenticated calls, `Idempotency-Key` on mutations, problem bodies for every error), validate every example against its schema, and require each schema and its DTO to have exactly the same fields, required fields and types. The shared route table `ApiRoute` is checked against the spec too. Changes are logged in [`api/CHANGELOG.md`](api/CHANGELOG.md).
 
@@ -82,6 +82,8 @@ The app speaks English and Russian. It follows the phone, and the profile has a 
 After that the app opens on Today, with Today, Spots and Profile as tabs (the Crew tab is hidden for now, see [Crew](#crew)). The Profile tab is the same form, saved in place: "Save" is on only when something changed, and a failed save says why and keeps what was typed. Today's empty states lead to the profile or the spot picker.
 
 The profile also has the switch for [notifications](#notifications), off until the rider turns it on. There is no separate Settings screen: units, language and the alerts switch are in the profile.
+
+At the bottom of the Profile tab a quiet "Delete account" button removes the account for good. A dialog says what goes (the profile, the list of the rider's spots and the notification settings) and that the spots the rider added to the catalog stay. The request runs in the dialog; when it succeeds the phone forgets the user (tokens, installation id, settings, cached data; the language and the position question stay) and the app starts over at the welcome screen. The next sign-in from the same phone is a new, empty user. The server implements its half after the next client release, so until then the staging answers the action with an error message ([ADR 0019](docs/adr/0019-deleting-an-account.md)).
 
 Text fields keep their own text and cursor while the form lives in the ViewModel's state, so typing never waits for the state to come back; a form filled or rewritten from outside (the saved profile arriving, wind limits converted to a new unit) resets them.
 
@@ -213,6 +215,7 @@ A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full che
 | [0016](docs/adr/0016-the-riders-position-on-the-map.md) | The rider's position on the map |
 | [0017](docs/adr/0017-the-profile-belongs-to-the-device.md) | The profile belongs to the device |
 | [0018](docs/adr/0018-every-build-talks-to-a-server.md) | Every build talks to a server |
+| [0019](docs/adr/0019-deleting-an-account.md) | Deleting an account |
 
 ## Roadmap
 
@@ -226,7 +229,8 @@ A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full che
 8. Background evaluation, local notifications and links into the app — Android done, iOS next
 9. Ready for a server: a build takes its address, the engine and the contract are published for it, release builds with R8 — done; store listings and push are with the server phase
 10. Every build talks to a server; the fake backend is for tests only — done (the iOS half is not yet built on a Mac)
-11. Server phase, in its [own repository](https://github.com/fakeEsseckers/PursuitOfWind-backend): the API and a staging are running; push, store listings, guided tours and spotlight hints are still to come
+11. Deleting an account: the contract (`DELETE /v1/me`, version 1.1.0), the data layer, the Profile action and the tests are done; the server's half is next, after a client release
+12. Server phase, in its [own repository](https://github.com/fakeEsseckers/PursuitOfWind-backend): the API and a staging are running; push, store listings, guided tours and spotlight hints are still to come
 
 ## Disclaimer
 
