@@ -22,4 +22,4 @@ One decision per file, numbered in order, never renumbered. Superseded records s
 | [0016](0016-the-riders-position-on-the-map.md) | The rider's position on the map | Accepted |
 | [0017](0017-the-profile-belongs-to-the-device.md) | The profile belongs to the device | Accepted |
 | [0018](0018-every-build-talks-to-a-server.md) | Every build talks to a server | Accepted |
-| [0019](0019-deleting-an-account.md) | Deleting an account | Accepted; crew rules to be confirmed by the owner |
+| [0019](0019-deleting-an-account.md) | Deleting an account | Accepted; its crew rules are a draft |
