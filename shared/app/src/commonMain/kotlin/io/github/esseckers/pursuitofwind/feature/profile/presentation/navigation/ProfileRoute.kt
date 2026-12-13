@@ -25,7 +25,8 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Connects [ProfileScreen] to its [ProfileViewModel]. In [ProfileMode.SET_UP], a saved profile moves on with
- * [onContinue] and [onBack] returns to Welcome; in [ProfileMode.TAB], it shows "Profile saved". No layout here.
+ * [onContinue] and [onBack] returns to Welcome; in [ProfileMode.TAB], it shows "Profile saved", and a deleted account
+ * starts the app over with [onAccountDeleted]. No layout here.
  *
  * The alerts about new session windows are offered where the device can check for them while the app is closed
  * ([BackgroundRefreshScheduler.available]). The system's say on notifications ([NotificationPermission]) is read each
@@ -38,6 +39,7 @@ internal fun ProfileRoute(
     modifier: Modifier = Modifier,
     onContinue: () -> Unit = {},
     onBack: () -> Unit = {},
+    onAccountDeleted: () -> Unit = {},
     viewModel: ProfileViewModel = koinViewModel(),
     scheduler: BackgroundRefreshScheduler = koinInject(),
 ) {
@@ -59,6 +61,10 @@ internal fun ProfileRoute(
                     ProfileMode.SET_UP -> onContinue()
                     ProfileMode.TAB -> scope.launch { snackbarHostState.showSnackbar(savedMessage) }
                 }
+            }
+
+            ProfileEffect.AccountDeleted -> {
+                onAccountDeleted()
             }
 
             ProfileEffect.AskForNotifications -> {

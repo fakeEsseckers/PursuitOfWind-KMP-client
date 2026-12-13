@@ -215,4 +215,55 @@ class NavigatorTest {
         assertEquals(Destination.PickSpots, startDestination(profile, followsSpots = false))
         assertEquals(Destination.Today, startDestination(profile, followsSpots = true))
     }
+
+    @Test
+    fun `starting over leaves Welcome as the only screen wherever the rider was`() {
+        listOf(
+            listOf(Destination.Today, Destination.Profile),
+            listOf(Destination.Today, Destination.Spots, saturday),
+            listOf(Destination.Welcome, Destination.SetUpProfile, Destination.PickSpots),
+            listOf(Destination.Welcome),
+        ).forEach { before ->
+            val stack = mutableListOf<NavKey>().apply { addAll(before) }
+            val navigator = Navigator(stack)
+
+            navigator.startOver()
+            assertEquals(listOf<NavKey>(Destination.Welcome), stack)
+            // Back from there leaves the app: nothing is below.
+            navigator.back()
+            assertEquals(listOf<NavKey>(Destination.Welcome), stack)
+        }
+    }
+
+    @Test
+    fun `starting over never empties the back stack on the way`() {
+        val sizes = mutableListOf<Int>()
+        val items = mutableListOf<NavKey>(Destination.Today, Destination.Profile)
+        val stack =
+            object : AbstractMutableList<NavKey>() {
+                override val size: Int get() = items.size
+
+                override fun get(index: Int): NavKey = items[index]
+
+                override fun add(
+                    index: Int,
+                    element: NavKey,
+                ) = items.add(index, element)
+
+                override fun removeAt(index: Int): NavKey {
+                    sizes += items.size
+                    return items.removeAt(index)
+                }
+
+                override fun set(
+                    index: Int,
+                    element: NavKey,
+                ): NavKey = items.set(index, element)
+            }
+
+        Navigator(stack).startOver()
+
+        assertEquals(listOf<NavKey>(Destination.Welcome), items)
+        assertTrue(sizes.isNotEmpty() && sizes.all { it > 1 }, "Entries went while $sizes were there")
+    }
 }

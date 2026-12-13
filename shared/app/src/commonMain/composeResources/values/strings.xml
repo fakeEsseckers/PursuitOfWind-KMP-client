@@ -228,6 +228,15 @@
     <string name="profile_fix_fields">Check the fields marked above.</string>
     <string name="profile_saved">Profile saved</string>
 
+    <!-- Deleting the account: a quiet button at the end of the Profile tab, and its dialog -->
+    <string name="profile_delete_account">Delete account</string>
+    <string name="profile_delete_title">Delete account?</string>
+    <string name="profile_delete_body">Your profile, your spots list and notification settings will be deleted for good. Spots you added to the catalog stay for other riders, and you won’t be able to edit them.</string>
+    <string name="profile_delete_crew">You will leave your crews, and the rides you offer will be cancelled.</string>
+    <string name="profile_delete_failed">Couldn’t delete the account. Try again later.</string>
+    <string name="profile_delete_running">Deleting…</string>
+    <string name="action_delete">Delete</string>
+
     <!-- Being told about a new session window while the app is closed -->
     <string name="profile_alerts">Notifications</string>
     <string name="profile_alerts_switch">Tell me about a new window worth the drive</string>

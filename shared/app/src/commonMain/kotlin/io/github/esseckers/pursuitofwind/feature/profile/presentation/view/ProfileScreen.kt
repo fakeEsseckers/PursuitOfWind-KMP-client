@@ -48,7 +48,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The rider's profile as a form: onboarding's "About you" ([ProfileMode.SET_UP], with back and "Continue") or the
- * Profile tab ([ProfileMode.TAB], saved in place). Stateless; `ProfileRoute` connects it to its ViewModel.
+ * Profile tab ([ProfileMode.TAB], saved in place, with "Delete account" at its end and the dialog that confirms it).
+ * Stateless; `ProfileRoute` connects it to its ViewModel.
  * [snackbarHostState] shows the tab's "Profile saved". With [alertsOffered] false the form leaves out the alerts about
  * new session windows: this device cannot check for them while the app is closed.
  */
@@ -91,6 +92,14 @@ internal fun ProfileScreen(
                 ProfileForm(state, mode, alertsOffered, onIntent, modifier = Modifier.padding(padding))
             }
             NavigationBarScrim(modifier = Modifier.align(Alignment.BottomCenter))
+        }
+        state.deletion?.takeIf { mode == ProfileMode.TAB }?.let { deletion ->
+            DeleteAccountDialog(
+                deletion = deletion,
+                saving = state.saving,
+                onConfirm = { onIntent(ProfileIntent.ConfirmDeleteAccount) },
+                onDismiss = { onIntent(ProfileIntent.DismissDeleteDialog) },
+            )
         }
     }
 }
@@ -146,6 +155,13 @@ private fun ProfileForm(
                 onEdit = onEdit,
             )
             SaveArea(state = state, mode = mode, onSave = { onIntent(ProfileIntent.Save) })
+            // The last thing in the tab, below the save button, and not part of onboarding.
+            if (mode == ProfileMode.TAB) {
+                DeleteAccountButton(
+                    onClick = { onIntent(ProfileIntent.AskToDeleteAccount) },
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+            }
         }
     }
 }

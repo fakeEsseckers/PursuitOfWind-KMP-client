@@ -10,4 +10,7 @@ internal sealed interface ProfileEffect {
 
     /** Open the system's settings of the app's notifications. */
     data object OpenNotificationSettings : ProfileEffect
+
+    /** The account is deleted and the device has forgotten the rider: the app starts over from Welcome. */
+    data object AccountDeleted : ProfileEffect
 }

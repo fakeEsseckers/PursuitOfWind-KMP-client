@@ -231,7 +231,9 @@ private fun EntryProviderScope<NavKey>.tabs(
         }
     }
     entry<Destination.Profile> {
-        TabScreen(AppTab.PROFILE, navigator) { ProfileRoute(mode = ProfileMode.TAB) }
+        TabScreen(AppTab.PROFILE, navigator) {
+            ProfileRoute(mode = ProfileMode.TAB, onAccountDeleted = navigator::startOver)
+        }
     }
 }
 

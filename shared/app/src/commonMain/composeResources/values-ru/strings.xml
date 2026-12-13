@@ -239,6 +239,15 @@
     <string name="profile_fix_fields">Проверь отмеченные поля выше.</string>
     <string name="profile_saved">Профиль сохранён</string>
 
+    <!-- Deleting the account: a quiet button at the end of the Profile tab, and its dialog -->
+    <string name="profile_delete_account">Удалить аккаунт</string>
+    <string name="profile_delete_title">Удалить аккаунт?</string>
+    <string name="profile_delete_body">Профиль, список твоих спотов и настройки уведомлений будут удалены навсегда. Споты, которые ты добавил в каталог, останутся для других райдеров, но изменить их ты уже не сможешь.</string>
+    <string name="profile_delete_crew">Ты выйдешь из своих компаний, а предложенные тобой поездки отменятся.</string>
+    <string name="profile_delete_failed">Не удалось удалить. Попробуй позже.</string>
+    <string name="profile_delete_running">Удаляем…</string>
+    <string name="action_delete">Удалить</string>
+
     <!-- Being told about a new session window while the app is closed -->
     <string name="profile_alerts">Уведомления</string>
     <string name="profile_alerts_switch">Сообщать о новом окне, ради которого стоит ехать</string>

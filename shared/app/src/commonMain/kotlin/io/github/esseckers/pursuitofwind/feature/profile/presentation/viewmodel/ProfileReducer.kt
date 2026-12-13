@@ -2,7 +2,9 @@ package io.github.esseckers.pursuitofwind.feature.profile.presentation.viewmodel
 
 import io.github.esseckers.pursuitofwind.core.mvi.Reducer
 import io.github.esseckers.pursuitofwind.core.ui.message
+import io.github.esseckers.pursuitofwind.data.model.Profile
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.mapper.ProfileFormMapper
+import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.AccountDeletionUi
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.AlertsUi
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.AlertsWish
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.ProfileCheck
@@ -23,16 +25,12 @@ internal object ProfileReducer : Reducer<ProfileState, ProfileResult> {
         result: ProfileResult,
     ): ProfileState {
         val inputs = state.inputs
+        // The account is gone: the data emits "nothing" until the app leaves the screen, and none of it is for the form.
+        if (inputs.deleted) return state
         val next =
             when (result) {
                 is ProfileResult.Loaded -> {
-                    val fill = !inputs.loaded
-                    state.copy(
-                        loading = false,
-                        form = if (fill) result.profile?.let(ProfileFormMapper::formOf) ?: ProfileForm() else state.form,
-                        formVersion = if (fill) state.formVersion + 1 else state.formVersion,
-                        inputs = inputs.copy(saved = result.profile, loaded = true),
-                    )
+                    state.loaded(result.profile)
                 }
 
                 is ProfileResult.Edited -> {
@@ -58,6 +56,10 @@ internal object ProfileReducer : Reducer<ProfileState, ProfileResult> {
                     state.copy(inputs = inputs.with(result))
                 }
 
+                is ProfileResult.Deletion -> {
+                    state.with(result)
+                }
+
                 is ProfileResult.SaveFinished -> {
                     // The saved profile counts at once, before the cache emits it, so "Save" is not offered again meanwhile.
                     state.copy(
@@ -69,6 +71,42 @@ internal object ProfileReducer : Reducer<ProfileState, ProfileResult> {
             }
         return next.derived()
     }
+
+    /** The first saved profile fills the form; later ones only update what the form is compared with. */
+    private fun ProfileState.loaded(profile: Profile?): ProfileState {
+        val fill = !inputs.loaded
+        return copy(
+            loading = false,
+            form = if (fill) profile?.let(ProfileFormMapper::formOf) ?: ProfileForm() else form,
+            formVersion = if (fill) formVersion + 1 else formVersion,
+            inputs = inputs.copy(saved = profile, loaded = true),
+        )
+    }
+
+    private fun ProfileState.with(result: ProfileResult.Deletion): ProfileState =
+        when (result) {
+            is ProfileResult.DeleteAsked -> {
+                copy(deletion = AccountDeletionUi(mentionsCrew = result.mentionsCrew))
+            }
+
+            // A dialog that is deleting is not left until the request ends.
+            ProfileResult.DeleteDismissed -> {
+                if (deletion?.deleting == true) this else copy(deletion = null)
+            }
+
+            ProfileResult.DeleteStarted -> {
+                copy(deletion = deletion?.copy(deleting = true, failed = false))
+            }
+
+            // Success keeps the dialog, deleting, until the navigation takes the screen away.
+            is ProfileResult.DeleteFinished -> {
+                if (result.error == null) {
+                    copy(inputs = inputs.copy(deleted = true))
+                } else {
+                    copy(deletion = deletion?.copy(deleting = false, failed = true))
+                }
+            }
+        }
 
     private fun ProfileForm.windLimits(): Pair<String, String> = minWind to maxWind
 

@@ -50,4 +50,22 @@ internal sealed interface ProfileResult {
         val error: AppError?,
         val saved: Profile? = null,
     ) : ProfileResult
+
+    /** What happens in the dialog that asks whether to delete the account. */
+    sealed interface Deletion : ProfileResult
+
+    /** The dialog opened; [mentionsCrew] says whether the crew is part of what goes. */
+    data class DeleteAsked(
+        val mentionsCrew: Boolean,
+    ) : Deletion
+
+    /** The rider backed out of the dialog. */
+    data object DeleteDismissed : Deletion
+
+    data object DeleteStarted : Deletion
+
+    /** The deletion ended: with [error], or, when it is null, for good. */
+    data class DeleteFinished(
+        val error: AppError?,
+    ) : Deletion
 }

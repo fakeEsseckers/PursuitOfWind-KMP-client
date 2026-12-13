@@ -75,5 +75,24 @@ internal object ProfilePreviewData {
             ProfileResult.NotificationsChecked(allowed = false),
         )
 
+    /** Alex was asked whether to delete the account. */
+    val deleteAsked = reduce(ProfileResult.Loaded(alex), ProfileResult.DeleteAsked(mentionsCrew = false))
+
+    /** The same while the crew is switched on: the dialog also says the rider leaves their crews. */
+    val deleteAskedWithCrew = reduce(ProfileResult.Loaded(alex), ProfileResult.DeleteAsked(mentionsCrew = true))
+
+    /** The request is on its way. */
+    val deleting =
+        reduce(ProfileResult.Loaded(alex), ProfileResult.DeleteAsked(mentionsCrew = false), ProfileResult.DeleteStarted)
+
+    /** The device is offline: the dialog says so and the buttons are back. */
+    val deleteFailed =
+        reduce(
+            ProfileResult.Loaded(alex),
+            ProfileResult.DeleteAsked(mentionsCrew = false),
+            ProfileResult.DeleteStarted,
+            ProfileResult.DeleteFinished(AppError.Network),
+        )
+
     private fun reduce(vararg results: ProfileResult): ProfileState = results.fold(ProfileState(), ProfileReducer::reduce)
 }

@@ -30,4 +30,13 @@ internal sealed interface ProfileIntent {
     ) : ProfileIntent
 
     data object OpenNotificationSettings : ProfileIntent
+
+    /** The rider tapped "Delete account": ask before doing it. */
+    data object AskToDeleteAccount : ProfileIntent
+
+    /** The rider chose "Cancel" in the dialog. Does nothing while the deletion runs. */
+    data object DismissDeleteDialog : ProfileIntent
+
+    /** The rider chose "Delete" in the dialog. One request at a time; not while a save runs. */
+    data object ConfirmDeleteAccount : ProfileIntent
 }

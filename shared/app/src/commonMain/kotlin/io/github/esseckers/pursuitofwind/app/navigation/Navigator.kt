@@ -83,6 +83,14 @@ internal class Navigator(
     }
 
     /**
+     * Back to the first screen, as on a fresh install: Welcome is the only entry. The rider's account is gone, so every
+     * other screen leaves with its ViewModel; the stack is never empty in between ([show]).
+     */
+    fun startOver() {
+        show(listOf(Destination.Welcome))
+    }
+
+    /**
      * Leaves the spot picker: back to where it was opened, or on to Today at the end of onboarding. Does nothing once the
      * picker is gone, so a second "Done" during the exit animation cannot also close the screen below.
      */
