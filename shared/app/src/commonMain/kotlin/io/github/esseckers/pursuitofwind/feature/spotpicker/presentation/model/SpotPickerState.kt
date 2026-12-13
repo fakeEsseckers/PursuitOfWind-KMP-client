@@ -41,6 +41,9 @@ internal data class SpotPickerState(
     /** Whether "Done" is offered, and does anything: at least one spot is chosen. */
     val showDone: Boolean get() = selectedCount > 0
 
+    /** Whether the small "Add a spot" button floats: with a catalog to add to, or an empty one, not while loading or failed. */
+    val showAddSpot: Boolean get() = content is Content.Ready || content is Content.Empty
+
     sealed interface Content {
         data object Loading : Content
 

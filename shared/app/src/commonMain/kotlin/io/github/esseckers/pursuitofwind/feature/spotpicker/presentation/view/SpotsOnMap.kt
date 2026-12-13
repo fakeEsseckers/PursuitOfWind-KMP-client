@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -36,7 +35,6 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import io.github.esseckers.pursuitofwind.core.designsystem.component.ActionButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.RefreshNoticeBanner
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
@@ -50,7 +48,6 @@ import io.github.esseckers.pursuitofwind.core.resources.spot_map_description
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_offline
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_select
 import io.github.esseckers.pursuitofwind.core.resources.spots_map_hint
-import io.github.esseckers.pursuitofwind.core.resources.spots_open_map
 import io.github.esseckers.pursuitofwind.core.resources.spots_view_list
 import io.github.esseckers.pursuitofwind.core.resources.spots_view_map
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.PickSpotUi
@@ -90,7 +87,7 @@ internal data class MapNotices(
  * The catalog on the map, with what was picked on it under the map as in the list ([spot]): a tap on a spot picks it,
  * a tap beside the spots puts it away. The panel takes at most part of the map's height, so the map stays there to
  * look at, and the map keeps its credits above it. The panel stays [bottomClear] above the bottom: the room that the
- * floating "Done" and the navigation bar take, which the map draws under. Screen readers hear what the map is and can pick each spot on it.
+ * floating buttons and the navigation bar take, which the map draws under. Screen readers hear what the map is and can pick each spot on it.
  */
 @Composable
 internal fun SpotsOnMap(
@@ -100,7 +97,6 @@ internal fun SpotsOnMap(
     map: SpotMap,
     bottomClear: Dp,
     onIntent: (SpotPickerIntent) -> Unit,
-    onOpenMap: () -> Unit,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         var panelHeight by remember { mutableIntStateOf(0) }
@@ -130,7 +126,6 @@ internal fun SpotsOnMap(
             spot = spot,
             notices = notices,
             onIntent = onIntent,
-            onOpenMap = onOpenMap,
             modifier =
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -151,7 +146,6 @@ private fun MapPanel(
     spot: PickSpotUi?,
     notices: MapNotices,
     onIntent: (SpotPickerIntent) -> Unit,
-    onOpenMap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -184,7 +178,7 @@ private fun MapPanel(
         }
         Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
             if (spot == null) {
-                MapHint(onOpenMap)
+                MapHint()
             } else {
                 SpotRow(
                     spot = spot,
@@ -197,26 +191,19 @@ private fun MapPanel(
     }
 }
 
-/** Until a spot is picked: how to pick one, and where to add one that is missing. */
+/** Until a spot is picked: how to pick one. */
 @Composable
-private fun MapHint(onOpenMap: () -> Unit) {
+private fun MapHint() {
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.testTag("spots.mapHint"),
     ) {
-        Row(
+        Text(
+            text = stringResource(Res.string.spots_map_hint),
+            style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.fillMaxWidth().padding(Spacing.m),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(Res.string.spots_map_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-            )
-            ActionButton(text = stringResource(Res.string.spots_open_map), onClick = onOpenMap, modifier = Modifier.testTag("spots.mapAdd"))
-        }
+        )
     }
 }
 

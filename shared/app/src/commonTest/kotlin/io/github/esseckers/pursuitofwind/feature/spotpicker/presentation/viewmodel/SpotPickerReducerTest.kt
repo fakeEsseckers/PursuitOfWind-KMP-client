@@ -4,6 +4,8 @@ import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.error_server
 import io.github.esseckers.pursuitofwind.core.ui.Step
 import io.github.esseckers.pursuitofwind.data.model.AppError
+import io.github.esseckers.pursuitofwind.data.model.Cached
+import io.github.esseckers.pursuitofwind.feature.spotpicker.FETCHED_AT
 import io.github.esseckers.pursuitofwind.feature.spotpicker.following
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.PickerView
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerState
@@ -61,6 +63,28 @@ class SpotPickerReducerTest {
         assertFalse(none.showDone)
         assertTrue(one.showDone)
         assertFalse(SpotPickerState().showDone)
+    }
+
+    @Test
+    fun `the add button shows with a catalog or an empty one and not while loading or failed`() {
+        val empty =
+            reduce(
+                SpotPickerResult.DataChanged(snapshot().copy(catalog = Cached(emptyList(), FETCHED_AT))),
+                SpotPickerResult.RefreshFinished(null),
+            )
+        val failed =
+            reduce(
+                SpotPickerResult.DataChanged(snapshot().copy(catalog = Cached(emptyList(), null))),
+                SpotPickerResult.RefreshFinished(AppError.Network),
+            )
+
+        assertTrue(loaded.showAddSpot)
+        assertTrue(reduce(SpotPickerResult.Toggled(nordstrand.id), from = loaded).showAddSpot)
+        assertTrue(empty.content is Content.Empty)
+        assertTrue(empty.showAddSpot)
+        assertTrue(failed.content is Content.Error)
+        assertFalse(failed.showAddSpot)
+        assertFalse(SpotPickerState().showAddSpot)
     }
 
     @Test

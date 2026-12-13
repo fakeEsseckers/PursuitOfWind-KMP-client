@@ -113,12 +113,13 @@ class SpotPickerMapScreenTest {
         }
 
     @Test
-    fun `before a spot is picked the map says how and offers to add one`() =
+    fun `before a spot is picked the map says how and the add button floats over it`() =
         runComposeUiTest {
             show(SpotPickerPreviewData.mapOffline)
 
             onNodeWithTag("spots.mapHint").assert(hasAnyDescendant(hasText("Tap a spot to choose it.")))
-            onNodeWithTag("spots.mapAdd").assert(hasText("Add a spot")).performClick()
+            onNodeWithTag("spots.mapAdd").assertDoesNotExist()
+            onNodeWithTag("spots.map").assert(hasContentDescription("Add a spot")).performClick()
 
             assertEquals(1, maps)
         }

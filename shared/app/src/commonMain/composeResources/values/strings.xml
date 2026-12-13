@@ -251,8 +251,7 @@
     <string name="spots_loading">Loading the spots</string>
     <string name="spots_error_title">Couldn’t load the spots</string>
     <string name="spots_empty_title">No spots yet</string>
-    <string name="spots_empty_body">Nobody has added a spot yet. Add yours on the map.</string>
-    <string name="spots_not_listed">Your spot is not here? Add it on the map.</string>
+    <string name="spots_empty_body">Nobody has added a spot yet. Tap the Add a spot button to add yours on the map.</string>
     <string name="spots_open_map">Add a spot</string>
     <string name="spots_view_list">List</string>
     <string name="spots_view_map">Map</string>

@@ -262,8 +262,7 @@
     <string name="spots_loading">Загружаем споты</string>
     <string name="spots_error_title">Не удалось загрузить споты</string>
     <string name="spots_empty_title">Спотов пока нет</string>
-    <string name="spots_empty_body">Спотов пока никто не добавил. Добавь свой на карте.</string>
-    <string name="spots_not_listed">Твоего спота нет в списке? Добавь его на карте.</string>
+    <string name="spots_empty_body">Спотов пока никто не добавил. Нажми кнопку «Добавить спот», чтобы добавить свой на карте.</string>
     <string name="spots_open_map">Добавить спот</string>
     <string name="spots_view_list">Список</string>
     <string name="spots_view_map">Карта</string>

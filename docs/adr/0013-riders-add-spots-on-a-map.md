@@ -34,3 +34,7 @@ A spot's sectors decide its verdicts: the same wind is GO on one shore and dange
 - Negative: placing a spot needs to see the map. Screen readers hear the map and can pick its spots, but cannot drop a pin or point at the water.
 - Negative: MapLibre Compose is before 1.0 and its iOS support is in beta, so its version is pinned and upgrades need its upgrade notes.
 - Revisit when: the catalog grows past what the app can load at once (then the server searches and sorts by distance), or riders ask for spots with water on several sides.
+
+## Update: the way to the map (2026-12-13)
+
+- The spot picker no longer carries a line of text and a wide button for adding a spot. One small floating "Add a spot" button sits at the bottom right in the list, on the map and in an empty catalog; it opens the same map screen, and it moves above "Done" when the two do not fit side by side.

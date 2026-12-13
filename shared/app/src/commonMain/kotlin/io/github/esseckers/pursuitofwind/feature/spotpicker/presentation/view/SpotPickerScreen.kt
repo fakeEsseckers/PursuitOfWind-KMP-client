@@ -5,30 +5,28 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -48,7 +46,6 @@ import androidx.compose.ui.unit.Dp
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ActionButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.AppSnackbarHost
 import io.github.esseckers.pursuitofwind.core.designsystem.component.BarIconButton
-import io.github.esseckers.pursuitofwind.core.designsystem.component.IconLine
 import io.github.esseckers.pursuitofwind.core.designsystem.component.MessageState
 import io.github.esseckers.pursuitofwind.core.designsystem.component.NavigationBarScrim
 import io.github.esseckers.pursuitofwind.core.designsystem.component.RefreshNoticeBanner
@@ -73,7 +70,6 @@ import io.github.esseckers.pursuitofwind.core.resources.spots_empty_title
 import io.github.esseckers.pursuitofwind.core.resources.spots_error_title
 import io.github.esseckers.pursuitofwind.core.resources.spots_intro
 import io.github.esseckers.pursuitofwind.core.resources.spots_loading
-import io.github.esseckers.pursuitofwind.core.resources.spots_not_listed
 import io.github.esseckers.pursuitofwind.core.resources.spots_open_map
 import io.github.esseckers.pursuitofwind.core.resources.spots_title
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.PickSpotUi
@@ -87,8 +83,10 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The spot catalog to choose favorites from, each with its drive from home, as a list or on [map]. Stateless;
  * `SpotPickerRoute` connects it to its ViewModel. "Done" floats at the bottom centre over the list or the map once a
- * spot is chosen, so it is in reach however long the list is, and there is no way on without a spot. A spot that is not
- * in the catalog yet is added on the map screen ([onOpenMap]). [snackbarHostState] says that coordinates were copied.
+ * spot is chosen, so it is in reach however long the list is, and there is no way on without a spot. A small "Add a
+ * spot" button floats at the bottom right (list, map and empty catalog alike) and opens the map screen where a spot
+ * that is not in the catalog yet is added ([onOpenMap]); the two never overlap ([FloatingButtons]).
+ * [snackbarHostState] says that coordinates were copied.
  *
  * A rider with no spot has no way on: not even a first launch without a connection, where the picker stays with its
  * retry until the catalog arrives. That is the owner's rule; back still leaves the picker.
@@ -129,24 +127,25 @@ internal fun SpotPickerScreen(
             // leave this much room, and still scroll or draw under it.
             val navigationBar = contentEndInsets().asPaddingValues().calculateBottomPadding()
             var doneHeight by remember { mutableIntStateOf(0) }
-            val shown = state.showDone || state.saveError != null
-            // Until the button is measured, its minimum room is kept, so the list does not jump when it appears.
+            val doneShown = state.showDone || state.saveError != null
+            val floating = doneShown || state.showAddSpot
+            // Until the buttons are measured, their minimum room is kept, so the list does not jump when they appear.
             val bottomClear =
-                if (shown) maxOf(with(LocalDensity.current) { doneHeight.toDp() }, navigationBar + Sizes.fabClearance) else navigationBar
+                if (floating) maxOf(with(LocalDensity.current) { doneHeight.toDp() }, navigationBar + Sizes.fabClearance) else navigationBar
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 when (val content = state.content) {
                     Content.Loading -> LoadingSpots()
-                    Content.Empty -> NoSpots(onOpenMap)
+                    Content.Empty -> NoSpots()
                     is Content.Error -> SpotsError(content.message, refresh)
-                    is Content.Ready -> CatalogViews(state, content.spots, map, bottomClear, onIntent, onOpenMap)
+                    is Content.Ready -> CatalogViews(state, content.spots, map, bottomClear, onIntent)
                 }
             }
             NavigationBarScrim(modifier = Modifier.align(Alignment.BottomCenter))
-            if (shown) {
-                DoneButton(
-                    state = state,
-                    onDone = { onIntent(SpotPickerIntent.Done) },
+            if (floating) {
+                FloatingButtons(
                     modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { doneHeight = it.height },
+                    done = if (doneShown) ({ DoneButton(state, onDone = { onIntent(SpotPickerIntent.Done) }) }) else null,
+                    addSpot = if (state.showAddSpot) ({ AddSpotButton(onOpenMap) }) else null,
                 )
             }
         }
@@ -164,15 +163,14 @@ private fun CatalogViews(
     map: SpotMap,
     bottomClear: Dp,
     onIntent: (SpotPickerIntent) -> Unit,
-    onOpenMap: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         ViewSwitch(view = state.view, onIntent = onIntent, modifier = Modifier.padding(start = Spacing.m, end = Spacing.m, top = Spacing.s))
         val shown = state.map
         if (state.view == PickerView.MAP && shown != null) {
-            SpotsOnMap(shown, state.mapSpot, MapNotices(state.notice, state.baseMapFailed), map, bottomClear, onIntent, onOpenMap)
+            SpotsOnMap(shown, state.mapSpot, MapNotices(state.notice, state.baseMapFailed), map, bottomClear, onIntent)
         } else {
-            SpotList(spots, state.notice, bottomClear, onIntent, onOpenMap)
+            SpotList(spots, state.notice, bottomClear, onIntent)
         }
     }
 }
@@ -183,7 +181,6 @@ private fun SpotList(
     notice: RefreshNotice?,
     bottomClear: Dp,
     onIntent: (SpotPickerIntent) -> Unit,
-    onOpenMap: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.widthIn(max = Sizes.contentMaxWidth).fillMaxSize().testTag("spots.list"),
@@ -197,7 +194,6 @@ private fun SpotList(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        item(key = "map") { AddOnMap(onOpenMap) }
         notice?.let {
             item(key = "notice") {
                 RefreshNoticeBanner(
@@ -221,43 +217,31 @@ private fun SpotList(
     }
 }
 
-/** A spot that is not in the list is added on the map. */
+/** The small button at the bottom right: a spot that is not in the catalog is added on the map. */
 @Composable
-private fun AddOnMap(onOpenMap: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.s),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
+private fun AddSpotButton(onOpenMap: () -> Unit) {
+    SmallFloatingActionButton(
+        onClick = onOpenMap,
+        modifier = Modifier.minimumInteractiveComponentSize().testTag("spots.map"),
     ) {
-        IconLine(
-            icon = AppIcons.Map,
-            text = stringResource(Res.string.spots_not_listed),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
-        )
-        ActionButton(
-            text = stringResource(Res.string.spots_open_map),
-            onClick = onOpenMap,
-            modifier = Modifier.testTag("spots.map"),
+        Icon(
+            imageVector = AppIcons.AddSpot,
+            contentDescription = stringResource(Res.string.spots_open_map),
+            modifier = Modifier.size(Sizes.icon),
         )
     }
 }
 
 /**
- * "Done", floating at the bottom centre over the list or the map, once a spot is chosen; the reason the last save failed
- * is announced right above it. Clear of the navigation bar and the cutouts at the sides.
+ * "Done", once a spot is chosen; the reason the last save failed is announced right above it. [FloatingButtons] places
+ * it at the bottom centre.
  */
 @Composable
 private fun DoneButton(
     state: SpotPickerState,
     onDone: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier =
-            modifier
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                .padding(Spacing.m),
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -310,19 +294,12 @@ private fun LoadingSpots() {
 }
 
 @Composable
-private fun NoSpots(onOpenMap: () -> Unit) {
+private fun NoSpots() {
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("spots.empty")) {
         MessageState(
             icon = AppIcons.Pin,
             title = stringResource(Res.string.spots_empty_title),
             body = stringResource(Res.string.spots_empty_body),
-            action = {
-                ActionButton(
-                    text = stringResource(Res.string.spots_open_map),
-                    onClick = onOpenMap,
-                    modifier = Modifier.testTag("spots.emptyMap"),
-                )
-            },
         )
     }
 }
