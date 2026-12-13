@@ -5,6 +5,8 @@ import androidx.room3.useWriterConnection
 import co.touchlab.kermit.Logger
 import io.github.esseckers.pursuitofwind.contract.PlatformDto
 import io.github.esseckers.pursuitofwind.data.auth.InMemorySecureTokenStore
+import io.github.esseckers.pursuitofwind.data.auth.InstallationIdSource
+import io.github.esseckers.pursuitofwind.data.auth.RandomInstallationIdSource
 import io.github.esseckers.pursuitofwind.data.auth.SecureTokenStore
 import io.github.esseckers.pursuitofwind.data.internal.local.LocalSettings
 import io.github.esseckers.pursuitofwind.data.internal.local.PursuitOfWindDatabase
@@ -24,6 +26,7 @@ import kotlin.time.Duration.Companion.seconds
 internal actual fun platformDataModule(storageName: String): Module =
     module {
         single<SecureTokenStore> { InMemorySecureTokenStore() }
+        single<InstallationIdSource> { RandomInstallationIdSource }
         single { PursuitOfWindDatabase.build(Room.inMemoryDatabaseBuilder<PursuitOfWindDatabase>()) } withOptions
             { onClose { it?.closeWhenIdle() } }
         single { LocalSettings.open(Files.createTempDirectory(storageName).resolve("$storageName.preferences_pb").toString()) } withOptions

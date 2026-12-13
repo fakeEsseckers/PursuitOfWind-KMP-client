@@ -58,7 +58,13 @@ fun dataModule(
         }
         single {
             val cache = get<UserCache>()
-            AuthSession(client = { get<HttpClients>().auth }, store = get(), platform = currentPlatform, onSignedIn = cache::claimFor)
+            AuthSession(
+                client = { get<HttpClients>().auth },
+                store = get(),
+                platform = currentPlatform,
+                newInstallationId = get(),
+                onSignedIn = cache::claimFor,
+            )
         }
         single { PursuitOfWindApi(get<HttpClients>().api) }
         singleOf(::UserCache)

@@ -57,7 +57,7 @@ Everything is still deterministic for a seed, a clock and a sequence of requests
 
 Screens read from a local cache and never wait for the network: repositories expose Room `Flow`s together with the time of the last fetch ("updated 2 h ago"), and `refresh` calls update the cache in the background. Forecasts, spots and the profile come out as the decision engine's own types, so screens and background checks pass them to `DecisionEngine` unchanged.
 
-- **Session:** the app signs in anonymously with an installation id on first use, refreshes the access token on `401` (one refresh for all parallel requests), and signs in again with the same installation id if a refresh is refused. Tokens are encrypted with an AES-GCM key from the Android Keystore, or kept in the iOS Keychain.
+- **Session:** the app signs in anonymously with an installation id on first use, refreshes the access token on `401` (one refresh for all parallel requests), and signs in again with the same installation id if a refresh is refused. The installation id is made once and kept with the tokens, which are encrypted with an AES-GCM key from the Android Keystore, or kept in the iOS Keychain. On Android the id is derived from the phone's app-scoped `ANDROID_ID` by a one-way hash (the raw value is never stored or sent), so after a reinstall on the same phone the profile comes back; on iOS it is random, and the Keychain outlives a reinstall. A factory reset is a new user. See [ADR 0017](docs/adr/0017-the-profile-belongs-to-the-device.md).
 - **Errors:** every failure reaches the UI as one `AppError` (`Network`, `Unauthorized`, `Conflict(code)`, `Rejected(status, code)`, `Server(status)`, `Storage`, `Unknown`); exceptions are mapped in one place, and a failure of the device's own storage is never mistaken for the network.
 - **Retries:** reads, and writes that carry an `Idempotency-Key`, are retried with exponential back-off that honors `Retry-After`; every user action gets its own key, so a retry is never applied twice.
 - **Crew updates:** rides carry a server `version`, and the cache only moves a ride forward. The crew feed is replayed from the last applied event; when the server resets it (`410 FEED_RESET`) the crew is loaded again.
@@ -98,6 +98,7 @@ Every map of spots has a "My location" button at its top end, under the map's ow
 
 - **When a map opens:** a map that was not opened for a particular spot goes to the rider once their position is known when the permission is granted. A rider who was never asked is asked once, ever (the app remembers that it asked, as a device setting); after a refusal the map opens as it did before, on the rider's spots or the world. A map opened on a spot opens on that spot and asks nothing.
 - **Privacy:** the position is read on the phone, drawn on the map and used to move the camera. It is not sent to the server, not stored and not logged ([ADR 0016](docs/adr/0016-the-riders-position-on-the-map.md)).
+- **Privacy, identifier:** on Android the account is named by an id derived from the phone's `ANDROID_ID` with a one-way hash; the raw value is not stored, logged or sent, and the server keeps only a hash of the derived id ([ADR 0017](docs/adr/0017-the-profile-belongs-to-the-device.md)).
 - **Permissions:** Android asks for the approximate and the precise location together and either is enough (`ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`); iOS asks "when in use" (`NSLocationWhenInUseUsageDescription`). The rules are plain Kotlin in `core/location`, tested without a device with a scripted permission; the map's drawing of the position and the system dialogs are checked on a device.
 
 ## Crew
@@ -201,6 +202,7 @@ A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full che
 | [0014](docs/adr/0014-riding-hours-and-the-longest-window-first.md) | Riding hours, and the longest window first |
 | [0015](docs/adr/0015-links-into-the-app-with-a-custom-scheme.md) | Links into the app with a custom scheme |
 | [0016](docs/adr/0016-the-riders-position-on-the-map.md) | The rider's position on the map |
+| [0017](docs/adr/0017-the-profile-belongs-to-the-device.md) | The profile belongs to the device |
 
 ## Roadmap
 

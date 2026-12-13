@@ -968,7 +968,11 @@ components:
         installationId:
           type: string
           format: uuid
-          description: Random id the app generates once per installation.
+          description: >-
+            A UUID the app keeps for its installation and sends on every sign-in; the same id returns the same user. It is
+            the installation's only credential, so the server stores its hash and never the id. On Android it is derived,
+            by a one-way hash, from the device's app-scoped id, so a reinstall on the same phone returns the same user;
+            on iOS it is random and kept in the Keychain. Other clients make a random one and keep it.
         platform:
           $ref: '#/components/schemas/Platform'
       examples:
