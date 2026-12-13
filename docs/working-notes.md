@@ -20,21 +20,23 @@ Last updated: 2026-12-13.
 - The staging runs: health, anonymous sign-in, adding a spot and its forecast were checked by hand, the forecast against the real Open-Meteo.
 - Seven test spots around Nha Trang are in the staging's catalog; six of them belong to a technical user whose key the owner holds.
 - Client: a plan of eight steps is approved (below). The working branch `claude/intelligent-gauss-rf6hse` was started again from `main`.
+- Client, block 1 of the plan (steps 1 to 3) is on the working branch, checked by `./scripts/check.sh` and an independent review: no transitions, the crew hidden behind `AppFeatures.crew`, a floating Done in the spot picker and no way past onboarding without a spot (a restart with a profile and no spot opens the picker again). Not yet checked on an emulator: that is the owner's.
 
 ## Open problems
 
 - The owner's build did not reach the staging: it was installed without `-Ppursuitofwind.apiBaseUrl`, so it showed the fake backend's spots. To be reinstalled from the terminal with the parameter, after removing the app.
 - A cloud session cannot build or run iOS, show permission dialogs, use GPS or draw the map. The owner checks those on emulators and on a Mac.
 - Maven Central answers `429 Too Many Requests` now and then during a cold build: run the Gradle command again.
+- For the owner to look at on an emulator after block 1: the back gesture without animation; a first launch without a connection stays on the spot picker with Retry (there is no Skip any more); on a two-pane window the list-detail panes may still animate, which comes from the adaptive library, not from the navigation.
 - On the staging most hours in the tropics come with a medium thunder risk (the CAPE threshold is reached almost always there). The rule is the server's and needs a second look with real data.
 
 ## Next tasks
 
 The approved plan. One commit per item; before a push `./scripts/check.sh` and a review by the `code-reviewer` subagent; no pull request; `main` is not touched; the working branch is pushed after each block and the owner checks it on emulators and merges it himself.
 
-1. No transitions between screens (`app/navigation/AppNavigation.kt`).
-2. Hide the crew behind one flag: the tab, "I'm going" and the rides on Today, the crew lines on Welcome, invitation links.
-3. "Done" in place of "Skip for now" in the spot picker: a floating button, shown once a spot is chosen; onboarding does not go on without a spot; the list keeps clear of the button.
+1. Done. No transitions between screens (`app/navigation/AppNavigation.kt`).
+2. Done. Hide the crew behind one flag: the tab, "I'm going" and the rides on Today, the crew lines on Welcome, invitation links.
+3. Done. "Done" in place of "Skip for now" in the spot picker: a floating button, shown once a spot is chosen; onboarding does not go on without a spot; the list keeps clear of the button.
 4. "My location" on the map: `core/platform/LocationPermission` (Android and iOS), the permissions in the manifest and `Info.plist`, the position and the camera move with MapLibre Compose, a button under the zoom controls, and the camera going to the rider when a map opens (the permission is asked for once).
 5. A small "Add a spot" button at the bottom right in place of the banner and the wide button; the action stays. Its icon, on the 24-unit grid with 2-unit strokes: `M17.5 10.5c0 4.7-6.5 11-6.5 11s-6.5-6.3-6.5-11a6.5 6.5 0 0 1 8.7-6.1`, `M13 10.5a2 2 0 1 1-4 0a2 2 0 1 1 4 0`, `M18.5 3v5`, `M16 5.5h5`.
 6. A "Map / List" switch, the map first, in the spot picker and on the Spots tab. On the tab's map every spot shows, the rider's own in another colour, and a tap opens the spot's screen; without a connection the list shows. The two screens keep their own logic.
