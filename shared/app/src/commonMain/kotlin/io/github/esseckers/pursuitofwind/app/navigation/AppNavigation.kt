@@ -1,10 +1,8 @@
 package io.github.esseckers.pursuitofwind.app.navigation
 
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -47,7 +45,6 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.metadata
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
@@ -81,7 +78,8 @@ import kotlin.time.Instant
 /**
  * The app's screens and how they connect (Navigation 3). A rider without a profile starts at Welcome and goes through
  * onboarding (profile, then spots) to Today; everyone else starts at Today. Today, Spots, Crew and Profile are tabs
- * ([AppTab]): each tab's screen carries the tabs (a bar, or a rail on a wide window), and moving between tabs fades.
+ * ([AppTab]): each tab's screen carries the tabs (a bar, or a rail on a wide window). A screen takes the place of another
+ * at once, tabs included: nothing slides or fades ([noTransition]).
  * Everything shows in the rider's language (`AppLanguage`).
  *
  * The back stack is a list of [Destination]s in saved state; every entry gets its own ViewModel store, so a screen's
@@ -135,6 +133,10 @@ internal fun AppNavigation(
             onBack = navigator::back,
             entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), viewModels),
             sceneStrategies = listOf(listDetail),
+            transitionSpec = { noTransition() },
+            popTransitionSpec = { noTransition() },
+            // Under the back gesture the screen on top stays until the gesture is through, then the one below is there.
+            predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished },
             entryProvider = entries(navigator, links),
         )
     }
@@ -208,7 +210,7 @@ private fun EntryProviderScope<NavKey>.tabs(
     navigator: Navigator,
     links: PendingLinks,
 ) {
-    entry<Destination.Today>(metadata = tabTransitions) {
+    entry<Destination.Today> {
         TabScreen(AppTab.TODAY, navigator) {
             TodayRoute(
                 onOpenSpot = { spotId, date -> navigator.open(Destination.SpotDetail(spotId.value, date)) },
@@ -227,7 +229,7 @@ private fun EntryProviderScope<NavKey>.tabs(
             )
         }
     }
-    entry<Destination.Spots>(metadata = tabTransitions + spotListPane) {
+    entry<Destination.Spots>(metadata = spotListPane) {
         PaneInsets(away = WindowInsetsSides.End) {
             TabScreen(AppTab.SPOTS, navigator) {
                 SpotsRoute(
@@ -238,7 +240,7 @@ private fun EntryProviderScope<NavKey>.tabs(
             }
         }
     }
-    entry<Destination.Crew>(metadata = tabTransitions) {
+    entry<Destination.Crew> {
         TabScreen(AppTab.CREW, navigator) {
             val invite = links.link.collectAsStateWithLifecycle().value as? AppLink.Invite
             CrewRoute(
@@ -248,7 +250,7 @@ private fun EntryProviderScope<NavKey>.tabs(
             )
         }
     }
-    entry<Destination.Profile>(metadata = tabTransitions) {
+    entry<Destination.Profile> {
         TabScreen(AppTab.PROFILE, navigator) { ProfileRoute(mode = ProfileMode.TAB) }
     }
 }
@@ -273,17 +275,10 @@ private fun EntryProviderScope<NavKey>.screensOnTop(navigator: Navigator) {
 }
 
 /**
- * Moving between tabs fades, and the background of the tabs each tab carries stays solid: a tab that opens fades in
- * over the one before (a forward move takes the entering scene's transition), and on back the tab on top fades out over
- * the one below (a pop takes the leaving one's). Today fades in at the end of onboarding too, which replaces the stack.
- * Screens opened from a tab keep the platform's transitions.
+ * No transition: the screen that opens is there at once and the one before is gone, forward and back, between tabs and
+ * between screens. The interface stays still; what changes is what the rider asked for.
  */
-private val tabTransitions: Map<String, Any> =
-    metadata {
-        put(NavDisplay.TransitionKey) { fadeIn(tween(TAB_FADE_MILLIS)) togetherWith ExitTransition.KeepUntilTransitionsFinished }
-        put(NavDisplay.PopTransitionKey) { EnterTransition.None togetherWith fadeOut(tween(TAB_FADE_MILLIS)) }
-        put(NavDisplay.PredictivePopTransitionKey) { _ -> EnterTransition.None togetherWith fadeOut(tween(TAB_FADE_MILLIS)) }
-    }
+private fun noTransition(): ContentTransform = EnterTransition.None togetherWith ExitTransition.None
 
 /**
  * [tab]'s screen with the tabs: a bar under it on a phone, a rail at its start on a wider window (a tablet, a foldable
@@ -355,6 +350,3 @@ private fun tabLook(tab: AppTab): Pair<ImageVector, StringResource> =
         AppTab.CREW -> AppIcons.Group to Res.string.tab_crew
         AppTab.PROFILE -> AppIcons.Person to Res.string.tab_profile
     }
-
-/** As long as Material's medium fade. */
-private const val TAB_FADE_MILLIS = 250

@@ -71,3 +71,10 @@ Two libraries are paired with Compose Multiplatform 1.12: Navigation Compose 2.1
   - `AppNavigationTest` lays the app out at a phone's size and a tablet's. The tabs are a row along the bottom on one and a column along the start on the other, with the tab beside them.
   - On a tablet, a forecast opened from Spots shows beside the list, the next one takes its place, and back returns to the list and its placeholder; it comes back beside the list after the saved state is restored. A forecast opened from Today covers the window. On a phone, in portrait or in landscape, the forecast covers the list, and a predictive back previews Spots.
   - `NavigatorTest` covers the replacement.
+
+## Update: no transitions between screens (2026-12-13)
+
+- **Screens change at once.** The owner's goal for the interface is that it stays still and shows only what the rider asked for, so nothing slides or fades: not between tabs, not when a screen opens or closes.
+  - `NavDisplay` gets one transition for every move, `EnterTransition.None togetherWith ExitTransition.None`, as its `transitionSpec` and `popTransitionSpec`. The tab entries no longer carry transitions of their own, which replaces the tab fades described above.
+  - Under the back gesture the screen on top stays until the gesture is through (`ExitTransition.KeepUntilTransitionsFinished`), and then the one below is there. A gesture that is let go half-way leaves everything as it was.
+  - The cost described above goes with the fades: there is no moment with two tab bars on screen.
