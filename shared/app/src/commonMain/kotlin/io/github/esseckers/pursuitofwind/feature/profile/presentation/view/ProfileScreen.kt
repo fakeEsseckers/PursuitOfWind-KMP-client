@@ -51,7 +51,8 @@ import org.jetbrains.compose.resources.stringResource
  * Profile tab ([ProfileMode.TAB], saved in place, with "Delete account" at its end and the dialog that confirms it).
  * Stateless; `ProfileRoute` connects it to its ViewModel.
  * [snackbarHostState] shows the tab's "Profile saved". With [alertsOffered] false the form leaves out the alerts about
- * new session windows: this device cannot check for them while the app is closed.
+ * new session windows: this device cannot check for them while the app is closed. Only with [deletionOffered] does
+ * the tab have "Delete account" and show its dialog; a caller that says nothing offers neither.
  */
 @Composable
 internal fun ProfileScreen(
@@ -62,7 +63,10 @@ internal fun ProfileScreen(
     onBack: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     alertsOffered: Boolean = true,
+    deletionOffered: Boolean = false,
 ) {
+    // The account is deleted from the tab only, and only while the app offers it.
+    val canDelete = deletionOffered && mode == ProfileMode.TAB
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -89,11 +93,11 @@ internal fun ProfileScreen(
             if (state.loading) {
                 Box(modifier = Modifier.fillMaxSize().padding(padding).testTag("profile.loading"))
             } else {
-                ProfileForm(state, mode, alertsOffered, onIntent, modifier = Modifier.padding(padding))
+                ProfileForm(state, mode, alertsOffered, canDelete, onIntent, modifier = Modifier.padding(padding))
             }
             NavigationBarScrim(modifier = Modifier.align(Alignment.BottomCenter))
         }
-        state.deletion?.takeIf { mode == ProfileMode.TAB }?.let { deletion ->
+        state.deletion?.takeIf { canDelete }?.let { deletion ->
             DeleteAccountDialog(
                 deletion = deletion,
                 saving = state.saving,
@@ -109,6 +113,7 @@ private fun ProfileForm(
     state: ProfileState,
     mode: ProfileMode,
     alertsOffered: Boolean,
+    canDelete: Boolean,
     onIntent: (ProfileIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -156,7 +161,7 @@ private fun ProfileForm(
             )
             SaveArea(state = state, mode = mode, onSave = { onIntent(ProfileIntent.Save) })
             // The last thing in the tab, below the save button, and not part of onboarding.
-            if (mode == ProfileMode.TAB) {
+            if (canDelete) {
                 DeleteAccountButton(
                     onClick = { onIntent(ProfileIntent.AskToDeleteAccount) },
                     modifier = Modifier.align(Alignment.CenterHorizontally),

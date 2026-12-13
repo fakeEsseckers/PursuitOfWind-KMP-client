@@ -88,6 +88,7 @@ class ProfileScreenTest {
                         onIntent = { intents += it },
                         onBack = { backs++ },
                         alertsOffered = alertsOffered,
+                        deletionOffered = true,
                     )
                 }
             }
@@ -397,6 +398,7 @@ class ProfileScreenTest {
                             else -> Unit
                         }
                     },
+                    deletionOffered = true,
                 )
             }
         }
@@ -426,6 +428,20 @@ class ProfileScreenTest {
             onNodeWithTag("profile.save").performScrollTo()
             onNodeWithTag("profile.delete").assertDoesNotExist()
             onNodeWithText("Delete account").assertDoesNotExist()
+        }
+
+    @Test
+    fun `while deleting is switched off the tab has no Delete account and shows no dialog`() =
+        runComposeUiTest {
+            // Also what a caller gets that does not say whether to offer it.
+            setContent {
+                PursuitOfWindTheme(darkTheme = false) { ProfileScreen(ProfilePreviewData.deleteAsked, ProfileMode.TAB, onIntent = {}) }
+            }
+
+            onNodeWithTag("profile.save").performScrollTo().assertIsDisplayed()
+            onNodeWithTag("profile.delete").assertDoesNotExist()
+            onNodeWithText("Delete account").assertDoesNotExist()
+            onNodeWithTag("profile.deleteDialog").assertDoesNotExist()
         }
 
     @Test

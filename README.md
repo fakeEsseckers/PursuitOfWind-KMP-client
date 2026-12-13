@@ -83,7 +83,7 @@ After that the app opens on Today, with Today, Spots and Profile as tabs (the Cr
 
 The profile also has the switch for [notifications](#notifications), off until the rider turns it on. There is no separate Settings screen: units, language and the alerts switch are in the profile.
 
-At the bottom of the Profile tab a quiet "Delete account" button removes the account for good. A dialog says what goes (the profile, the list of the rider's spots and the notification settings) and that the spots the rider added to the catalog stay. The request runs in the dialog; when it succeeds the phone forgets the user (tokens, installation id, settings, cached data; the language and the position question stay) and the app starts over at the welcome screen. The next sign-in from the same phone is a new, empty user. The server implements its half after the next client release, so until then the staging answers the action with an error message ([ADR 0019](docs/adr/0019-deleting-an-account.md)).
+At the bottom of the Profile tab a quiet "Delete account" button removes the account for good. A dialog says what goes (the profile, the list of the rider's spots and the notification settings) and that the spots the rider added to the catalog stay. The request runs in the dialog; when it succeeds the phone forgets the user (tokens, installation id, settings, cached data; the language and the position question stay) and the app starts over at the welcome screen. The next sign-in from the same phone is a new, empty user. The server implements its half after the next client release. Until then the button is switched off in the app (`AppFeatures.accountDeletion`), so no build offers an action that can only fail; the code and its tests stay ([ADR 0019](docs/adr/0019-deleting-an-account.md)).
 
 Text fields keep their own text and cursor while the form lives in the ViewModel's state, so typing never waits for the state to come back; a form filled or rewritten from outside (the saved profile arriving, wind limits converted to a new unit) resets them.
 
@@ -229,7 +229,7 @@ A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full che
 8. Background evaluation, local notifications and links into the app — Android done, iOS next
 9. Ready for a server: a build takes its address, the engine and the contract are published for it, release builds with R8 — done; store listings and push are with the server phase
 10. Every build talks to a server; the fake backend is for tests only — done (the iOS half is not yet built on a Mac)
-11. Deleting an account: the contract (`DELETE /v1/me`, version 1.1.0), the data layer, the Profile action and the tests are done; the server's half is next, after a client release
+11. Deleting an account: the contract (`DELETE /v1/me`, version 1.1.0), the data layer, the Profile action and the tests are done, and the action is switched off in the app until the server has its half, which is next, after a client release
 12. Server phase, in its [own repository](https://github.com/fakeEsseckers/PursuitOfWind-backend): the API and a staging are running; push, store listings, guided tours and spotlight hints are still to come
 
 ## Disclaimer

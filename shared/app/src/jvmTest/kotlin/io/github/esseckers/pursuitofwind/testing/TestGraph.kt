@@ -34,7 +34,7 @@ import org.koin.dsl.module
  * refused when asked), its periodic check a [RecordingBackgroundRefreshScheduler], and the rider is in
  * Berlin, like the fixtures, whatever the machine's zone.
  * [overrides] replace definitions of the graph, such as the HTTP engine with [HeldRequests.engine]. [features] is what the app ships
- * with (the crew off); the tests about the crew turn it on.
+ * with; the tests about a part that is switched off there (the crew, deleting the account) turn it on.
  */
 internal fun testGraph(
     clock: ControllableClock,

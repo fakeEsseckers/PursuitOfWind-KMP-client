@@ -15,7 +15,7 @@ private fun ProfilePreview(
     mode: ProfileMode = ProfileMode.TAB,
     darkTheme: Boolean = false,
 ) {
-    PursuitOfWindTheme(darkTheme = darkTheme) { ProfileScreen(state = state, mode = mode, onIntent = {}) }
+    PursuitOfWindTheme(darkTheme = darkTheme) { ProfileScreen(state = state, mode = mode, onIntent = {}, deletionOffered = true) }
 }
 
 @Preview

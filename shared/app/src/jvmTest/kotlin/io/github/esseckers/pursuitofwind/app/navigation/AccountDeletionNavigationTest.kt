@@ -19,6 +19,7 @@ import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.model.AppLanguage
@@ -52,13 +53,25 @@ import kotlin.time.Duration.Companion.hours
 
 /**
  * Deleting the account from the Profile tab, through the real screens and data layer: the app starts over at Welcome,
- * with nothing of the old rider, and back from there leaves the app.
+ * with nothing of the old rider, and back from there leaves the app. The app offers it only while it is switched on
+ * ([AppFeatures.accountDeletion]), which these tests do; the last one is the app as it ships.
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class AccountDeletionNavigationTest {
     private val clock = ControllableClock(at(SATURDAY, 8))
-    private val graph =
-        testGraph(clock).also { graph ->
+    private var features = AppFeatures(accountDeletion = true)
+    private val lazyGraph = lazy { signedInGraph() }
+    private val graph by lazyGraph
+    private val viewModels = ViewModelStore()
+    private val owner =
+        object : ViewModelStoreOwner {
+            override val viewModelStore = viewModels
+        }
+    private val systemLocale = Locale.getDefault()
+
+    /** The app of a rider who has a profile and follows a spot, with [features] as they are when it is first used. */
+    private fun signedInGraph() =
+        testGraph(clock, features = features).also { graph ->
             // See AppNavigationTest: the desktop test runtime has no main dispatcher.
             runBlocking {
                 graph.koin
@@ -71,12 +84,6 @@ class AccountDeletionNavigationTest {
                     .value()
             }
         }
-    private val viewModels = ViewModelStore()
-    private val owner =
-        object : ViewModelStoreOwner {
-            override val viewModelStore = viewModels
-        }
-    private val systemLocale = Locale.getDefault()
 
     @BeforeTest
     fun english() {
@@ -87,7 +94,7 @@ class AccountDeletionNavigationTest {
     @AfterTest
     fun tearDown() {
         viewModels.clear()
-        graph.close()
+        if (lazyGraph.isInitialized()) graph.close()
         releaseMainDispatcher()
         Locale.setDefault(systemLocale)
     }
@@ -97,6 +104,8 @@ class AccountDeletionNavigationTest {
     }
 
     private fun ComposeUiTest.show(back: SystemBack) {
+        // Made here, on the test's thread: its set-up waits for the data layer, which a composition must not.
+        val graph = graph
         setContent {
             KoinIsolatedContext(graph) {
                 CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
@@ -213,6 +222,20 @@ class AccountDeletionNavigationTest {
                         .first(),
                 )
             }
+        }
+
+    @Test
+    fun `the app as it ships does not offer to delete the account`() =
+        runComposeUiTest {
+            features = AppFeatures()
+            show(SystemBack())
+
+            waitFor("today.header")
+            onNodeWithTag("tab.profile").performClick()
+            waitFor("profile.form")
+
+            onNodeWithTag("profile.save").performScrollTo().assertIsDisplayed()
+            onNodeWithTag("profile.delete").assertDoesNotExist()
         }
 
     private class SystemBack : NavigationEventDispatcherOwner {

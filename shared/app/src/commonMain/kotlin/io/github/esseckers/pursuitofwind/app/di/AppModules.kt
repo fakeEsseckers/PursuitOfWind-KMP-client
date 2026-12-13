@@ -33,7 +33,7 @@ import kotlin.time.Clock
 /**
  * The whole graph for [environment], apart from platform objects such as the Android `Context`. [riderZone] is where
  * the rider is, read each time a screen is created; tests pin it, so they do not depend on the machine's zone.
- * [features] says which parts of the app are switched on; the crew is off in the app.
+ * [features] says which parts of the app are switched on; what is off in the app is listed in [AppFeatures].
  */
 internal fun appModules(
     environment: Environment,

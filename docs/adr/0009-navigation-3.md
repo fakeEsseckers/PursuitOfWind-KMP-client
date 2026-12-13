@@ -87,7 +87,7 @@ The crew features are switched off until they come back (`AppFeatures.crew`, one
 - `Navigator.open(link)` opens nothing for an invitation while the crew is off and returns true, which makes `AppNavigation` mark the link as opened; it does not wait for a tab that is not there. A link to a spot is not affected.
 - Today's repository neither reads nor fetches the crew's rides, so Today has no "I'm going", no rides and no crew banner; Welcome gets `showCrew` and shows the shorter tagline.
 
-The tests of the crew build their graph with the switch on (`testGraph(features = AppFeatures(crew = true))`); every other test uses the default, the crew off, as shipped.
+The tests of the crew build their graph with the switch on (`testGraph(features = AppFeatures(crew = true))`); every other test uses the default, the crew off, as shipped. (Later switches in `AppFeatures` follow the same pattern: the tests of a part that is off turn it on.)
 
 ## Update: one day on the spot screen, and the map opens on a spot (2026-12-13)
 
