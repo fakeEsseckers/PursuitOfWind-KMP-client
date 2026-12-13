@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ActionButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.RefreshNoticeBanner
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
@@ -88,7 +89,8 @@ internal data class MapNotices(
 /**
  * The catalog on the map, with what was picked on it under the map as in the list ([spot]): a tap on a spot picks it,
  * a tap beside the spots puts it away. The panel takes at most part of the map's height, so the map stays there to
- * look at, and the map keeps its credits above it. Screen readers hear what the map is and can pick each spot on it.
+ * look at, and the map keeps its credits above it. The panel stays [bottomClear] above the bottom: the room that the
+ * floating "Done" and the navigation bar take, which the map draws under. Screen readers hear what the map is and can pick each spot on it.
  */
 @Composable
 internal fun SpotsOnMap(
@@ -96,12 +98,13 @@ internal fun SpotsOnMap(
     spot: PickSpotUi?,
     notices: MapNotices,
     map: SpotMap,
+    bottomClear: Dp,
     onIntent: (SpotPickerIntent) -> Unit,
     onOpenMap: () -> Unit,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         var panelHeight by remember { mutableIntStateOf(0) }
-        val covered = PaddingValues(bottom = with(LocalDensity.current) { panelHeight.toDp() })
+        val covered = PaddingValues(bottom = with(LocalDensity.current) { panelHeight.toDp() } + bottomClear)
         val description = stringResource(Res.string.spot_map_description)
         val actions =
             shown.markers.map { marker ->
@@ -131,6 +134,8 @@ internal fun SpotsOnMap(
             modifier =
                 Modifier
                     .align(Alignment.BottomCenter)
+                    // The room for the button is outside the cap, so it never takes the panel's own room.
+                    .padding(bottom = bottomClear)
                     .heightIn(max = maxHeight * PANEL_MAX_SHARE)
                     .onSizeChanged { panelHeight = it.height },
         )

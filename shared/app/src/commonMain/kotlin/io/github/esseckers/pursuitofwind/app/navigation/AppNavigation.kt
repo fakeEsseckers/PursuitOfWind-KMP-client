@@ -78,7 +78,8 @@ import kotlin.time.Instant
 
 /**
  * The app's screens and how they connect (Navigation 3). A rider without a profile starts at Welcome and goes through
- * onboarding (profile, then spots) to Today; everyone else starts at Today. Today, Spots and Profile are tabs, and Crew
+ * onboarding (profile, then spots) to Today; a rider with a profile but no spot starts at the spot picker; everyone else
+ * starts at Today. Today, Spots and Profile are tabs, and Crew
  * too while the crew is switched on ([AppTab], `AppFeatures.crew`): each tab's screen carries the tabs (a bar, or a rail
  * on a wide window). A screen takes the place of another at once, tabs included: nothing slides or fades ([noTransition]).
  * Everything shows in the rider's language (`AppLanguage`).

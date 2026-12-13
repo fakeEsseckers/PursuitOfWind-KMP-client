@@ -1,6 +1,7 @@
 package io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.view
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
@@ -130,11 +131,56 @@ class SpotPickerScreenTest {
         }
 
     @Test
-    fun `with nothing chosen the button skips this step`() =
+    fun `with nothing chosen there is no done and no skip`() =
         runComposeUiTest {
             show(SpotPickerPreviewData.fresh)
 
-            onNodeWithTag("spots.done").assert(hasText("Skip for now"))
+            onNodeWithTag("spots.done").assertDoesNotExist()
+            onNode(hasText("Skip for now")).assertDoesNotExist()
+        }
+
+    @Test
+    fun `done floats over the list and the last spot scrolls clear of it`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(SpotPickerPreviewData.chosen)
+
+            scrollTo("spots.spot.salt-lagoon")
+            waitForIdle()
+            val button = onNodeWithTag("spots.done").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val last = onNodeWithTag("spots.spot.salt-lagoon").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val list = onNodeWithTag("spots.list").fetchSemanticsNode().boundsInRoot
+
+            assertTrue(last.bottom <= button.top, "The last spot $last is under the button $button")
+            assertTrue(button.bottom <= list.bottom && button.top > list.top, "The button $button floats inside the list $list")
+            // Floating: centred and not a bar across the whole screen.
+            assertTrue(button.width < list.width, "The button $button spans the list $list")
+            assertEquals(list.center.x, button.center.x, 1f)
+        }
+
+    @Test
+    fun `done floats over the map too and the panel under the map stays clear of it`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(SpotPickerPreviewData.onMap)
+
+            val button =
+                onNodeWithTag("spots.done")
+                    .assertIsDisplayed()
+                    .assert(hasText("Done"))
+                    .fetchSemanticsNode()
+                    .boundsInRoot
+            val panel = onNodeWithTag("spots.mapPanel").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            onNodeWithTag("spots.done").performClick()
+
+            assertTrue(panel.bottom <= button.top, "The panel $panel is under the button $button")
+            assertEquals(listOf<SpotPickerIntent>(SpotPickerIntent.Done), intents)
+        }
+
+    @Test
+    fun `without a chosen spot the map has no done either`() =
+        runComposeUiTest {
+            show(SpotPickerPreviewData.onMap.copy(selectedCount = 0))
+
+            onNodeWithTag("spots.done").assertDoesNotExist()
         }
 
     @Test
@@ -166,7 +212,7 @@ class SpotPickerScreenTest {
             show(SpotPickerPreviewData.empty)
 
             onNodeWithTag("spots.empty").assert(hasAnyDescendant(hasText("No spots yet")))
-            onNodeWithTag("spots.done").assert(hasText("Skip for now"))
+            onNodeWithTag("spots.done").assertDoesNotExist()
             onNodeWithTag("spots.emptyMap").assert(hasText("Add a spot")).performClick()
 
             assertEquals(1, maps)

@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.onStart
 /**
  * The spot picker in MVI. While it is shown, the cached catalog and followed spots come in as results; the first time
  * it shows, it fetches both, so a new rider sees the whole catalog. Choices stay a draft until
- * [SpotPickerIntent.Done], which saves what changed and finishes with [SpotPickerEffect.Finished]. A failed refresh or
+ * [SpotPickerIntent.Done], which saves what changed and finishes with [SpotPickerEffect.Finished]; it does nothing
+ * until a spot is chosen. A failed refresh or
  * save is part of the state. Coordinates the rider copies go out as [SpotPickerEffect.CopyCoordinates].
  */
 internal class SpotPickerViewModel(
@@ -90,9 +91,12 @@ internal class SpotPickerViewModel(
         spots.firstOrNull { it.id == spotId }?.let { postEffect(SpotPickerEffect.CopyCoordinates(it.coordinates)) }
     }
 
-    /** Saves what changed, then finishes; with nothing changed, finishes at once. One save at a time. */
+    /**
+     * Saves what changed, then finishes; with nothing changed, finishes at once. One save at a time. With no spot chosen
+     * there is nothing to finish with: the picker is not left this way.
+     */
     private fun done() {
-        if (currentState.saving) return
+        if (currentState.saving || !currentState.showDone) return
         val changes = currentState.changes
         if (changes.isEmpty()) {
             postEffect(SpotPickerEffect.Finished)

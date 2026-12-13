@@ -10,6 +10,7 @@ import co.touchlab.kermit.Logger
 import io.github.esseckers.pursuitofwind.data.model.AppLanguage
 import io.github.esseckers.pursuitofwind.data.repository.PreferencesRepository
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
+import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -18,22 +19,55 @@ import org.koin.compose.koinInject
 // What the app needs before it shows anything: where to start, and in which language.
 
 /**
- * Where a fresh launch starts, once the cached profile is read; null until then. The answer is saved with the screen,
- * so after a configuration change or process death the restored back stack shows at once, without reading again. A
- * profile that cannot be read starts at Welcome: setting it up again replaces it.
+ * Where a fresh launch starts, once the cached profile and followed spots are read; null until then. The answer is saved
+ * with the screen, so after a configuration change or process death the restored back stack shows at once, without
+ * reading again. A profile that cannot be read starts at Welcome: setting it up again replaces it.
  */
 @Composable
-internal fun rememberStartDestination(profiles: ProfileRepository = koinInject()): Destination? {
-    var welcome by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(profiles) {
-        if (welcome == null) welcome = readStart(profiles) == Destination.Welcome
+internal fun rememberStartDestination(
+    profiles: ProfileRepository = koinInject(),
+    spots: SpotRepository = koinInject(),
+): Destination? {
+    // Saved by kind: every platform's saved state takes a String.
+    var start by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(profiles, spots) {
+        if (start == null) {
+            start =
+                when (readStart(profiles, spots)) {
+                    Destination.Today -> TODAY
+                    Destination.PickSpots -> PICK_SPOTS
+                    else -> WELCOME
+                }
+        }
     }
-    return welcome?.let { if (it) Destination.Welcome else Destination.Today }
+    return start?.let {
+        when (it) {
+            TODAY -> Destination.Today
+            PICK_SPOTS -> Destination.PickSpots
+            else -> Destination.Welcome
+        }
+    }
 }
 
-private suspend fun readStart(profiles: ProfileRepository): Destination =
+private const val WELCOME = "welcome"
+private const val PICK_SPOTS = "pickSpots"
+private const val TODAY = "today"
+
+private suspend fun readStart(
+    profiles: ProfileRepository,
+    spots: SpotRepository,
+): Destination =
     try {
-        startDestination(profiles.profile.first().value)
+        val profile = profiles.profile.first().value
+        startDestination(
+            profile,
+            followsSpots =
+                profile != null &&
+                    spots.mySpots
+                        .first()
+                        .value
+                        .isNotEmpty(),
+        )
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (

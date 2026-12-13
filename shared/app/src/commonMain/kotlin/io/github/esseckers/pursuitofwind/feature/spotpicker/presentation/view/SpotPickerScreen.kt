@@ -7,41 +7,54 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ActionButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.AppSnackbarHost
 import io.github.esseckers.pursuitofwind.core.designsystem.component.BarIconButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.IconLine
 import io.github.esseckers.pursuitofwind.core.designsystem.component.MessageState
-import io.github.esseckers.pursuitofwind.core.designsystem.component.PrimaryButton
+import io.github.esseckers.pursuitofwind.core.designsystem.component.NavigationBarScrim
 import io.github.esseckers.pursuitofwind.core.designsystem.component.RefreshNoticeBanner
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ScreenTopBar
 import io.github.esseckers.pursuitofwind.core.designsystem.component.Skeleton
+import io.github.esseckers.pursuitofwind.core.designsystem.component.contentEndInsets
 import io.github.esseckers.pursuitofwind.core.designsystem.component.screenInsets
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
@@ -53,7 +66,6 @@ import io.github.esseckers.pursuitofwind.core.resources.action_back
 import io.github.esseckers.pursuitofwind.core.resources.action_done
 import io.github.esseckers.pursuitofwind.core.resources.action_refresh
 import io.github.esseckers.pursuitofwind.core.resources.action_retry
-import io.github.esseckers.pursuitofwind.core.resources.action_skip
 import io.github.esseckers.pursuitofwind.core.resources.banner_spots_failed
 import io.github.esseckers.pursuitofwind.core.resources.banner_spots_offline
 import io.github.esseckers.pursuitofwind.core.resources.spots_empty_body
@@ -74,9 +86,12 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The spot catalog to choose favorites from, each with its drive from home, as a list or on [map]. Stateless;
- * `SpotPickerRoute` connects it to its ViewModel. "Done" stays at the bottom, so it is in reach however long the list
- * is. A spot that is not in the catalog yet is added on the map screen ([onOpenMap]). [snackbarHostState] says that
- * coordinates were copied.
+ * `SpotPickerRoute` connects it to its ViewModel. "Done" floats at the bottom centre over the list or the map once a
+ * spot is chosen, so it is in reach however long the list is, and there is no way on without a spot. A spot that is not
+ * in the catalog yet is added on the map screen ([onOpenMap]). [snackbarHostState] says that coordinates were copied.
+ *
+ * A rider with no spot has no way on: not even a first launch without a connection, where the picker stays with its
+ * retry until the catalog arrives. That is the owner's rule; back still leaves the picker.
  */
 @Composable
 internal fun SpotPickerScreen(
@@ -106,16 +121,33 @@ internal fun SpotPickerScreen(
                 },
             )
         },
-        bottomBar = { DoneBar(state = state, onDone = { onIntent(SpotPickerIntent.Done) }) },
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
         contentWindowInsets = screenInsets(),
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-            when (val content = state.content) {
-                Content.Loading -> LoadingSpots()
-                Content.Empty -> NoSpots(onOpenMap)
-                is Content.Error -> SpotsError(content.message, refresh)
-                is Content.Ready -> CatalogViews(state, content.spots, map, onIntent, onOpenMap)
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            // What the floating button and the system's navigation bar cover at the bottom: lists and the map's panel
+            // leave this much room, and still scroll or draw under it.
+            val navigationBar = contentEndInsets().asPaddingValues().calculateBottomPadding()
+            var doneHeight by remember { mutableIntStateOf(0) }
+            val shown = state.showDone || state.saveError != null
+            // Until the button is measured, its minimum room is kept, so the list does not jump when it appears.
+            val bottomClear =
+                if (shown) maxOf(with(LocalDensity.current) { doneHeight.toDp() }, navigationBar + Sizes.fabClearance) else navigationBar
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                when (val content = state.content) {
+                    Content.Loading -> LoadingSpots()
+                    Content.Empty -> NoSpots(onOpenMap)
+                    is Content.Error -> SpotsError(content.message, refresh)
+                    is Content.Ready -> CatalogViews(state, content.spots, map, bottomClear, onIntent, onOpenMap)
+                }
+            }
+            NavigationBarScrim(modifier = Modifier.align(Alignment.BottomCenter))
+            if (shown) {
+                DoneButton(
+                    state = state,
+                    onDone = { onIntent(SpotPickerIntent.Done) },
+                    modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { doneHeight = it.height },
+                )
             }
         }
     }
@@ -130,6 +162,7 @@ private fun CatalogViews(
     state: SpotPickerState,
     spots: List<PickSpotUi>,
     map: SpotMap,
+    bottomClear: Dp,
     onIntent: (SpotPickerIntent) -> Unit,
     onOpenMap: () -> Unit,
 ) {
@@ -137,9 +170,9 @@ private fun CatalogViews(
         ViewSwitch(view = state.view, onIntent = onIntent, modifier = Modifier.padding(start = Spacing.m, end = Spacing.m, top = Spacing.s))
         val shown = state.map
         if (state.view == PickerView.MAP && shown != null) {
-            SpotsOnMap(shown, state.mapSpot, MapNotices(state.notice, state.baseMapFailed), map, onIntent, onOpenMap)
+            SpotsOnMap(shown, state.mapSpot, MapNotices(state.notice, state.baseMapFailed), map, bottomClear, onIntent, onOpenMap)
         } else {
-            SpotList(spots, state.notice, onIntent, onOpenMap)
+            SpotList(spots, state.notice, bottomClear, onIntent, onOpenMap)
         }
     }
 }
@@ -148,12 +181,13 @@ private fun CatalogViews(
 private fun SpotList(
     spots: List<PickSpotUi>,
     notice: RefreshNotice?,
+    bottomClear: Dp,
     onIntent: (SpotPickerIntent) -> Unit,
     onOpenMap: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.widthIn(max = Sizes.contentMaxWidth).fillMaxSize().testTag("spots.list"),
-        contentPadding = PaddingValues(Spacing.m),
+        contentPadding = PaddingValues(start = Spacing.m, top = Spacing.m, end = Spacing.m, bottom = Spacing.m + bottomClear),
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         item(key = "intro") {
@@ -209,37 +243,51 @@ private fun AddOnMap(onOpenMap: () -> Unit) {
     }
 }
 
+/**
+ * "Done", floating at the bottom centre over the list or the map, once a spot is chosen; the reason the last save failed
+ * is announced right above it. Clear of the navigation bar and the cutouts at the sides.
+ */
 @Composable
-private fun DoneBar(
+private fun DoneButton(
     state: SpotPickerState,
     onDone: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                    .padding(Spacing.m),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            state.saveError?.let {
+    Column(
+        modifier =
+            modifier
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                .padding(Spacing.m),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        state.saveError?.let {
+            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) {
                 Text(
                     text = stringResource(it),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("spots.saveError"),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(Spacing.m).semantics { liveRegion = LiveRegionMode.Polite }.testTag("spots.saveError"),
                 )
             }
-            // With nothing chosen and nothing to save, the button says what it does: skip this step.
-            val skip = state.selectedCount == 0 && !state.hasChanges
-            PrimaryButton(
-                text = stringResource(if (skip) Res.string.action_skip else Res.string.action_done),
-                onClick = onDone,
-                busy = state.saving,
-                modifier = Modifier.widthIn(max = Sizes.contentMaxWidth).testTag("spots.done"),
-            )
+        }
+        if (state.showDone) {
+            ExtendedFloatingActionButton(
+                onClick = { if (!state.saving) onDone() },
+                // Saving: it says it is not available, as the busy primary button did, and ignores taps.
+                modifier = Modifier.semantics { if (state.saving) disabled() }.testTag("spots.done"),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+                    if (state.saving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(Sizes.iconSmall),
+                            color = LocalContentColor.current,
+                            strokeWidth = Sizes.progressStroke,
+                        )
+                    }
+                    Text(text = stringResource(Res.string.action_done), style = MaterialTheme.typography.labelLarge)
+                }
+            }
         }
     }
 }

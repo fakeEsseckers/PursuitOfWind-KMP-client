@@ -38,7 +38,9 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -173,12 +175,16 @@ class SpotPickerViewModelTest {
             viewModel.state.test(timeout = TURBINE_TIMEOUT) {
                 awaitReady()
                 viewModel.onIntent(SpotPickerIntent.Toggle(NORDSTRAND))
+                viewModel.onIntent(SpotPickerIntent.Toggle(saltLagoon))
                 viewModel.onIntent(SpotPickerIntent.Done)
-                awaitState { !it.saving && !it.hasChanges && it.selectedCount == 0 }
+                awaitState { !it.saving && !it.hasChanges && it.selectedCount == 1 }
                 cancelAndIgnoreRemainingEvents()
             }
 
-            assertEquals(listOf(Triple(NORDSTRAND, 2.hours, false)), mySpots().map { Triple(it.spot.id, it.drive, it.favorite) })
+            assertEquals(
+                setOf(Triple(NORDSTRAND, 2.hours, false), Triple(saltLagoon, 1.hours, true)),
+                mySpots().map { Triple(it.spot.id, it.drive, it.favorite) }.toSet(),
+            )
         }
 
     @Test
@@ -222,8 +228,9 @@ class SpotPickerViewModelTest {
         }
 
     @Test
-    fun `done with nothing chosen finishes without a request`() =
+    fun `done with a spot chosen and nothing changed finishes without a request`() =
         runTest(dispatcher) {
+            spots.follow(NORDSTRAND, 2.hours, favorite = true).value()
             val viewModel = viewModel()
             viewModel.state.test(timeout = TURBINE_TIMEOUT) {
                 awaitReady()
@@ -232,6 +239,38 @@ class SpotPickerViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) { assertEquals(SpotPickerEffect.Finished, awaitItem()) }
+        }
+
+    @Test
+    fun `done with nothing chosen does nothing so a new rider cannot go on without a spot`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                val ready = awaitReady()
+                assertEquals(0, ready.selectedCount)
+                assertFalse(ready.showDone)
+                viewModel.onIntent(SpotPickerIntent.Done)
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) { expectNoEvents() }
+            assertEquals(emptyList(), mySpots())
+        }
+
+    @Test
+    fun `unchoosing the last spot takes done away and saves nothing`() =
+        runTest(dispatcher) {
+            spots.follow(NORDSTRAND, 2.hours, favorite = true).value()
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                assertTrue(awaitReady().showDone)
+                viewModel.onIntent(SpotPickerIntent.Toggle(NORDSTRAND))
+                val none = awaitState { it.selectedCount == 0 }
+                assertFalse(none.showDone)
+                viewModel.onIntent(SpotPickerIntent.Done)
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) { expectNoEvents() }
+            assertTrue(mySpots().single().favorite)
         }
 
     @Test

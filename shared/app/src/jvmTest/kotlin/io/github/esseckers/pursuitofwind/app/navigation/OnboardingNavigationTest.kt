@@ -31,9 +31,11 @@ import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
 import io.github.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
+import io.github.esseckers.pursuitofwind.feature.spotdetail.alex
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.testGraph
+import io.github.esseckers.pursuitofwind.testing.value
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -103,9 +105,11 @@ class OnboardingNavigationTest {
             onNodeWithTag("profile.save").performScrollTo().performClick()
 
             waitFor("spots.toggle.nordstrand-bay")
+            // No spot is chosen yet: there is no way on.
+            onNodeWithTag("spots.done").assertDoesNotExist()
             onNodeWithTag("spots.list").performScrollToNode(hasTestTag("spots.toggle.nordstrand-bay"))
             onNodeWithTag("spots.toggle.nordstrand-bay").performClick()
-            onNodeWithTag("spots.done").performClick()
+            onNodeWithTag("spots.done").assertIsDisplayed().performClick()
 
             val saturday = "today.day.$SATURDAY"
             waitFor(saturday)
@@ -153,7 +157,9 @@ class OnboardingNavigationTest {
             onNodeWithTag("profile.name").performTextInput("Mira")
             onNodeWithTag("profile.weight").performTextInput("70")
             onNodeWithTag("profile.save").performScrollTo().performClick()
-            waitFor("spots.done")
+            waitFor("spots.toggle.nordstrand-bay")
+            onNodeWithTag("spots.list").performScrollToNode(hasTestTag("spots.toggle.nordstrand-bay"))
+            onNodeWithTag("spots.toggle.nordstrand-bay").performClick()
             onNodeWithTag("spots.done").performClick()
 
             waitFor("crew.joinDialog.field")
@@ -210,11 +216,39 @@ class OnboardingNavigationTest {
             onNodeWithTag("profile.name").performTextInput("Mira")
             onNodeWithTag("profile.weight").performTextInput("70")
             onNodeWithTag("profile.save").performScrollTo().performClick()
-            waitFor("spots.done")
+            waitFor("spots.list")
+            // Nothing is chosen: there is no way on, only back.
+            onNodeWithTag("spots.done").assertDoesNotExist()
 
             onNodeWithContentDescription("Back").performClick()
             waitFor("profile.form")
             onNodeWithTag("profile.name").assert(hasText("Mira"))
+        }
+
+    @Test
+    fun `a rider with a profile but no spot starts on the spot picker, not on Today`() =
+        runComposeUiTest {
+            runBlocking {
+                graph.koin
+                    .get<ProfileRepository>()
+                    .save(alex())
+                    .value()
+            }
+            setContent {
+                KoinIsolatedContext(graph) {
+                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
+                }
+            }
+
+            waitFor("spots.toggle.nordstrand-bay")
+            onNodeWithTag("today.header").assertDoesNotExist()
+            onNodeWithTag("spots.done").assertDoesNotExist()
+            onNodeWithTag("spots.list").performScrollToNode(hasTestTag("spots.toggle.nordstrand-bay"))
+            onNodeWithTag("spots.toggle.nordstrand-bay").performClick()
+            onNodeWithTag("spots.done").performClick()
+
+            waitFor("today.header")
+            onNodeWithTag("tab.today").assertIsSelected()
         }
 
     private companion object {

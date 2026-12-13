@@ -15,6 +15,8 @@ import kotlin.time.Duration
  * @property map the catalog on the map, once there is a catalog: the chosen spots stand out, the [mapSpot] most.
  * @property mapSpot the spot picked on the map, shown under it as in the list; null until one is picked.
  * @property baseMapFailed the map could not load, most likely without a connection; it says so, with a retry.
+ * @property selectedCount how many spots are chosen. "Done" is offered once it is above zero: a rider cannot go on, or
+ * save, without a spot.
  * @property changes what "Done" saves, in the order of the list: every spot whose choice differs from how it is followed.
  * @property saveError why the last save failed; cleared when the next one starts.
  * @property inputs what the reducer computes the rest from. The view does not read it.
@@ -35,6 +37,9 @@ internal data class SpotPickerState(
 ) {
     /** Whether "Done" would save anything. */
     val hasChanges: Boolean get() = changes.isNotEmpty()
+
+    /** Whether "Done" is offered, and does anything: at least one spot is chosen. */
+    val showDone: Boolean get() = selectedCount > 0
 
     sealed interface Content {
         data object Loading : Content

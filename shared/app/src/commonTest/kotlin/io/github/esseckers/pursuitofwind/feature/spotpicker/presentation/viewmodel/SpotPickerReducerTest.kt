@@ -53,6 +53,17 @@ class SpotPickerReducerTest {
     }
 
     @Test
+    fun `done is offered only while a spot is chosen`() {
+        val none = reduce(SpotPickerResult.Toggled(nordstrand.id), from = loaded)
+        val one = reduce(SpotPickerResult.Toggled(dune.id), from = none)
+
+        assertTrue(loaded.showDone)
+        assertFalse(none.showDone)
+        assertTrue(one.showDone)
+        assertFalse(SpotPickerState().showDone)
+    }
+
+    @Test
     fun `the drive of a followed spot steps a quarter hour from where it was`() {
         val longer = reduce(SpotPickerResult.DriveChanged(nordstrand.id, Step.UP), from = loaded)
         val shorter = reduce(SpotPickerResult.DriveChanged(nordstrand.id, Step.DOWN), from = loaded)

@@ -208,10 +208,11 @@ class NavigatorTest {
     }
 
     @Test
-    fun `a rider without a profile starts at Welcome and everyone else at Today`() {
+    fun `a rider without a profile starts at Welcome and one without a spot at the spot picker and everyone else at Today`() {
         val profile = Profile("Alex", RiderProfile(80.0, SkillLevel.INTERMEDIATE, listOf(9.0)), WindUnit.KNOTS)
 
-        assertEquals(Destination.Welcome, startDestination(null))
-        assertEquals(Destination.Today, startDestination(profile))
+        assertEquals(Destination.Welcome, startDestination(null, followsSpots = false))
+        assertEquals(Destination.PickSpots, startDestination(profile, followsSpots = false))
+        assertEquals(Destination.Today, startDestination(profile, followsSpots = true))
     }
 }

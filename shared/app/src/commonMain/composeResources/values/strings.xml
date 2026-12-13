@@ -170,7 +170,6 @@
     <string name="action_continue">Continue</string>
     <string name="action_save">Save</string>
     <string name="action_done">Done</string>
-    <string name="action_skip">Skip for now</string>
     <string name="state_expanded">Expanded</string>
     <string name="state_collapsed">Collapsed</string>
 

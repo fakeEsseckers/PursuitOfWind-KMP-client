@@ -181,7 +181,6 @@
     <string name="action_continue">Продолжить</string>
     <string name="action_save">Сохранить</string>
     <string name="action_done">Готово</string>
-    <string name="action_skip">Пока пропустить</string>
     <string name="state_expanded">Развёрнуто</string>
     <string name="state_collapsed">Свёрнуто</string>
 

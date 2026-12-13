@@ -104,5 +104,17 @@ internal class Navigator(
     }
 }
 
-/** Where the app starts on a fresh launch: Welcome for a rider without a profile, Today for everyone else. */
-internal fun startDestination(profile: Profile?): Destination = if (profile == null) Destination.Welcome else Destination.Today
+/**
+ * Where the app starts on a fresh launch: Welcome for a rider without a profile; the spot picker, as the last step of
+ * onboarding, for a rider with a profile who follows no spot yet (there is no way on without a spot); Today for everyone
+ * else. [followsSpots] is whether the cached list of followed spots is not empty.
+ */
+internal fun startDestination(
+    profile: Profile?,
+    followsSpots: Boolean,
+): Destination =
+    when {
+        profile == null -> Destination.Welcome
+        !followsSpots -> Destination.PickSpots
+        else -> Destination.Today
+    }
