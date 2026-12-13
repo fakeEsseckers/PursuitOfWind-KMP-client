@@ -39,15 +39,18 @@ import io.github.esseckers.pursuitofwind.core.resources.welcome_point_crew
 import io.github.esseckers.pursuitofwind.core.resources.welcome_point_decision
 import io.github.esseckers.pursuitofwind.core.resources.welcome_point_kite
 import io.github.esseckers.pursuitofwind.core.resources.welcome_tagline
+import io.github.esseckers.pursuitofwind.core.resources.welcome_tagline_solo
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * The first screen of a new rider: what the app answers, and "Get started" into setting it up. It has no state to
- * keep, so it has no ViewModel; [onGetStarted] goes straight to the app's navigation.
+ * keep, so it has no ViewModel; [onGetStarted] goes straight to the app's navigation. With [showCrew] the tagline and the
+ * points also promise what the crew does; without it (the crew is switched off) the screen speaks of the forecast only.
  */
 @Composable
 internal fun WelcomeScreen(
     onGetStarted: () -> Unit,
+    showCrew: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -79,14 +82,14 @@ internal fun WelcomeScreen(
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    text = stringResource(Res.string.welcome_tagline),
+                    text = stringResource(if (showCrew) Res.string.welcome_tagline else Res.string.welcome_tagline_solo),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(Spacing.s))
                 IconLine(icon = AppIcons.Go, text = stringResource(Res.string.welcome_point_decision))
                 IconLine(icon = AppIcons.Kite, text = stringResource(Res.string.welcome_point_kite))
-                IconLine(icon = AppIcons.Car, text = stringResource(Res.string.welcome_point_crew))
+                if (showCrew) IconLine(icon = AppIcons.Car, text = stringResource(Res.string.welcome_point_crew))
                 // Pushes the disclaimer and the button down on tall screens.
                 Spacer(modifier = Modifier.weight(1f))
                 Disclaimer()

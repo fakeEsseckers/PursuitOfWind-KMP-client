@@ -23,6 +23,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.link.AppLink
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
@@ -54,7 +55,9 @@ import kotlin.time.Duration.Companion.minutes
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class OnboardingNavigationTest {
     private val clock = ControllableClock(at(SATURDAY, 8))
-    private val graph = testGraph(clock)
+    private var crew = false
+    private val lazyGraph = lazy { testGraph(clock, features = AppFeatures(crew = crew)) }
+    private val graph by lazyGraph
     private val viewModels = ViewModelStore()
     private val owner =
         object : ViewModelStoreOwner {
@@ -72,7 +75,7 @@ class OnboardingNavigationTest {
     @AfterTest
     fun tearDown() {
         viewModels.clear()
-        graph.close()
+        if (lazyGraph.isInitialized()) graph.close()
         releaseMainDispatcher()
         Locale.setDefault(systemLocale)
     }
@@ -134,6 +137,7 @@ class OnboardingNavigationTest {
     @Test
     fun `an invitation link opened by a new rider waits through onboarding and then opens the join dialog`() =
         runComposeUiTest {
+            crew = true
             setContent {
                 KoinIsolatedContext(graph) {
                     CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
@@ -160,6 +164,7 @@ class OnboardingNavigationTest {
     @Test
     fun `an invitation that waits through onboarding comes back with the screens after the app's state is restored`() =
         runComposeUiTest {
+            crew = true
             var registry by mutableStateOf(SaveableStateRegistry(restoredValues = null) { true })
             var shown by mutableStateOf(true)
             setContent {

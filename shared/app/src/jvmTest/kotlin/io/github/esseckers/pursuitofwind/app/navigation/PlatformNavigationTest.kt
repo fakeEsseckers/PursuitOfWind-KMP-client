@@ -21,6 +21,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.link.AppLink
 import io.github.esseckers.pursuitofwind.core.platform.BackgroundRefreshScheduler
@@ -68,11 +69,27 @@ class PlatformNavigationTest {
     private val clock = ControllableClock(at(SATURDAY, 8))
     private val joins = HeldRequests { it.method == HttpMethod.Post && it.url.encodedPath == "/v1/crews/join" }
     private val elsewhereForecast = HeldRequests { it.url.encodedPath == "/v1/spots/somewhere-else/forecast" }
-    private val graph =
-        testGraph(
-            clock,
-            module { single<HttpClientEngine> { joins.engine(elsewhereForecast.engine(get<FakePursuitOfWindServer>())) } },
-        )
+    private var crew = false
+    private val lazyGraph =
+        lazy {
+            testGraph(
+                clock,
+                module { single<HttpClientEngine> { joins.engine(elsewhereForecast.engine(get<FakePursuitOfWindServer>())) } },
+                features = AppFeatures(crew = crew),
+            ).also { graph ->
+                runBlocking {
+                    graph.koin
+                        .get<ProfileRepository>()
+                        .save(alex())
+                        .value()
+                    graph.koin
+                        .get<SpotRepository>()
+                        .follow(NORDSTRAND, 2.hours, favorite = true)
+                        .value()
+                }
+            }
+        }
+    private val graph by lazyGraph
     private val links get() = graph.koin.get<PendingLinks>()
     private val viewModels = ViewModelStore()
     private val owner =
@@ -86,22 +103,12 @@ class PlatformNavigationTest {
         // See AppNavigationTest: the desktop test runtime has no main dispatcher.
         Dispatchers.setMain(Dispatchers.Unconfined)
         Locale.setDefault(Locale.ENGLISH)
-        runBlocking {
-            graph.koin
-                .get<ProfileRepository>()
-                .save(alex())
-                .value()
-            graph.koin
-                .get<SpotRepository>()
-                .follow(NORDSTRAND, 2.hours, favorite = true)
-                .value()
-        }
     }
 
     @AfterTest
     fun tearDown() {
         viewModels.clear()
-        graph.close()
+        if (lazyGraph.isInitialized()) graph.close()
         releaseMainDispatcher()
         Locale.setDefault(systemLocale)
     }
@@ -190,6 +197,7 @@ class PlatformNavigationTest {
     @Test
     fun `an invitation link opens the Crew tab with its code in the join dialog and joins only when the rider confirms`() =
         runComposeUiTest {
+            crew = true
             setContent {
                 KoinIsolatedContext(graph) {
                     CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
@@ -268,6 +276,7 @@ class PlatformNavigationTest {
     @Test
     fun `an invitation opened on the Crew tab shows its code there and a second one takes its place`() =
         runComposeUiTest {
+            crew = true
             showApp()
             onNodeWithTag("tab.crew").performClick()
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("crew.join")).fetchSemanticsNodes().isNotEmpty() }
@@ -286,6 +295,7 @@ class PlatformNavigationTest {
     @Test
     fun `an invitation opened while a crew is being joined waits for that to end`() =
         runComposeUiTest {
+            crew = true
             showApp()
             onNodeWithTag("tab.crew").performClick()
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("crew.join")).fetchSemanticsNodes().isNotEmpty() }

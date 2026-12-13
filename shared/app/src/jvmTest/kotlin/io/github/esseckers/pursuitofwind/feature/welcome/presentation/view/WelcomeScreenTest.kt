@@ -43,7 +43,7 @@ class WelcomeScreenTest {
     fun `the app says what it answers and get started moves on`() =
         runComposeUiTest {
             var started = 0
-            setContent { PursuitOfWindTheme(darkTheme = false) { WelcomeScreen(onGetStarted = { started++ }) } }
+            setContent { PursuitOfWindTheme(darkTheme = false) { WelcomeScreen(onGetStarted = { started++ }, showCrew = true) } }
 
             onNode(isHeading() and hasText("Pursuit Of Wind")).assertIsDisplayed()
             onNode(hasText("Know when to go. Know who’s driving.")).assertIsDisplayed()
@@ -53,10 +53,39 @@ class WelcomeScreenTest {
         }
 
     @Test
+    fun `without the crew the welcome screen speaks of the forecast only`() =
+        runComposeUiTest {
+            setContent { PursuitOfWindTheme(darkTheme = false) { WelcomeScreen(onGetStarted = {}, showCrew = false) } }
+
+            onNode(hasText("Know when to go.")).assertIsDisplayed()
+            onNode(hasText("Know when to go. Know who’s driving.")).assertDoesNotExist()
+            onNode(hasText("Who from your crew is driving, and whether there’s a seat")).assertDoesNotExist()
+            onNode(hasText("The window, the kite to take and when to leave")).assertIsDisplayed()
+        }
+
+    @Test
+    fun `without the crew the russian welcome screen drops the crew half too`() =
+        runComposeUiTest {
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            setContent { PursuitOfWindTheme(darkTheme = false) { WelcomeScreen(onGetStarted = {}, showCrew = false) } }
+
+            onNode(hasText("Знай, когда ехать.")).assertIsDisplayed()
+            onNode(hasText("Кто из компании едет и есть ли место в машине")).assertDoesNotExist()
+        }
+
+    @Test
+    fun `with the crew the welcome screen promises who is driving`() =
+        runComposeUiTest {
+            setContent { PursuitOfWindTheme(darkTheme = false) { WelcomeScreen(onGetStarted = {}, showCrew = true) } }
+
+            onNode(hasText("Who from your crew is driving, and whether there’s a seat")).assertIsDisplayed()
+        }
+
+    @Test
     fun `russian speakers are welcomed in russian`() =
         runComposeUiTest {
             Locale.setDefault(Locale.forLanguageTag("ru"))
-            setContent { PursuitOfWindTheme(darkTheme = false) { WelcomeScreen(onGetStarted = {}) } }
+            setContent { PursuitOfWindTheme(darkTheme = false) { WelcomeScreen(onGetStarted = {}, showCrew = true) } }
 
             onNodeWithTag("welcome.start").performScrollTo().assert(hasText("Начать"))
         }
@@ -66,7 +95,7 @@ class WelcomeScreenTest {
         runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
-                    PursuitOfWindTheme(darkTheme = false) { WelcomeScreen(onGetStarted = {}) }
+                    PursuitOfWindTheme(darkTheme = false) { WelcomeScreen(onGetStarted = {}, showCrew = true) }
                 }
             }
 

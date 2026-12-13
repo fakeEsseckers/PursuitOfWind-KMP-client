@@ -1,6 +1,7 @@
 package io.github.esseckers.pursuitofwind.app.navigation
 
 import androidx.navigation3.runtime.NavKey
+import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.link.AppLink
 import io.github.esseckers.pursuitofwind.data.model.Profile
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
@@ -9,6 +10,8 @@ import io.github.esseckers.pursuitofwind.engine.model.SkillLevel
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class NavigatorTest {
     private val saturday = Destination.SpotDetail("nordstrand-bay", LocalDate(2026, 10, 24))
@@ -141,7 +144,7 @@ class NavigatorTest {
     @Test
     fun `the Spots and Crew tabs sit on top of Today like every tab`() {
         val stack = mutableListOf<NavKey>(Destination.Today, Destination.Profile)
-        val navigator = Navigator(stack)
+        val navigator = Navigator(stack, AppFeatures(crew = true))
 
         navigator.selectTab(AppTab.SPOTS)
         val spots = stack.toList()
@@ -160,7 +163,7 @@ class NavigatorTest {
         val stack = mutableListOf<NavKey>(Destination.Today, Destination.Profile)
         val navigator = Navigator(stack)
 
-        navigator.open(AppLink.Spot("nordstrand-bay", LocalDate(2026, 10, 24)))
+        assertTrue(navigator.open(AppLink.Spot("nordstrand-bay", LocalDate(2026, 10, 24))))
         assertEquals(listOf<NavKey>(Destination.Today, saturday), stack)
         // The same link again opens nothing more.
         navigator.open(AppLink.Spot("nordstrand-bay", LocalDate(2026, 10, 24)))
@@ -172,11 +175,36 @@ class NavigatorTest {
     @Test
     fun `an invitation link opens the Crew tab over Today`() {
         val stack = mutableListOf<NavKey>(Destination.Today, saturday)
-        val navigator = Navigator(stack)
+        val navigator = Navigator(stack, AppFeatures(crew = true))
 
-        navigator.open(AppLink.Invite("WIND-4KQ7"))
+        val done = navigator.open(AppLink.Invite("WIND-4KQ7"))
 
         assertEquals(listOf<NavKey>(Destination.Today, Destination.Crew), stack)
+        // The Crew tab still has to take the code, so the link keeps waiting.
+        assertFalse(done)
+    }
+
+    @Test
+    fun `without the crew an invitation link opens nothing and is done with`() {
+        val stack = mutableListOf<NavKey>(Destination.Today, saturday)
+        val navigator = Navigator(stack, AppFeatures(crew = false))
+
+        val done = navigator.open(AppLink.Invite("WIND-4KQ7"))
+
+        assertEquals(listOf<NavKey>(Destination.Today, saturday), stack)
+        assertTrue(done)
+    }
+
+    @Test
+    fun `without the crew the Crew tab is neither listed nor selectable`() {
+        val stack = mutableListOf<NavKey>(Destination.Today, Destination.Spots)
+        val navigator = Navigator(stack, AppFeatures(crew = false))
+
+        navigator.selectTab(AppTab.CREW)
+
+        assertEquals(listOf<NavKey>(Destination.Today, Destination.Spots), stack)
+        assertEquals(listOf(AppTab.TODAY, AppTab.SPOTS, AppTab.PROFILE), AppFeatures(crew = false).tabs())
+        assertEquals(AppTab.entries, AppFeatures(crew = true).tabs())
     }
 
     @Test

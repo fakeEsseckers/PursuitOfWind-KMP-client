@@ -49,6 +49,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.esseckers.pursuitofwind.app.language.AppLanguageScope
+import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.link.AppLink
@@ -77,9 +78,9 @@ import kotlin.time.Instant
 
 /**
  * The app's screens and how they connect (Navigation 3). A rider without a profile starts at Welcome and goes through
- * onboarding (profile, then spots) to Today; everyone else starts at Today. Today, Spots, Crew and Profile are tabs
- * ([AppTab]): each tab's screen carries the tabs (a bar, or a rail on a wide window). A screen takes the place of another
- * at once, tabs included: nothing slides or fades ([noTransition]).
+ * onboarding (profile, then spots) to Today; everyone else starts at Today. Today, Spots and Profile are tabs, and Crew
+ * too while the crew is switched on ([AppTab], `AppFeatures.crew`): each tab's screen carries the tabs (a bar, or a rail
+ * on a wide window). A screen takes the place of another at once, tabs included: nothing slides or fades ([noTransition]).
  * Everything shows in the rider's language (`AppLanguage`).
  *
  * The back stack is a list of [Destination]s in saved state; every entry gets its own ViewModel store, so a screen's
@@ -111,7 +112,8 @@ internal fun AppNavigation(
     modifier: Modifier = Modifier,
 ) {
     val backStack = rememberNavBackStack(navigationConfiguration, start)
-    val navigator = remember(backStack) { Navigator(backStack) }
+    val features: AppFeatures = koinInject()
+    val navigator = remember(backStack, features) { Navigator(backStack, features) }
     val links: PendingLinks = koinInject()
     OpenLinks(links, navigator, riderIsSetUp = backStack.firstOrNull() == Destination.Today)
     // Outside the language scope, so a new language keeps the back stack and every screen's ViewModel. Saved state of
@@ -142,32 +144,6 @@ internal fun AppNavigation(
     }
 }
 
-/**
- * Opens the link that waits, if any, once the rider is set up: during onboarding it keeps waiting, and Today becoming
- * the root is what lets it through. A spot's forecast is opened here. An invitation only gets the Crew tab here; the
- * tab takes the code, so the link waits until the tab is on screen.
- */
-@Composable
-private fun OpenLinks(
-    links: PendingLinks,
-    navigator: Navigator,
-    riderIsSetUp: Boolean,
-) {
-    val link by links.link.collectAsStateWithLifecycle()
-    // The link that waits is saved with the screen: a new rider may leave the app during onboarding, and the system
-    // may end the process meanwhile. Restored, it waits again, unless a newer link came in with the restart.
-    var saved by rememberSaveable { mutableStateOf<String?>(null) }
-    remember { saved?.takeIf { links.link.value == null }?.let(links::open) }
-    SideEffect { saved = links.link.value?.uri }
-    LaunchedEffect(link, riderIsSetUp) {
-        val waiting = link
-        if (waiting != null && riderIsSetUp) {
-            navigator.open(waiting)
-            if (waiting is AppLink.Spot) links.opened(waiting)
-        }
-    }
-}
-
 /** Each destination's screen, with its navigation lambdas. */
 private fun entries(
     navigator: Navigator,
@@ -184,7 +160,9 @@ private fun entries(
  * to add a spot that is not in the catalog.
  */
 private fun EntryProviderScope<NavKey>.onboarding(navigator: Navigator) {
-    entry<Destination.Welcome> { WelcomeScreen(onGetStarted = { navigator.open(Destination.SetUpProfile) }) }
+    entry<Destination.Welcome> {
+        WelcomeScreen(onGetStarted = { navigator.open(Destination.SetUpProfile) }, showCrew = koinInject<AppFeatures>().crew)
+    }
     entry<Destination.SetUpProfile> { key ->
         ProfileRoute(
             mode = ProfileMode.SET_UP,
@@ -205,7 +183,8 @@ private fun EntryProviderScope<NavKey>.onboarding(navigator: Navigator) {
     }
 }
 
-/** The tabs, each with the tab bar or rail beside it. The Crew tab takes the invitation that waits in [links]. */
+/** The tabs, each with the tab bar or rail beside it. The Crew tab, when the crew is switched on, takes the invitation that waits
+ * in [links]. */
 private fun EntryProviderScope<NavKey>.tabs(
     navigator: Navigator,
     links: PendingLinks,
@@ -299,10 +278,11 @@ private fun TabScreen(
     content: @Composable () -> Unit,
 ) {
     val layout = tabsLayout()
+    val features: AppFeatures = koinInject()
     var scaffoldHeight by remember { mutableIntStateOf(0) }
     NavigationSuiteScaffold(
         navigationItems = {
-            AppTab.entries.forEach { item ->
+            features.tabs().forEach { item ->
                 val (icon, label) = tabLook(item)
                 NavigationSuiteItem(
                     selected = item == tab,

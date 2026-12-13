@@ -30,3 +30,7 @@ Two things need to open the app at a place: an invitation a rider sends to a fri
 - Negative: the link in a shared invitation is not tappable in every messenger.
 - Negative: a join dialog that an invitation opened is gone if the system ends the process while it is open; the link was used up when the dialog showed.
 - Revisit when: the server has a domain. Add verified `https` links and keep the custom scheme for the app's own notifications.
+
+## Update: invitations are dropped while the crew is hidden (2026-12-13)
+
+While `AppFeatures.crew` is off there is no Crew tab to take an invitation, so `Navigator.open` reports the link as done without opening anything and `AppNavigation` marks it as opened. The link is not kept for later: the rider taps it again once the crew is back.

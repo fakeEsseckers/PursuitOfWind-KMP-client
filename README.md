@@ -4,7 +4,7 @@
 
 Kitesurfers who live hours from the water lose whole days to forecasts that looked fine on paper. Pursuit Of Wind turns the raw forecast into one answer — *go or no-go, when, where, with which kite and when to leave* — and shows who from your crew is driving with free seats.
 
-> **Status:** client phase. The decision engine, the API contract, the in-app fake backend, the data layer, onboarding with the profile and the spot picker, the app language, the Today screen, the Spots and Crew tabs, the spot's hourly wind chart and Android notifications about new session windows are done; iOS notifications are next. See the [roadmap](#roadmap).
+> **Status:** client phase. The decision engine, the API contract, the in-app fake backend, the data layer, onboarding with the profile and the spot picker, the app language, the Today screen, the Spots tab and the Crew tab (hidden for now), the spot's hourly wind chart and Android notifications about new session windows are done; iOS notifications are next. See the [roadmap](#roadmap).
 
 ## What is in this repository
 
@@ -77,7 +77,7 @@ A new rider starts at a welcome screen that says what the app answers, then sets
 
 The app speaks English and Russian. It follows the phone, and the profile has a language choice (each language by its own name) that applies at once and stays on the device. Strings come from Compose Multiplatform resources, which read the platform's locale, so a new language composes the screens again; the back stack and every screen's ViewModel live above that, and the rider stays where they were, with what they typed.
 
-After that the app opens on Today, with Today, Spots, Crew and Profile as tabs. The Profile tab is the same form, saved in place: "Save" is on only when something changed, and a failed save says why and keeps what was typed. Today's empty states lead to the profile or the spot picker.
+After that the app opens on Today, with Today, Spots and Profile as tabs (the Crew tab is hidden for now, see [Crew](#crew)). The Profile tab is the same form, saved in place: "Save" is on only when something changed, and a failed save says why and keeps what was typed. Today's empty states lead to the profile or the spot picker.
 
 The profile also has the switch for [notifications](#notifications), off until the rider turns it on. There is no separate Settings screen: units, language and the alerts switch are in the profile.
 
@@ -93,6 +93,8 @@ The Spots tab lists the spots the rider follows. Each card says whether its wind
 - **Refresh:** the tab refreshes when it opens and on pull-to-refresh. `SpotRepository` runs refreshes and writes of the followed spots one at a time, from any screen, so a refresh never brings back the list from before a change.
 
 ## Crew
+
+> **Hidden for now.** The crew features are switched off (`AppFeatures.crew`, bound in Koin, off in the app): no Crew tab, an invitation link opens nothing, Today shows no "I'm going" and no rides and does not fetch them, and Welcome does not mention the crew. The code and its tests stay, and the text below describes what comes back with the switch.
 
 The Crew tab shows one of the rider's crews, with chips to switch when there are several: its invite code with "Invite friends" (the system share sheet), its rides by day, and its members. A rider without a crew creates one or joins with a code. The shared invitation carries the code and a link, `pursuitofwind://invite/CODE`: opened on a phone with the app, it shows the Crew tab with the code already in the join dialog, and the rider confirms; a new rider sets up first and meets the dialog right after ([ADR 0015](docs/adr/0015-links-into-the-app-with-a-custom-scheme.md)). To see a live crew in this build, join the Weekend Crew with the code `WIND-4KQ7`.
 

@@ -78,3 +78,13 @@ Two libraries are paired with Compose Multiplatform 1.12: Navigation Compose 2.1
   - `NavDisplay` gets one transition for every move, `EnterTransition.None togetherWith ExitTransition.None`, as its `transitionSpec` and `popTransitionSpec`. The tab entries no longer carry transitions of their own, which replaces the tab fades described above.
   - Under the back gesture the screen on top stays until the gesture is through (`ExitTransition.KeepUntilTransitionsFinished`), and then the one below is there. A gesture that is let go half-way leaves everything as it was.
   - The cost described above goes with the fades: there is no moment with two tab bars on screen.
+
+## Update: the Crew tab is hidden for now (2026-12-13)
+
+The crew features are switched off until they come back (`AppFeatures.crew`, one value bound in Koin, off in the app). The decision is made once and read in four places:
+
+- `AppFeatures.tabs()` leaves `AppTab.CREW` out of the tab bar and the rail, and `Navigator.selectTab` ignores it. `Destination.Crew` and its entry stay, so the screen and its tests keep working with the switch on.
+- `Navigator.open(link)` opens nothing for an invitation while the crew is off and returns true, which makes `AppNavigation` mark the link as opened; it does not wait for a tab that is not there. A link to a spot is not affected.
+- Today's repository neither reads nor fetches the crew's rides, so Today has no "I'm going", no rides and no crew banner; Welcome gets `showCrew` and shows the shorter tagline.
+
+The tests of the crew build their graph with the switch on (`testGraph(features = AppFeatures(crew = true))`); every other test uses the default, the crew off, as shipped.

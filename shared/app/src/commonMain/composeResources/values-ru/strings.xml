@@ -186,6 +186,7 @@
     <string name="state_collapsed">Свёрнуто</string>
 
     <!-- Welcome -->
+    <string name="welcome_tagline_solo">Знай, когда ехать.</string>
     <string name="welcome_tagline">Знай, когда ехать. Знай, кто едет.</string>
     <string name="welcome_point_decision">Чёткое «едем» или «не едем» по твоим спотам на сегодня и два дня вперёд</string>
     <string name="welcome_point_kite">Окно, нужный кайт и когда выезжать</string>

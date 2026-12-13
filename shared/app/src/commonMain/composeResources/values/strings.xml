@@ -175,6 +175,7 @@
     <string name="state_collapsed">Collapsed</string>
 
     <!-- Welcome -->
+    <string name="welcome_tagline_solo">Know when to go.</string>
     <string name="welcome_tagline">Know when to go. Know who’s driving.</string>
     <string name="welcome_point_decision">A clear GO or NO-GO for your spots, today and the next two days</string>
     <string name="welcome_point_kite">The window, the kite to take and when to leave</string>

@@ -2,6 +2,7 @@ package io.github.esseckers.pursuitofwind.testing
 
 import io.github.esseckers.pursuitofwind.app.di.appModules
 import io.github.esseckers.pursuitofwind.app.language.AppLocale
+import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.platform.BackgroundRefreshScheduler
 import io.github.esseckers.pursuitofwind.core.platform.LocalNotifier
@@ -29,11 +30,13 @@ import org.koin.dsl.module
  * its clipboard a [RecordingTextClipboard], its notifications a [RecordingLocalNotifier] behind a
  * [RecordingNotificationPermission], its periodic check a [RecordingBackgroundRefreshScheduler], and the rider is in
  * Berlin, like the fixtures, whatever the machine's zone.
- * [overrides] replace definitions of the graph, such as the HTTP engine with [HeldRequests.engine].
+ * [overrides] replace definitions of the graph, such as the HTTP engine with [HeldRequests.engine]. [features] is what the app ships
+ * with (the crew off); the tests about the crew turn it on.
  */
 internal fun testGraph(
     clock: ControllableClock,
     vararg overrides: Module,
+    features: AppFeatures = AppFeatures(),
 ): KoinApplication =
     koinApplication {
         val platform =
@@ -48,7 +51,9 @@ internal fun testGraph(
                 single<BackgroundRefreshScheduler> { RecordingBackgroundRefreshScheduler() }
                 single<PushTokenSource> { NoPushToken }
             }
-        modules(appModules(Environment.Fake, clock, riderZone = { TimeZone.of("Europe/Berlin") }) + platform + overrides)
+        modules(
+            appModules(Environment.Fake, clock, riderZone = { TimeZone.of("Europe/Berlin") }, features = features) + platform + overrides,
+        )
     }
 
 /** The default seed (spots, Weekend Crew, Andrei's Saturday ride) with 18 kn from 240° everywhere, so verdicts are known. */

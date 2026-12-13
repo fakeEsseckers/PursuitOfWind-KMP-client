@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import io.github.esseckers.pursuitofwind.app.EarlyLink
 import io.github.esseckers.pursuitofwind.app.PushTokenRegistrar
 import io.github.esseckers.pursuitofwind.app.navigation.PendingLinks
+import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.data.Environment
 import io.github.esseckers.pursuitofwind.data.di.dataModule
 import io.github.esseckers.pursuitofwind.feature.alerts.di.alertsModule
@@ -31,15 +32,18 @@ import kotlin.time.Clock
 /**
  * The whole graph for [environment], apart from platform objects such as the Android `Context`. [riderZone] is where
  * the rider is, read each time a screen is created; tests pin it, so they do not depend on the machine's zone.
+ * [features] says which parts of the app are switched on; the crew is off in the app.
  */
 internal fun appModules(
     environment: Environment,
     clock: Clock = Clock.System,
     riderZone: () -> TimeZone = TimeZone::currentSystemDefault,
+    features: AppFeatures = AppFeatures(),
 ): List<Module> =
     listOf(
         module {
             factory<TimeZone> { riderZone() }
+            single { features }
             single { PendingLinks() }
             factory { PushTokenRegistrar(source = get(), account = get()) }
         },

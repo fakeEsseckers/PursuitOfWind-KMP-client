@@ -44,6 +44,7 @@ import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.github.esseckers.pursuitofwind.app.language.AppLocale
+import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
@@ -95,7 +96,27 @@ import kotlin.time.Duration.Companion.hours
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class AppNavigationTest {
     private val clock = ControllableClock(at(SATURDAY, 8))
-    private val graph = testGraph(clock)
+    private var crew = false
+    private val lazyGraph =
+        lazy {
+            testGraph(clock, features = AppFeatures(crew = crew)).also { graph ->
+                // The desktop test runtime has no main dispatcher. Unconfined runs ViewModel work on the thread that
+                // resumes it, and counts every thread as the main one, which is what lifecycle checks when the
+                // navigation moves entries. It gives up the app's one-main-thread guarantee, which is fine for one
+                // user flow but not for racing intents.
+                runBlocking {
+                    graph.koin
+                        .get<ProfileRepository>()
+                        .save(alex())
+                        .value()
+                    graph.koin
+                        .get<SpotRepository>()
+                        .follow(NORDSTRAND, 2.hours, favorite = true)
+                        .value()
+                }
+            }
+        }
+    private val graph by lazyGraph
     private val viewModels = ViewModelStore()
     private val owner =
         object : ViewModelStoreOwner {
@@ -104,28 +125,15 @@ class AppNavigationTest {
     private val systemLocale = Locale.getDefault()
 
     @BeforeTest
-    fun riderFollowingNordstrand() {
-        // The desktop test runtime has no main dispatcher. Unconfined runs ViewModel work on the thread that resumes it,
-        // and counts every thread as the main one, which is what lifecycle checks when the navigation moves entries.
-        // It gives up the app's one-main-thread guarantee, which is fine for one user flow but not for racing intents.
+    fun english() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         Locale.setDefault(Locale.ENGLISH)
-        runBlocking {
-            graph.koin
-                .get<ProfileRepository>()
-                .save(alex())
-                .value()
-            graph.koin
-                .get<SpotRepository>()
-                .follow(NORDSTRAND, 2.hours, favorite = true)
-                .value()
-        }
     }
 
     @AfterTest
     fun tearDown() {
         viewModels.clear()
-        graph.close()
+        if (lazyGraph.isInitialized()) graph.close()
         releaseMainDispatcher()
         Locale.setDefault(systemLocale)
     }
@@ -380,6 +388,7 @@ class AppNavigationTest {
     @Test
     fun `a rider joins the Weekend Crew from the Crew tab takes a seat and invites a friend`() =
         runComposeUiTest {
+            crew = true
             showApp()
 
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
@@ -413,6 +422,7 @@ class AppNavigationTest {
     @Test
     fun `Invite friends on the snackbar of a new crew shares that crew even after switching to another`() =
         runComposeUiTest {
+            crew = true
             runBlocking {
                 graph.koin
                     .get<CrewRepository>()
@@ -445,6 +455,7 @@ class AppNavigationTest {
     @Test
     fun `I'm going on a GO day offers the crew a ride that Today and the Crew tab then show`() =
         runComposeUiTest {
+            crew = true
             runBlocking {
                 graph.koin
                     .get<CrewRepository>()

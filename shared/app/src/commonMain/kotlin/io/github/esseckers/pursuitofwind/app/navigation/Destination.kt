@@ -2,6 +2,7 @@ package io.github.esseckers.pursuitofwind.app.navigation
 
 import androidx.navigation3.runtime.NavKey
 import androidx.savedstate.serialization.SavedStateConfiguration
+import io.github.esseckers.pursuitofwind.core.AppFeatures
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.SerializersModule
@@ -75,7 +76,10 @@ internal sealed interface Destination : NavKey {
     ) : Destination
 }
 
-/** The app's tabs, in the order they show, and the screen each one shows. Every tab's screen carries the tabs. */
+/**
+ * The app's tabs, in the order they show, and the screen each one shows. Every tab's screen carries the tabs; [tabs]
+ * leaves out the ones that are switched off.
+ */
 internal enum class AppTab(
     val destination: Destination,
 ) {
@@ -84,6 +88,9 @@ internal enum class AppTab(
     CREW(Destination.Crew),
     PROFILE(Destination.Profile),
 }
+
+/** The tabs the rider sees: all of [AppTab], without Crew while the crew is switched off. */
+internal fun AppFeatures.tabs(): List<AppTab> = AppTab.entries.filter { crew || it != AppTab.CREW }
 
 /**
  * How the back stack is saved. On iOS there is no reflection, so every [Destination] is registered here by hand; a new
