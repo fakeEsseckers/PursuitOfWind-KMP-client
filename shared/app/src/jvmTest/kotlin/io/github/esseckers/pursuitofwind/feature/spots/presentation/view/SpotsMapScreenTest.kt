@@ -195,12 +195,47 @@ class SpotsMapScreenTest {
         }
 
     @Test
-    fun `no switch while loading or with no followed spot`() =
+    fun `no switch while loading or when there is an error`() =
         runComposeUiTest {
-            show(SpotsPreviewData.empty)
-
-            onNodeWithTag("myspots.view").assertDoesNotExist()
+            show(SpotsPreviewData.loading)
+            onNodeWithTag("myspots.view.MAP").assertDoesNotExist()
             onNodeWithTag("map").assertDoesNotExist()
+
+            show(SpotsPreviewData.error)
+            onNodeWithTag("myspots.view.MAP").assertDoesNotExist()
+            onNodeWithTag("map").assertDoesNotExist()
+        }
+
+    @Test
+    fun `with no followed spot the catalog is on the map, a tap opens a spot and add spots floats over it`() =
+        runComposeUiTest {
+            show(SpotsPreviewData.emptyOnMap)
+
+            onNodeWithTag("myspots.view.MAP").assert(isSelected())
+            onNodeWithTag("map").assertExists()
+            onNodeWithTag("myspots.empty").assertDoesNotExist()
+            assertEquals(4, map.shown!!.markers.size)
+            assertTrue(map.shown!!.markers.none { it.followed })
+            runOnIdle { map.tapSpot(SpotsPreviewData.dunePoint.id) }
+            onNodeWithTag("myspots.add").performClick()
+
+            assertEquals(listOf(SpotsIntent.OpenSpot(SpotsPreviewData.dunePoint.id), SpotsIntent.AddSpots), intents)
+        }
+
+    @Test
+    fun `with no followed spot the switch leads to the empty list and back to the map`() =
+        runComposeUiTest {
+            show(SpotsPreviewData.emptyOnMap)
+            onNodeWithTag("myspots.view.LIST").performClick()
+            assertEquals(listOf<SpotsIntent>(SpotsIntent.Show(CatalogView.LIST)), intents)
+
+            show(SpotsPreviewData.empty)
+            onNodeWithTag("myspots.view.LIST").assert(isSelected())
+            onNodeWithTag("myspots.empty").assertExists()
+            onNodeWithTag("map").assertDoesNotExist()
+            onNodeWithTag("myspots.add").assertDoesNotExist()
+            onNodeWithTag("myspots.view.MAP").performClick()
+            assertEquals(SpotsIntent.Show(CatalogView.MAP), intents.last())
         }
 
     @Test

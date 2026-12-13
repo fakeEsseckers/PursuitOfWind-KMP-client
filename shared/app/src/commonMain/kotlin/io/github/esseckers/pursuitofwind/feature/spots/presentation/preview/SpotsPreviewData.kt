@@ -98,8 +98,11 @@ internal object SpotsPreviewData {
     /** The saved spots shown while offline. */
     val offline = reduce(data(following), SpotsResult.RefreshFinished(AppError.Network), asList)
 
-    /** The rider follows no spot. */
-    val empty = reduce(data(emptyList()), SpotsResult.RefreshFinished(null))
+    /** The rider follows no spot and chose the list: the message offers to add some. */
+    val empty = reduce(data(emptyList()), SpotsResult.RefreshFinished(null), asList)
+
+    /** The rider follows no spot: the tab's first view is still the catalog on the map, with "Add spots" floating. */
+    val emptyOnMap = reduce(data(emptyList()), SpotsResult.RefreshFinished(null))
 
     /** Nothing cached and no connection. */
     val error = reduce(data(emptyList(), fetched = false), SpotsResult.RefreshFinished(AppError.Network))

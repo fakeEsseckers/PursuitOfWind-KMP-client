@@ -36,13 +36,19 @@ internal data class SpotsState(
     val inputs: SpotsInputs = SpotsInputs(),
 ) {
     /**
-     * Whether the switch between the map and the list is offered: with followed spots to show. The map waits for the
-     * catalog ([mapPending]) and the switch with it.
+     * Whether the switch between the map and the list is offered: once the followed spots are known, whether the rider
+     * follows some or none (the catalog is on the map either way; the list of none is its empty state).
      */
-    val showSwitch: Boolean get() = content is Content.Ready
+    val showSwitch: Boolean get() = content is Content.Ready || content is Content.Empty
 
-    /** The map is on screen: the followed spots are shown, the map is the view and its catalog is there to draw. */
-    val showsMap: Boolean get() = view == CatalogView.MAP && map != null
+    /**
+     * "Add spots" floats over the tab. With no spots and the list shown, the empty message offers the same action, so the
+     * button would be a second one; over the map nothing else does.
+     */
+    val showsAddSpots: Boolean get() = content !is Content.Empty || view == CatalogView.MAP
+
+    /** The map is on screen: the switch is offered, the map is the view and its catalog is there to draw. */
+    val showsMap: Boolean get() = showSwitch && view == CatalogView.MAP && map != null
 
     /** The map is the view but there is no catalog to draw yet: the tab shows a placeholder, not the list for a moment. */
     val mapPending: Boolean get() = view == CatalogView.MAP && map == null
@@ -50,7 +56,7 @@ internal data class SpotsState(
     sealed interface Content {
         data object Loading : Content
 
-        /** The rider follows no spot. */
+        /** The rider follows no spot: the map still shows the catalog, the list says there is none. */
         data object Empty : Content
 
         /** Nothing cached to show, and the refresh failed. */

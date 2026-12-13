@@ -116,13 +116,14 @@ internal fun SpotsScreen(
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
         contentWindowInsets = screenInsets(),
         floatingActionButton = {
-            // With no spots, the message offers the same action; one button is enough.
-            if (state.content !is Content.Empty) AddSpotsButton(onClick = { onIntent(SpotsIntent.AddSpots) })
+            if (state.showsAddSpots) {
+                AddSpotsButton(onClick = { onIntent(SpotsIntent.AddSpots) })
+            }
         },
     ) { padding ->
         val content = state.content
-        if (state.showSwitch && content is Content.Ready) {
-            ReadySpots(state, content.spots, map, onIntent, Modifier.padding(padding))
+        if (state.showSwitch) {
+            SwitchedSpots(state, map, onIntent, Modifier.padding(padding))
         } else {
             Refreshable(state, refresh, modifier = Modifier.padding(padding)) {
                 when (content) {
@@ -154,11 +155,10 @@ private fun Refreshable(
     }
 }
 
-/** The followed spots: the switch, and the map or the list under it. */
+/** The followed spots, or none: the switch, and the map or the list under it. */
 @Composable
-private fun ReadySpots(
+private fun SwitchedSpots(
     state: SpotsState,
-    spots: List<MySpotUi>,
     map: SpotMap,
     onIntent: (SpotsIntent) -> Unit,
     modifier: Modifier = Modifier,
@@ -188,7 +188,12 @@ private fun ReadySpots(
             }
 
             else -> {
-                Refreshable(state, { onIntent(SpotsIntent.Refresh) }) { SpotList(spots, state.notice, onIntent) }
+                Refreshable(state, { onIntent(SpotsIntent.Refresh) }) {
+                    when (val content = state.content) {
+                        is Content.Ready -> SpotList(content.spots, state.notice, onIntent)
+                        else -> NoSpots(onAdd = { onIntent(SpotsIntent.AddSpots) })
+                    }
+                }
             }
         }
     }

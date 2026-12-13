@@ -197,10 +197,72 @@ class SpotsStateMapperTest {
     }
 
     @Test
-    fun `the switch is offered with followed spots to show and not before`() {
+    fun `the switch is offered once the followed spots are known with none too and not before`() {
         assertTrue(SpotsStateMapper.map(inputs(lakeWeiss)).showSwitch)
-        assertFalse(SpotsStateMapper.map(inputs()).showSwitch)
+        assertTrue(SpotsStateMapper.map(inputs()).showSwitch)
         assertFalse(SpotsStateMapper.map(SpotsInputs()).showSwitch)
+        assertFalse(SpotsStateMapper.map(inputs(fetched = false)).showSwitch)
+    }
+
+    @Test
+    fun `a rider with no spot gets the catalog on the map first and the empty list behind the switch`() {
+        val catalog = listOf(lakeWeiss.spot, dunePoint)
+        val onMap = SpotsStateMapper.map(inputs().copy(catalog = catalog))
+        val list = SpotsStateMapper.map(inputs().copy(catalog = catalog, view = CatalogView.LIST, viewChosen = true))
+
+        assertEquals(Content.Empty, onMap.content)
+        assertTrue(onMap.showsMap)
+        assertEquals(listOf(false, false), onMap.map!!.markers.map { it.followed })
+        assertEquals(Content.Empty, list.content)
+        assertFalse(list.showsMap)
+        assertTrue(list.showSwitch)
+    }
+
+    @Test
+    fun `with no spot the map waits for the catalog then falls back to the list and says when it is not current`() {
+        val catalog = listOf(dunePoint)
+        val waiting = SpotsStateMapper.map(inputs())
+        val ended = SpotsStateMapper.map(inputs().copy(refresh = RefreshStatus(finished = true)))
+        val fellBack = SpotsStateMapper.map(inputs().copy(catalog = catalog, baseMapFailed = true, listFallback = true))
+        val stale =
+            SpotsStateMapper.map(
+                inputs().copy(catalog = catalog, refresh = RefreshStatus(finished = true), catalogError = AppError.Network),
+            )
+
+        assertTrue(waiting.mapPending)
+        assertFalse(waiting.showsMap)
+        assertEquals(CatalogView.LIST, ended.view)
+        assertEquals(CatalogView.LIST, fellBack.view)
+        assertFalse(fellBack.showsMap)
+        assertEquals(RefreshNotice.OFFLINE, stale.mapNotice)
+        assertNull(stale.notice)
+    }
+
+    @Test
+    fun `add spots floats everywhere except over the empty list that offers it itself`() {
+        val catalog = listOf(dunePoint)
+        val list = inputs().copy(catalog = catalog, view = CatalogView.LIST, viewChosen = true)
+        val failed = inputs(fetched = false).copy(refresh = RefreshStatus(finished = true, error = AppError.Network))
+
+        assertTrue(SpotsStateMapper.map(inputs().copy(catalog = catalog)).showsAddSpots)
+        assertFalse(SpotsStateMapper.map(list).showsAddSpots)
+        assertTrue(SpotsStateMapper.map(inputs(lakeWeiss).copy(catalog = catalog)).showsAddSpots)
+        assertTrue(SpotsStateMapper.map(list.copy(cached = inputs(lakeWeiss).cached)).showsAddSpots)
+        assertTrue(SpotsStateMapper.map(SpotsInputs()).showsAddSpots)
+        assertTrue(SpotsStateMapper.map(failed).showsAddSpots)
+    }
+
+    @Test
+    fun `a map is not showing over an error or while loading`() {
+        val catalog = listOf(dunePoint)
+        val error =
+            SpotsStateMapper.map(
+                inputs(fetched = false).copy(catalog = catalog, refresh = RefreshStatus(finished = true, error = AppError.Network)),
+            )
+
+        assertIs<Content.Error>(error.content)
+        assertFalse(error.showsMap)
+        assertFalse(SpotsStateMapper.map(SpotsInputs(catalog = catalog)).showsMap)
     }
 
     @Test

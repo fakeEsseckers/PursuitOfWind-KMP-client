@@ -618,6 +618,46 @@ class SpotsViewModelTest {
         }
 
     @Test
+    fun `a rider with no spot sees the catalog on the map, can switch to the empty list, and the question comes with the map`() =
+        runTest(dispatcher) {
+            permission.answer = true
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                val onMap = awaitState { it.content == Content.Empty && it.showsMap && it.inputs.refresh.finished && !it.isRefreshing }
+                val catalog = spots.catalog.first().value
+
+                assertEquals(CatalogView.MAP, onMap.view)
+                assertEquals(catalog.map { it.id }.toSet(), checkNotNull(onMap.map).markers.map { it.id }.toSet())
+                assertEquals(true, onMap.map.markers.none { it.followed })
+                assertEquals(true, onMap.showSwitch)
+                awaitState { it.inputs.location.opened }
+
+                viewModel.onIntent(SpotsIntent.Show(CatalogView.LIST))
+                val list = awaitState { it.view == CatalogView.LIST }
+                assertEquals(Content.Empty, list.content)
+                assertEquals(true, list.showSwitch)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(1, permission.requests)
+        }
+
+    @Test
+    fun `a rider with no spot who has no base map gets the empty list`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.showsMap }
+                viewModel.onIntent(SpotsIntent.BaseMap(loaded = false))
+                val list = awaitState { it.view == CatalogView.LIST }
+                assertEquals(Content.Empty, list.content)
+                assertEquals(true, list.baseMapFailed)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `the question waits while the map is not showing and comes up when the rider switches to it`() =
         runTest(dispatcher) {
             permission.answer = true

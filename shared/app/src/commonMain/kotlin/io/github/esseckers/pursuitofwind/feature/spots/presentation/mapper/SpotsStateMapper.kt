@@ -85,7 +85,7 @@ internal object SpotsStateMapper {
         return state.copy(
             map = map,
             followedOnMap = followed,
-            mapNotice = if (state.content is Content.Ready) RefreshNoticeMapper.notice(error) else null,
+            mapNotice = if (state.showSwitch) RefreshNoticeMapper.notice(error) else null,
             view = if (map == null && inputs.refresh.finished) CatalogView.LIST else state.view,
         )
     }

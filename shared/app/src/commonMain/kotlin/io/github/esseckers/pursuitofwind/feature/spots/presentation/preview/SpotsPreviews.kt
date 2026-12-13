@@ -60,6 +60,14 @@ private fun SpotsEmptyPreview() = SpotsPreview(SpotsPreviewData.empty)
 
 @Preview
 @Composable
+private fun SpotsEmptyOnMapPreview() = SpotsPreview(SpotsPreviewData.emptyOnMap)
+
+@Preview
+@Composable
+private fun SpotsEmptyOnMapDarkPreview() = SpotsPreview(SpotsPreviewData.emptyOnMap, darkTheme = true)
+
+@Preview
+@Composable
 private fun SpotsErrorDarkPreview() = SpotsPreview(SpotsPreviewData.error, darkTheme = true)
 
 @Preview
