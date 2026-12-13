@@ -58,6 +58,26 @@ else
   fi
 fi
 
+# The iOS build reads its address from Config.local.xcconfig (git-ignored). Copy the Android one there unless the file
+# already sets API_BASE_URL, which is never overwritten.
+xcconfig=iosApp/Configuration/Config.local.xcconfig
+api_line=$(grep -E '^[[:space:]]*pursuitofwind\.apiBaseUrl[[:space:]]*[=:]' local.properties | tail -n 1 || true)
+api_value=$(printf '%s' "$api_line" | sed -E 's/^[^=:]*[=:]//; s/\\//g' | tr -d '[:space:]')
+if [ -z "$api_value" ]; then
+  warn "No server address for iOS either: the Xcode build stops until Config.local.xcconfig sets API_BASE_URL"
+elif ! printf '%s\n' "$api_value" | grep -Eq '^https?://[^/?#]+$'; then
+  warn "The server address in local.properties ('$api_value') is not an origin: correct it there, then run this script again for iOS"
+elif [ -f "$xcconfig" ] && grep -Eq '^[[:space:]]*API_BASE_URL[[:space:]]*=' "$xcconfig"; then
+  ok "API_BASE_URL in $xcconfig"
+else
+  mkdir -p "$(dirname "$xcconfig")"
+  if [ -s "$xcconfig" ] && [ -n "$(tail -c1 "$xcconfig")" ]; then printf '\n' >> "$xcconfig"; fi
+  # A double slash starts a comment in an xcconfig file: put an empty variable between the slashes. With sed, not
+  # ${value//...}: the bash 3.2 of macOS keeps the backslashes of such a replacement.
+  printf 'API_BASE_URL = %s\n' "$(printf '%s\n' "$api_value" | sed 's#//#/$()/#')" >> "$xcconfig"
+  ok "wrote API_BASE_URL to $xcconfig"
+fi
+
 if [ "$(uname)" = "Darwin" ]; then
   if xcode_version=$(xcodebuild -version 2>/dev/null | head -1); then ok "$xcode_version"; else warn "Xcode not found: iOS builds will not work. Install Xcode from the App Store and run it once."; fi
 else

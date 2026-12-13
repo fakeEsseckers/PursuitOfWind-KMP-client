@@ -94,6 +94,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 7555FFA5242A565B00829871 /* Build configuration list for PBXNativeTarget "iosApp" */;
 			buildPhases = (
+				C0DE5A1E2F00A1B2C3D4E5F6 /* Check server address */,
 				F36B1CEB2AD83DDC00CB74D5 /* Compile Kotlin Framework */,
 				7555FF77242A565900829871 /* Sources */,
 				B92378962B6B1156000C7307 /* Frameworks */,
@@ -160,6 +161,25 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		C0DE5A1E2F00A1B2C3D4E5F6 /* Check server address */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Check server address";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ -z \"$API_BASE_URL\" ]; then\n  echo 'error: API_BASE_URL is empty: the app has no server to talk to. Create iosApp/Configuration/Config.local.xcconfig with the line API_BASE_URL = https:/$()/api.example.com (a double slash starts a comment in an xcconfig file, hence the empty variable between the slashes), or run ./scripts/setup.sh.'\n  exit 1\nfi\ncase \"$API_BASE_URL\" in\n  https://*) host=\"${API_BASE_URL#https://}\" ;;\n  http://*) host=\"${API_BASE_URL#http://}\" ;;\n  *) host=\"\" ;;\nesac\ncase \"$host\" in\n  \"\"|*[/?#[:space:]]*)\n    echo 'error: API_BASE_URL is not an origin: '\"$API_BASE_URL\"'. Use http:/$()/ or https:/$()/ and a host, with no path, in iosApp/Configuration/Config.local.xcconfig, for example API_BASE_URL = https:/$()/api.example.com.'\n    exit 1\n    ;;\nesac\n";
+		};
 		F36B1CEB2AD83DDC00CB74D5 /* Compile Kotlin Framework */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;

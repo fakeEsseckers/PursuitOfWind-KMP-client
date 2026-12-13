@@ -28,7 +28,8 @@ import platform.UIKit.UIViewController
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 fun MainViewController(): UIViewController {
     startKoinOnce(
-        // Set per build with API_BASE_URL in Configuration/Config.xcconfig; empty runs the in-app fake backend.
+        // Set per build with API_BASE_URL in Configuration/Config.xcconfig (Config.local.xcconfig). The build stops earlier
+        // when it is empty; Environment.of is the backstop and throws at start for a missing or blank address.
         environment = Environment.of(NSBundle.mainBundle.objectForInfoDictionaryKey(API_BASE_URL_KEY) as? String),
         platform =
             module {
