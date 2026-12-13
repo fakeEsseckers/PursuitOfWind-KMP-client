@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.viewmodel
 
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.MySpot
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.RemovedSpot
@@ -7,6 +8,7 @@ import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotEd
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsInputs
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState.Content
+import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.SpotsPreviewData.dunePoint
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.SpotsPreviewData.nordstrand
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.SpotsPreviewData.saltLagoon
 import kotlin.test.Test
@@ -21,6 +23,16 @@ class SpotsReducerTest {
     private val fetchedAt = Instant.parse("2026-10-24T06:00:00Z")
 
     private val loaded = reduce(data(nordstrand, saltLagoon), SpotsResult.RefreshFinished(null))
+
+    private val withCatalog =
+        reduce(
+            SpotsResult.DataChanged(
+                cache(nordstrand, saltLagoon),
+                riderId = null,
+                catalog = listOf(nordstrand.spot, saltLagoon.spot, dunePoint),
+            ),
+            SpotsResult.RefreshFinished(null),
+        )
 
     private fun data(vararg spots: MySpot) = SpotsResult.DataChanged(Cached(spots.toList(), fetchedAt), riderId = null)
 
@@ -153,5 +165,55 @@ class SpotsReducerTest {
         assertSame(loaded.content, refreshing.content)
         assertTrue(refreshing.isRefreshing)
         assertEquals(160.minutes, refreshing.spot("Salt Lagoon").drive)
+    }
+
+    @Test
+    fun `the tab opens on the map with the whole catalog`() {
+        assertEquals(CatalogView.MAP, withCatalog.view)
+        assertEquals(3, withCatalog.map!!.markers.size)
+        assertFalse(withCatalog.baseMapFailed)
+    }
+
+    @Test
+    fun `a base map that fails before the rider chose a view puts the list on screen by itself`() {
+        val failed = reduce(SpotsResult.MapChange.BaseMapLoaded(loaded = false), from = withCatalog)
+
+        assertEquals(CatalogView.LIST, failed.view)
+        assertTrue(failed.baseMapFailed)
+    }
+
+    @Test
+    fun `the rider can still choose the map after it failed and it stays with its notice`() {
+        val failed = reduce(SpotsResult.MapChange.BaseMapLoaded(loaded = false), from = withCatalog)
+        val chosen = reduce(SpotsResult.MapChange.ViewChosen(CatalogView.MAP), from = failed)
+        val failedAgain = reduce(SpotsResult.MapChange.BaseMapLoaded(loaded = false), from = chosen)
+
+        assertEquals(CatalogView.MAP, chosen.view)
+        assertEquals(CatalogView.MAP, failedAgain.view)
+        assertTrue(failedAgain.baseMapFailed)
+    }
+
+    @Test
+    fun `a rider who chose the map is not moved to the list when it fails`() {
+        val chosen =
+            reduce(
+                SpotsResult.MapChange.ViewChosen(CatalogView.MAP),
+                SpotsResult.MapChange.BaseMapLoaded(loaded = false),
+                from = withCatalog,
+            )
+
+        assertEquals(CatalogView.MAP, chosen.view)
+    }
+
+    @Test
+    fun `another attempt clears the failure and starts the map over and a loaded map is left alone`() {
+        val failed = reduce(SpotsResult.MapChange.BaseMapLoaded(loaded = false), from = withCatalog)
+        val retried = reduce(SpotsResult.MapChange.BaseMapRetried, from = failed)
+        val loadedMap = reduce(SpotsResult.MapChange.BaseMapLoaded(loaded = true), from = withCatalog)
+        val refreshed = reduce(SpotsResult.MapChange.BaseMapRetried, from = loadedMap)
+
+        assertFalse(retried.baseMapFailed)
+        assertEquals(1, retried.map!!.attempt)
+        assertEquals(0, refreshed.map!!.attempt)
     }
 }

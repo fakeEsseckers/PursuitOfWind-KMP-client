@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.preview
 
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
@@ -9,7 +10,6 @@ import io.github.esseckers.pursuitofwind.engine.model.Bearing
 import io.github.esseckers.pursuitofwind.engine.model.Sector
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotpicker.domain.entity.SpotPickerSnapshotEntity
-import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.PickerView
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerState
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.viewmodel.SpotPickerReducer
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.viewmodel.SpotPickerResult
@@ -19,7 +19,8 @@ import kotlin.time.Instant
 
 /**
  * States of the spot picker for previews and UI tests: a catalog of four spots, added from Nordstrand Bay (the first)
- * to Dune Point (the latest), with Nordstrand Bay followed as a favorite at 2 h. Built by the real reducer.
+ * to Dune Point (the latest), with Nordstrand Bay followed as a favorite at 2 h. Built by the real reducer. The picker
+ * opens on the map, so the states of the list ask for it; `onMap` and `mapOffline` are the map.
  */
 internal object SpotPickerPreviewData {
     val nordstrand = spot("nordstrand-bay", "Nordstrand Bay", GeoPoint(54.4936, 8.8131), added = "2026-04-11T09:20:00Z")
@@ -31,16 +32,20 @@ internal object SpotPickerPreviewData {
     private val catalog = listOf(dune, lakeWeiss, nordstrand, saltLagoon)
     private val following = listOf(MySpot(nordstrand, 2.hours, favorite = true))
 
+    /** The picker opens on the map; these states are the list. */
+    private val asList = SpotPickerResult.MapChange.ViewChosen(CatalogView.LIST)
+
     val loading = SpotPickerState()
 
     /** A new rider: the catalog, nothing chosen yet. */
-    val fresh = reduce(SpotPickerResult.DataChanged(SpotPickerSnapshotEntity(Cached(catalog, fetchedAt), emptyList())), refreshed())
+    val fresh = reduce(SpotPickerResult.DataChanged(SpotPickerSnapshotEntity(Cached(catalog, fetchedAt), emptyList())), refreshed(), asList)
 
     /** Nordstrand Bay followed, and Lake Weiss just chosen. */
     val chosen =
         reduce(
             SpotPickerResult.DataChanged(SpotPickerSnapshotEntity(Cached(catalog, fetchedAt), following)),
             refreshed(),
+            asList,
             SpotPickerResult.Toggled(lakeWeiss.id),
         )
 
@@ -49,6 +54,7 @@ internal object SpotPickerPreviewData {
         reduce(
             SpotPickerResult.DataChanged(SpotPickerSnapshotEntity(Cached(catalog, fetchedAt), following)),
             refreshed(AppError.Network),
+            asList,
         )
 
     /** The catalog came back empty. */
@@ -63,7 +69,7 @@ internal object SpotPickerPreviewData {
         reduce(
             SpotPickerResult.DataChanged(SpotPickerSnapshotEntity(Cached(catalog, fetchedAt), following)),
             refreshed(),
-            SpotPickerResult.MapChange.ViewChosen(PickerView.MAP),
+            SpotPickerResult.MapChange.ViewChosen(CatalogView.MAP),
             SpotPickerResult.MapChange.Picked(lakeWeiss.id),
         )
 
@@ -72,7 +78,7 @@ internal object SpotPickerPreviewData {
         reduce(
             SpotPickerResult.DataChanged(SpotPickerSnapshotEntity(Cached(catalog, fetchedAt), following)),
             refreshed(AppError.Network),
-            SpotPickerResult.MapChange.ViewChosen(PickerView.MAP),
+            SpotPickerResult.MapChange.ViewChosen(CatalogView.MAP),
             SpotPickerResult.MapChange.BaseMapLoaded(loaded = false),
         )
 
@@ -81,6 +87,7 @@ internal object SpotPickerPreviewData {
         reduce(
             SpotPickerResult.DataChanged(SpotPickerSnapshotEntity(Cached(catalog, fetchedAt), following)),
             refreshed(),
+            asList,
             SpotPickerResult.Toggled(lakeWeiss.id),
             SpotPickerResult.SaveStarted,
             SpotPickerResult.SaveFinished(AppError.Server(503)),

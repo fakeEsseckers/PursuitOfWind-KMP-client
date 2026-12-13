@@ -46,12 +46,6 @@ import kotlin.test.assertTrue
 /** The spot picker on the desktop runtime: what each state shows, what its rows and buttons send, and how it reads. */
 @OptIn(ExperimentalTestApi::class)
 class SpotPickerScreenTest {
-    private companion object {
-        /** Pixels: narrower than a phone, so that "Done" at twice the font size leaves no room beside it. */
-        const val NARROW_WIDTH = 540f
-        const val LAST_ITEM = 4
-    }
-
     private val intents = mutableListOf<SpotPickerIntent>()
     private var backs = 0
     private var maps = 0
@@ -374,4 +368,10 @@ class SpotPickerScreenTest {
             assertTrue("Salt Lagoon" in checked, "The last row was never measured: $checked")
             assertEquals(emptySet(), cutOff)
         }
+
+    private companion object {
+        /** Pixels: narrower than a phone, so that "Done" at twice the font size leaves no room beside it. */
+        const val NARROW_WIDTH = 540f
+        const val LAST_ITEM = 4
+    }
 }

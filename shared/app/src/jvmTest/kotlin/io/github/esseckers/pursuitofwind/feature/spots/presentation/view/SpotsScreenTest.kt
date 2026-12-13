@@ -36,6 +36,7 @@ import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsS
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.SpotsPreviewData
 import io.github.esseckers.pursuitofwind.testing.PHONE_DENSITY
 import io.github.esseckers.pursuitofwind.testing.PHONE_SIZE
+import io.github.esseckers.pursuitofwind.testing.ScriptedSpotMap
 import io.github.esseckers.pursuitofwind.testing.checkTexts
 import java.util.Locale
 import kotlin.test.AfterTest
@@ -48,6 +49,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class SpotsScreenTest {
     private val intents = mutableListOf<SpotsIntent>()
+    private val map = ScriptedSpotMap()
     private val systemLocale = Locale.getDefault()
     private val saltLagoon = SpotId("salt-lagoon")
 
@@ -70,7 +72,7 @@ class SpotsScreenTest {
     ) {
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                PursuitOfWindTheme(darkTheme = false) { SpotsScreen(state = state, onIntent = { intents += it }) }
+                PursuitOfWindTheme(darkTheme = false) { SpotsScreen(state = state, map = map, onIntent = { intents += it }) }
             }
         }
     }
@@ -153,7 +155,7 @@ class SpotsScreenTest {
     fun `a card keeps its height while its change is saved`() =
         runComposeUiTest {
             var state by mutableStateOf(SpotsPreviewData.ready)
-            setContent { PursuitOfWindTheme(darkTheme = false) { SpotsScreen(state = state, onIntent = {}) } }
+            setContent { PursuitOfWindTheme(darkTheme = false) { SpotsScreen(state = state, map = map, onIntent = {}) } }
             scrollTo("myspots.card.salt-lagoon")
             val idle = onNodeWithTag("myspots.card.salt-lagoon").fetchSemanticsNode().size.height
 

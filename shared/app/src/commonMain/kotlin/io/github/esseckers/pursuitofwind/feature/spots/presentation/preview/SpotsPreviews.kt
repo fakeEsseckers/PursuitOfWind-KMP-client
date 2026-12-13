@@ -3,6 +3,7 @@ package io.github.esseckers.pursuitofwind.feature.spots.presentation.preview
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
+import io.github.esseckers.pursuitofwind.core.map.MapLibreSpotMap
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.view.NoSpotChosen
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.view.SpotsScreen
@@ -14,7 +15,7 @@ private fun SpotsPreview(
     state: SpotsState,
     darkTheme: Boolean = false,
 ) {
-    PursuitOfWindTheme(darkTheme = darkTheme) { SpotsScreen(state = state, onIntent = {}) }
+    PursuitOfWindTheme(darkTheme = darkTheme) { SpotsScreen(state = state, map = MapLibreSpotMap(), onIntent = {}) }
 }
 
 @Preview
@@ -24,6 +25,18 @@ private fun SpotsReadyPreview() = SpotsPreview(SpotsPreviewData.ready)
 @Preview
 @Composable
 private fun SpotsReadyDarkPreview() = SpotsPreview(SpotsPreviewData.ready, darkTheme = true)
+
+@Preview
+@Composable
+private fun SpotsOnMapPreview() = SpotsPreview(SpotsPreviewData.onMap)
+
+@Preview
+@Composable
+private fun SpotsOnMapDarkPreview() = SpotsPreview(SpotsPreviewData.onMap, darkTheme = true)
+
+@Preview
+@Composable
+private fun SpotsMapOfflinePreview() = SpotsPreview(SpotsPreviewData.mapChosenOffline)
 
 @Preview
 @Composable

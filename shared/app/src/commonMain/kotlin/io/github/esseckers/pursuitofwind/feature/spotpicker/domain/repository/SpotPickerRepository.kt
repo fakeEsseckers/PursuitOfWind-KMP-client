@@ -11,7 +11,7 @@ internal interface SpotPickerRepository {
     val snapshot: Flow<SpotPickerSnapshotEntity>
 
     /** Fetches the catalog and the followed spots; null when both worked. Never throws, apart from cancellation. */
-    suspend fun refresh(): AppError?
+    suspend fun refresh(asked: Boolean): AppError?
 
     /**
      * Saves [changes] one by one and stops at the first failure, which it returns; null when all were saved. Each saved

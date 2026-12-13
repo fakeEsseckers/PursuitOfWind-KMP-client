@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.preview
 
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
@@ -20,21 +21,49 @@ import kotlin.time.Instant
 
 /**
  * States of the Spots tab for previews and UI tests: Nordstrand Bay (a favorite, 2 h away), Lake Weiss (added by the
- * rider, [RIDER], 45 min) and Salt Lagoon (followed but not a favorite, 2 h 40 min). Built by the real reducer.
+ * rider, [RIDER], 45 min) and Salt Lagoon (followed but not a favorite, 2 h 40 min); the catalog has Dune Point too.
+ * Built by the real reducer. The tab opens on the map; `ready` and the states that follow it are the list.
  */
 internal object SpotsPreviewData {
     const val RIDER = "usr_rider"
 
-    val nordstrand = MySpot(spot("nordstrand-bay", "Nordstrand Bay"), 2.hours, favorite = true)
-    val lakeWeiss = MySpot(spot("lake-weiss", "Lake Weiss", createdBy = RIDER), 45.minutes, favorite = true)
-    val saltLagoon = MySpot(spot("salt-lagoon", "Salt Lagoon"), 160.minutes, favorite = false)
+    val nordstrand = MySpot(spot("nordstrand-bay", "Nordstrand Bay", GeoPoint(54.4936, 8.8131)), 2.hours, favorite = true)
+    val lakeWeiss = MySpot(spot("lake-weiss", "Lake Weiss", GeoPoint(52.4123, 11.6274), createdBy = RIDER), 45.minutes, favorite = true)
+    val saltLagoon = MySpot(spot("salt-lagoon", "Salt Lagoon", GeoPoint(53.0712, 8.2156)), 160.minutes, favorite = false)
+
+    /** In the catalog, not followed. */
+    val dunePoint = spot("dune-point", "Dune Point", GeoPoint(55.0157, 8.4352))
 
     private val fetchedAt = Instant.parse("2026-10-24T06:00:00Z")
     private val following = listOf(lakeWeiss, nordstrand, saltLagoon)
+    private val catalog = following.map { it.spot } + dunePoint
+
+    /** The tab opens on the map; the states of the list ask for it. */
+    private val asList = SpotsResult.MapChange.ViewChosen(CatalogView.LIST)
 
     val loading = SpotsState()
 
-    val ready = reduce(SpotsResult.DataChanged(Cached(following, fetchedAt), RIDER), SpotsResult.RefreshFinished(null))
+    /** The tab's first view: every spot of the catalog on the map, the three followed ones standing out. */
+    val onMap = reduce(data(following), SpotsResult.RefreshFinished(null))
+
+    /** The map with a catalog that could not be refreshed: the list is current, the map may not be. */
+    val mapStale = reduce(data(following), SpotsResult.RefreshFinished(error = null, catalogError = AppError.Network))
+
+    /** The base map did not load before the rider chose a view: the list shows by itself. */
+    val mapOffline =
+        reduce(data(following), SpotsResult.RefreshFinished(AppError.Network), SpotsResult.MapChange.BaseMapLoaded(loaded = false))
+
+    /** The rider chose the map after it failed: the map stays, with its notice. */
+    val mapChosenOffline =
+        reduce(
+            data(following),
+            SpotsResult.RefreshFinished(AppError.Network),
+            SpotsResult.MapChange.BaseMapLoaded(loaded = false),
+            SpotsResult.MapChange.ViewChosen(CatalogView.MAP),
+            SpotsResult.MapChange.BaseMapLoaded(loaded = false),
+        )
+
+    val ready = reduce(data(following), SpotsResult.RefreshFinished(null), asList)
 
     /** Salt Lagoon just made a favorite, not saved yet. */
     val saving = reduce(SpotsResult.Edited(saltLagoon.spot.id, SpotEdit(driveMinutes = 160, favorite = true)), from = ready)
@@ -42,19 +71,25 @@ internal object SpotsPreviewData {
     /** Nordstrand Bay removed, and back in its place after "Undo" while it is followed again. */
     val restoring =
         reduce(
-            SpotsResult.DataChanged(Cached(listOf(lakeWeiss, saltLagoon), fetchedAt), RIDER),
+            data(listOf(lakeWeiss, saltLagoon)),
             SpotsResult.RefreshFinished(null),
             SpotsResult.RestoreStarted(RemovedSpot(nordstrand.spot.id, "Nordstrand Bay", 2.hours, favorite = true)),
+            asList,
         )
 
     /** The saved spots shown while offline. */
-    val offline = reduce(SpotsResult.DataChanged(Cached(following, fetchedAt), RIDER), SpotsResult.RefreshFinished(AppError.Network))
+    val offline = reduce(data(following), SpotsResult.RefreshFinished(AppError.Network), asList)
 
     /** The rider follows no spot. */
-    val empty = reduce(SpotsResult.DataChanged(Cached(emptyList(), fetchedAt), RIDER), SpotsResult.RefreshFinished(null))
+    val empty = reduce(data(emptyList()), SpotsResult.RefreshFinished(null))
 
     /** Nothing cached and no connection. */
-    val error = reduce(SpotsResult.DataChanged(Cached(emptyList(), null), RIDER), SpotsResult.RefreshFinished(AppError.Network))
+    val error = reduce(data(emptyList(), fetched = false), SpotsResult.RefreshFinished(AppError.Network))
+
+    private fun data(
+        spots: List<MySpot>,
+        fetched: Boolean = true,
+    ) = SpotsResult.DataChanged(Cached(spots, if (fetched) fetchedAt else null), RIDER, if (fetched) catalog else emptyList())
 
     private fun reduce(
         vararg results: SpotsResult,
@@ -64,12 +99,13 @@ internal object SpotsPreviewData {
     private fun spot(
         id: String,
         name: String,
+        location: GeoPoint,
         createdBy: String = "usr_andrei",
     ): Spot =
         Spot(
             id = SpotId(id),
             name = name,
-            location = GeoPoint(54.5, 8.8),
+            location = location,
             timeZone = TimeZone.of("Europe/Berlin"),
             rideableSectors = listOf(Sector.of(180.0, 300.0)),
             dangerSectors = emptyList(),

@@ -127,6 +127,35 @@ class ProfileAndSpotRepositoryTest {
         }
 
     @Test
+    fun `a screen that only opens fetches the catalog again only when it is old`() =
+        runTest {
+            world {
+                val alex = device()
+                alex.spots.refreshCatalog().value()
+                val fetched =
+                    alex.spots.catalog
+                        .first()
+                        .updatedAt
+
+                alex.clock.advanceBy(5.minutes)
+                alex.spots.refreshCatalogIfStale().value()
+                val soon =
+                    alex.spots.catalog
+                        .first()
+                        .updatedAt
+                alex.clock.advanceBy(10.minutes)
+                alex.spots.refreshCatalogIfStale().value()
+                val later =
+                    alex.spots.catalog
+                        .first()
+                        .updatedAt
+
+                assertEquals(fetched, soon)
+                assertEquals(fetched?.plus(15.minutes), later)
+            }
+        }
+
+    @Test
     fun `followed spots carry the drive time the engine needs`() =
         runTest {
             world {

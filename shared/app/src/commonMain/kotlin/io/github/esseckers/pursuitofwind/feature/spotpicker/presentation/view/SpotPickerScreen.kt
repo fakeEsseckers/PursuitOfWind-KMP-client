@@ -56,6 +56,8 @@ import io.github.esseckers.pursuitofwind.core.designsystem.component.screenInset
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
+import io.github.esseckers.pursuitofwind.core.map.CatalogViewSwitch
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.resources.Res
@@ -73,7 +75,6 @@ import io.github.esseckers.pursuitofwind.core.resources.spots_loading
 import io.github.esseckers.pursuitofwind.core.resources.spots_open_map
 import io.github.esseckers.pursuitofwind.core.resources.spots_title
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.PickSpotUi
-import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.PickerView
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerIntent
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerState
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerState.Content
@@ -165,9 +166,14 @@ private fun CatalogViews(
     onIntent: (SpotPickerIntent) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        ViewSwitch(view = state.view, onIntent = onIntent, modifier = Modifier.padding(start = Spacing.m, end = Spacing.m, top = Spacing.s))
+        CatalogViewSwitch(
+            view = state.view,
+            onChoose = { onIntent(SpotPickerIntent.Show(it)) },
+            tagPrefix = "spots",
+            modifier = Modifier.padding(start = Spacing.m, end = Spacing.m, top = Spacing.s),
+        )
         val shown = state.map
-        if (state.view == PickerView.MAP && shown != null) {
+        if (state.view == CatalogView.MAP && shown != null) {
             SpotsOnMap(shown, state.mapSpot, MapNotices(state.notice, state.baseMapFailed), map, bottomClear, onIntent)
         } else {
             SpotList(spots, state.notice, bottomClear, onIntent)

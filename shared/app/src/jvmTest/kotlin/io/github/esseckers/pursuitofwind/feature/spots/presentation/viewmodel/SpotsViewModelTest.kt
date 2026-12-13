@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.error_network
 import io.github.esseckers.pursuitofwind.core.ui.Step
@@ -81,6 +82,8 @@ class SpotsViewModelTest {
         ]
 
     private suspend fun following() {
+        // The catalog is cached whole before the tab opens, so its first state has every spot and opening fetches nothing.
+        spots.refreshCatalog().value()
         spots.follow(NORDSTRAND, 2.hours, favorite = true).value()
         spots.follow(saltLagoon, 160.minutes, favorite = false).value()
     }
@@ -101,6 +104,108 @@ class SpotsViewModelTest {
 
                 assertEquals(listOf("Nordstrand Bay", "Salt Lagoon"), ready.spots().map { it.name })
                 assertEquals(listOf(true, false), ready.spots().map { it.favorite })
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `the map shows every spot of the catalog and the followed ones stand out`() =
+        runTest(dispatcher) {
+            following()
+
+            viewModel().state.test(timeout = TURBINE_TIMEOUT) {
+                // The followed spots are cached first; the rest of the catalog follows its own refresh.
+                val ready =
+                    awaitState {
+                        it.map
+                            ?.markers
+                            .orEmpty()
+                            .size > 2 && it.inputs.refresh.finished && !it.isRefreshing
+                    }
+                val catalog = spots.catalog.first().value
+
+                val markers = checkNotNull(ready.map).markers
+                assertEquals(CatalogView.MAP, ready.view)
+                assertEquals(catalog.map { it.id }.toSet(), markers.map { it.id }.toSet())
+                assertEquals(setOf(NORDSTRAND, saltLagoon), markers.filter { it.followed }.map { it.id }.toSet())
+                assertEquals(true, catalog.size > 2)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `the rider switches between the map and the list and a base map that fails shows the list`() =
+        runTest(dispatcher) {
+            following()
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.map != null && it.inputs.refresh.finished && !it.isRefreshing }
+                viewModel.onIntent(SpotsIntent.Show(CatalogView.LIST))
+                assertEquals(CatalogView.LIST, awaitState { it.view == CatalogView.LIST }.view)
+                viewModel.onIntent(SpotsIntent.Show(CatalogView.MAP))
+                awaitState { it.view == CatalogView.MAP }
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a base map that did not load before a choice shows the list and a retry loads it again`() =
+        runTest(dispatcher) {
+            following()
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.map != null && it.inputs.refresh.finished && !it.isRefreshing }
+                viewModel.onIntent(SpotsIntent.BaseMap(loaded = false))
+                val failed = awaitState { it.baseMapFailed }
+                assertEquals(CatalogView.LIST, failed.view)
+
+                viewModel.onIntent(SpotsIntent.Show(CatalogView.MAP))
+                viewModel.onIntent(SpotsIntent.RetryBaseMap)
+                val retried = awaitState { it.map?.attempt == 1 }
+                assertEquals(CatalogView.MAP, retried.view)
+                assertEquals(false, retried.baseMapFailed)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a spot the rider does not follow is on the map and its tap opens its screen`() =
+        runTest(dispatcher) {
+            following()
+            val viewModel = viewModel()
+            val notFollowed = SpotId("lake-weiss")
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                val marker = checkNotNull(awaitSettled().map).markers.single { it.id == notFollowed }
+
+                assertEquals(false, marker.followed)
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
+                viewModel.onIntent(SpotsIntent.OpenSpot(notFollowed))
+
+                assertEquals(SpotsEffect.OpenSpot(notFollowed), awaitItem())
+            }
+        }
+
+    @Test
+    fun `opening the tab does not fetch a catalog that is fresh and a pull does`() =
+        runTest(dispatcher) {
+            following()
+            val fetchedAt = spots.catalog.first().updatedAt
+            clock.advanceBy(2.minutes)
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitSettled()
+                assertEquals(fetchedAt, spots.catalog.first().updatedAt)
+
+                viewModel.onIntent(SpotsIntent.Refresh)
+                awaitState { it.inputs.refresh.refreshing }
+                awaitState { it.inputs.refresh.finished && !it.isRefreshing }
+                assertEquals(fetchedAt?.plus(2.minutes), spots.catalog.first().updatedAt)
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -393,9 +498,17 @@ class SpotsViewModelTest {
 
     private fun SpotsState.salt(): MySpotUi = spots().single { it.id == saltLagoon }
 
-    /** The list after the first refresh, with nothing waiting to be saved. */
+    /**
+     * The list after the first refresh, with nothing waiting to be saved, and the map made from the catalog the test
+     * cached first: no state from before it is left in the queue to be taken for a later one.
+     */
     private suspend fun ReceiveTurbine<SpotsState>.awaitSettled(): SpotsState =
-        awaitState { it.inputs.refresh.finished && !it.isRefreshing && it.content is Content.Ready }
+        awaitState {
+            it.inputs.refresh.finished && !it.isRefreshing && it.content is Content.Ready && it.map
+                ?.markers
+                .orEmpty()
+                .size > 2
+        }
 
     private suspend fun ReceiveTurbine<SpotsState>.awaitState(predicate: (SpotsState) -> Boolean): SpotsState {
         while (true) {

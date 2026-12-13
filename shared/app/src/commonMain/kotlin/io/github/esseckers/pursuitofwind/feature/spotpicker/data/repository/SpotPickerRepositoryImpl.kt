@@ -18,9 +18,9 @@ internal class SpotPickerRepositoryImpl(
     override val snapshot: Flow<SpotPickerSnapshotEntity> =
         combine(spots.catalog, spots.mySpots) { catalog, mine -> SpotPickerSnapshotEntity(catalog, mine.value) }
 
-    override suspend fun refresh(): AppError? =
+    override suspend fun refresh(asked: Boolean): AppError? =
         coroutineScope {
-            val catalog = async { spots.refreshCatalog() }
+            val catalog = async { if (asked) spots.refreshCatalog() else spots.refreshCatalogIfStale() }
             val mine = spots.refreshMySpots()
             catalog.await().errorOrNull() ?: mine.errorOrNull()
         }

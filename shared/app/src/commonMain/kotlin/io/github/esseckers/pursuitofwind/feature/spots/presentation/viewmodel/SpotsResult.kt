@@ -1,24 +1,29 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.viewmodel
 
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.MySpot
+import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.RemovedSpot
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotEdit
 
 /** What happened, as the reducer sees it. */
 internal sealed interface SpotsResult {
-    /** The cached spots, and the signed-in [riderId] to tell the spots they added. */
+    /** The cached spots, the signed-in [riderId] to tell the spots they added, and the whole [catalog] for the map. */
     data class DataChanged(
         val cached: Cached<List<MySpot>>,
         val riderId: String?,
+        val catalog: List<Spot> = emptyList(),
     ) : SpotsResult
 
     data object RefreshStarted : SpotsResult
 
+    /** The refresh ended: [error] of the followed spots decides the list, [catalogError] only the map. */
     data class RefreshFinished(
         val error: AppError?,
+        val catalogError: AppError? = null,
     ) : SpotsResult
 
     /** The rider changed [spotId] to [edit]; it shows at once, and a save of [spotId] runs until [SaveFinished]. */
@@ -38,21 +43,24 @@ internal sealed interface SpotsResult {
         val spotId: SpotId,
     ) : SpotsResult
 
+    /** A spot being removed. */
+    sealed interface Removal : SpotsResult
+
     /** [spotId] is hidden while it is being removed. */
     data class RemoveStarted(
         val spotId: SpotId,
-    ) : SpotsResult
+    ) : Removal
 
     /** [spotId] is not followed any more; [cached] was read after that. */
     data class RemoveFinished(
         val spotId: SpotId,
         val cached: Cached<List<MySpot>>?,
-    ) : SpotsResult
+    ) : Removal
 
     /** Removing [spotId] failed; it shows again. */
     data class RemoveFailed(
         val spotId: SpotId,
-    ) : SpotsResult
+    ) : Removal
 
     /** A removed spot coming back after "Undo". */
     sealed interface Restore : SpotsResult
@@ -72,4 +80,18 @@ internal sealed interface SpotsResult {
     data class RestoreFailed(
         val spotId: SpotId,
     ) : Restore
+
+    /** What happened on the map side of the tab. */
+    sealed interface MapChange : SpotsResult {
+        /** The rider chose [view]. */
+        data class ViewChosen(
+            val view: CatalogView,
+        ) : MapChange
+
+        data class BaseMapLoaded(
+            val loaded: Boolean,
+        ) : MapChange
+
+        data object BaseMapRetried : MapChange
+    }
 }

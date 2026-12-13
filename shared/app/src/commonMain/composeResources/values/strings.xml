@@ -366,6 +366,7 @@
     <string name="spot_map_offline">The map did not load. Check your connection.</string>
     <string name="spot_map_description">Map of spots</string>
     <string name="spot_map_select">Select %1$s</string>
+    <string name="spot_map_open">Open %1$s</string>
     <string name="spot_map_hint">Long-press the beach where you launch to add a spot, or tap a spot to add it to yours.</string>
     <string name="spot_map_tap_water">Now tap the water next to the pin, where you go in. That tells the app which winds are safe to ride here.</string>
     <string name="spot_map_legend_ride">Wind from the green side: you can ride</string>

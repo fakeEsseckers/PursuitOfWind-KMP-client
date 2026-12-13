@@ -16,8 +16,8 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
-import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.PickerView
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerIntent
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerState
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.preview.SpotPickerPreviewData
@@ -74,7 +74,7 @@ class SpotPickerMapScreenTest {
             onNodeWithTag("spots.view.MAP").assert(hasText("Map")).performClick()
             onNodeWithTag("map").assertDoesNotExist()
 
-            assertEquals(listOf<SpotPickerIntent>(SpotPickerIntent.Show(PickerView.MAP)), intents)
+            assertEquals(listOf<SpotPickerIntent>(SpotPickerIntent.Show(CatalogView.MAP)), intents)
         }
 
     @Test
@@ -92,7 +92,7 @@ class SpotPickerMapScreenTest {
                 listOf(
                     SpotPickerIntent.Toggle(lakeWeiss.id),
                     SpotPickerIntent.CopyCoordinates(lakeWeiss.id),
-                    SpotPickerIntent.Show(PickerView.LIST),
+                    SpotPickerIntent.Show(CatalogView.LIST),
                 ),
                 intents,
             )

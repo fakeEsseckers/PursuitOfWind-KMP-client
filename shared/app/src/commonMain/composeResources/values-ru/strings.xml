@@ -378,6 +378,7 @@
     <string name="spot_map_offline">Карта не загрузилась. Проверь интернет.</string>
     <string name="spot_map_description">Карта спотов</string>
     <string name="spot_map_select">Выбрать %1$s</string>
+    <string name="spot_map_open">Открыть %1$s</string>
     <string name="spot_map_hint">Долгим нажатием отметь пляж, откуда стартуешь, чтобы добавить спот, или нажми на спот, чтобы добавить его к своим.</string>
     <string name="spot_map_tap_water">Теперь нажми на воду рядом с точкой — туда, где заходишь в воду. Так приложение поймёт, при каком ветре здесь можно кататься.</string>
     <string name="spot_map_legend_ride">Ветер с зелёной стороны — можно кататься</string>

@@ -34,6 +34,7 @@ import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.alex
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
+import io.github.esseckers.pursuitofwind.testing.showList
 import io.github.esseckers.pursuitofwind.testing.testGraph
 import io.github.esseckers.pursuitofwind.testing.value
 import kotlinx.coroutines.Dispatchers
@@ -104,6 +105,8 @@ class OnboardingNavigationTest {
             onNodeWithTag("profile.weight").performTextInput("70")
             onNodeWithTag("profile.save").performScrollTo().performClick()
 
+            showList("spots")
+
             waitFor("spots.toggle.nordstrand-bay")
             // No spot is chosen yet: there is no way on.
             onNodeWithTag("spots.done").assertDoesNotExist()
@@ -157,6 +160,7 @@ class OnboardingNavigationTest {
             onNodeWithTag("profile.name").performTextInput("Mira")
             onNodeWithTag("profile.weight").performTextInput("70")
             onNodeWithTag("profile.save").performScrollTo().performClick()
+            showList("spots")
             waitFor("spots.toggle.nordstrand-bay")
             onNodeWithTag("spots.list").performScrollToNode(hasTestTag("spots.toggle.nordstrand-bay"))
             onNodeWithTag("spots.toggle.nordstrand-bay").performClick()
@@ -216,7 +220,7 @@ class OnboardingNavigationTest {
             onNodeWithTag("profile.name").performTextInput("Mira")
             onNodeWithTag("profile.weight").performTextInput("70")
             onNodeWithTag("profile.save").performScrollTo().performClick()
-            waitFor("spots.list")
+            showList("spots")
             // Nothing is chosen: there is no way on, only back.
             onNodeWithTag("spots.done").assertDoesNotExist()
 
@@ -239,6 +243,8 @@ class OnboardingNavigationTest {
                     CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
                 }
             }
+
+            showList("spots")
 
             waitFor("spots.toggle.nordstrand-bay")
             onNodeWithTag("today.header").assertDoesNotExist()

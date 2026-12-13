@@ -1,8 +1,11 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.model
 
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshStatus
+import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.MySpot
+import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import kotlin.time.Duration
 
@@ -11,6 +14,11 @@ import kotlin.time.Duration
  * rider's [edits] shown on top of the cache, the spots [saving] with a save running, the spots [removing] that are
  * hidden while they are being removed, and the spots [restoring] after "Undo", shown again at once as they were until
  * they are followed again. [riderId] tells the spots the rider added.
+ *
+ * The map: the whole [catalog] and why it could not be fetched ([catalogError]), the [view] the rider is on (the map
+ * first), whether they chose it themselves ([viewChosen]), and how the base map is doing ([baseMapFailed],
+ * [baseMapAttempt]). A base map that fails before the rider chose a view puts the list on screen ([listFallback]);
+ * choosing the map again keeps it, with its notice.
  */
 internal data class SpotsInputs(
     val cached: Cached<List<MySpot>>? = null,
@@ -20,6 +28,13 @@ internal data class SpotsInputs(
     val removing: Set<SpotId> = emptySet(),
     val restoring: Map<SpotId, RemovedSpot> = emptyMap(),
     val riderId: String? = null,
+    val catalogError: AppError? = null,
+    val catalog: List<Spot> = emptyList(),
+    val view: CatalogView = CatalogView.MAP,
+    val viewChosen: Boolean = false,
+    val listFallback: Boolean = false,
+    val baseMapFailed: Boolean = false,
+    val baseMapAttempt: Int = 0,
 )
 
 /** A followed spot's drive in minutes and favorite flag, as the rider set them. */

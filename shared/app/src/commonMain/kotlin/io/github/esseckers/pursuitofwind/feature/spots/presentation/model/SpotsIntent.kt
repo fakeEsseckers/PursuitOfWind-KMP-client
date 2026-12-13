@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.model
 
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.ui.Step
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 
@@ -41,4 +42,17 @@ internal sealed interface SpotsIntent {
     data class ChangeOnMap(
         val spotId: SpotId,
     ) : SpotsIntent
+
+    /** Show the catalog on the map, or the followed spots as the list. */
+    data class Show(
+        val view: CatalogView,
+    ) : SpotsIntent
+
+    /** The map says whether its base map loaded; without a connection it does not. */
+    data class BaseMap(
+        val loaded: Boolean,
+    ) : SpotsIntent
+
+    /** Load the base map again. */
+    data object RetryBaseMap : SpotsIntent
 }

@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model
 
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
@@ -25,7 +26,7 @@ internal data class SpotPickerState(
     val content: Content = Content.Loading,
     val isRefreshing: Boolean = false,
     val notice: RefreshNotice? = null,
-    val view: PickerView = PickerView.LIST,
+    val view: CatalogView = CatalogView.MAP,
     val map: SpotMapUi? = null,
     val mapSpot: PickSpotUi? = null,
     val baseMapFailed: Boolean = false,
@@ -60,12 +61,6 @@ internal data class SpotPickerState(
             val spots: List<PickSpotUi>,
         ) : Content
     }
-}
-
-/** How the catalog shows: as a list of names, or on the map, where it is clear where each spot is. */
-internal enum class PickerView {
-    LIST,
-    MAP,
 }
 
 /**

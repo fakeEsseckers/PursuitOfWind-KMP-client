@@ -38,3 +38,4 @@ A spot's sectors decide its verdicts: the same wind is GO on one shore and dange
 ## Update: the way to the map (2026-12-13)
 
 - The spot picker no longer carries a line of text and a wide button for adding a spot. One small floating "Add a spot" button sits at the bottom right in the list, on the map and in an empty catalog; it opens the same map screen, and it moves above "Done" when the two do not fit side by side.
+- The spot picker and the Spots tab show the catalog on the map first, with a "Map / List" switch (`CatalogView` and `CatalogViewSwitch` in `core/map`, which both screens share without importing each other). On the tab the map holds every spot of the catalog, the ones the rider follows in another colour, and a tap on any spot opens its screen. Without a base map (no connection) the tab shows the list by itself until the rider chooses the map.

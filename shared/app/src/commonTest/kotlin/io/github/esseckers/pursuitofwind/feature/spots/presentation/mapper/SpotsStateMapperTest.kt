@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.mapper
 
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshStatus
 import io.github.esseckers.pursuitofwind.core.resources.Res
@@ -13,6 +14,7 @@ import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotEd
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsInputs
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState.Content
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.SpotsPreviewData.RIDER
+import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.SpotsPreviewData.dunePoint
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.SpotsPreviewData.lakeWeiss
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.SpotsPreviewData.nordstrand
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.SpotsPreviewData.saltLagoon
@@ -20,6 +22,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotSame
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -135,5 +140,104 @@ class SpotsStateMapperTest {
         assertFalse(bounds.getValue("Salt Lagoon").canLengthen)
         assertTrue(bounds.getValue("Lake Weiss").canShorten)
         assertFalse(bounds.getValue("Lake Weiss").canLengthen)
+    }
+
+    @Test
+    fun `the map shows every spot of the catalog and the followed ones stand out`() {
+        val catalog = listOf(lakeWeiss.spot, nordstrand.spot, saltLagoon.spot, dunePoint)
+        val state = SpotsStateMapper.map(inputs(lakeWeiss, nordstrand).copy(catalog = catalog))
+
+        val markers = state.map!!.markers
+        assertEquals(listOf("Lake Weiss", "Nordstrand Bay", "Salt Lagoon", "Dune Point"), markers.map { it.name })
+        assertEquals(listOf(true, true, false, false), markers.map { it.followed })
+        assertTrue(markers.none { it.selected })
+        assertEquals(CatalogView.MAP, state.view)
+    }
+
+    @Test
+    fun `a spot being removed stops standing out and one coming back stands out at once`() {
+        val catalog = listOf(lakeWeiss.spot, nordstrand.spot, saltLagoon.spot)
+        val removing = SpotsStateMapper.map(inputs(lakeWeiss, nordstrand).copy(catalog = catalog, removing = setOf(nordstrand.spot.id)))
+        val restoring =
+            SpotsStateMapper.map(
+                inputs(lakeWeiss).copy(
+                    catalog = catalog,
+                    restoring = mapOf(nordstrand.spot.id to RemovedSpot(nordstrand.spot.id, "Nordstrand Bay", 2.hours, favorite = true)),
+                ),
+            )
+
+        assertEquals(listOf(true, false, false), removing.map!!.markers.map { it.followed })
+        assertEquals(listOf(true, true, false), restoring.map!!.markers.map { it.followed })
+    }
+
+    @Test
+    fun `the map waits for the catalog and the list shows once a refresh ended without one`() {
+        val waiting = SpotsStateMapper.map(inputs(lakeWeiss))
+        val ended = SpotsStateMapper.map(inputs(lakeWeiss).copy(refresh = RefreshStatus(finished = true)))
+
+        assertNull(waiting.map)
+        assertEquals(CatalogView.MAP, waiting.view)
+        assertTrue(waiting.mapPending)
+        assertEquals(CatalogView.LIST, ended.view)
+        assertFalse(ended.mapPending)
+    }
+
+    @Test
+    fun `the view is the one the rider chose unless the base map failed before they chose`() {
+        val catalog = listOf(lakeWeiss.spot)
+        val chosenList = SpotsStateMapper.map(inputs(lakeWeiss).copy(catalog = catalog, view = CatalogView.LIST, viewChosen = true))
+        val fellBack = SpotsStateMapper.map(inputs(lakeWeiss).copy(catalog = catalog, baseMapFailed = true, listFallback = true))
+        val keptMap = SpotsStateMapper.map(inputs(lakeWeiss).copy(catalog = catalog, baseMapFailed = true, viewChosen = true))
+
+        assertEquals(CatalogView.LIST, chosenList.view)
+        assertEquals(CatalogView.LIST, fellBack.view)
+        assertTrue(fellBack.baseMapFailed)
+        assertEquals(CatalogView.MAP, keptMap.view)
+        assertTrue(keptMap.baseMapFailed)
+    }
+
+    @Test
+    fun `the switch is offered with followed spots to show and not before`() {
+        assertTrue(SpotsStateMapper.map(inputs(lakeWeiss)).showSwitch)
+        assertFalse(SpotsStateMapper.map(inputs()).showSwitch)
+        assertFalse(SpotsStateMapper.map(SpotsInputs()).showSwitch)
+    }
+
+    @Test
+    fun `a catalog that could not be fetched marks the map and not the list`() {
+        val catalog = listOf(lakeWeiss.spot, dunePoint)
+        val state =
+            SpotsStateMapper.map(
+                inputs(lakeWeiss).copy(
+                    catalog = catalog,
+                    refresh = RefreshStatus(finished = true),
+                    catalogError = AppError.Network,
+                ),
+            )
+
+        assertNull(state.notice)
+        assertEquals(RefreshNotice.OFFLINE, state.mapNotice)
+    }
+
+    @Test
+    fun `followed spots that could not be refreshed mark both the list and the map`() {
+        val state = SpotsStateMapper.map(inputs(lakeWeiss).copy(refresh = RefreshStatus(finished = true, error = AppError.Network)))
+
+        assertEquals(RefreshNotice.OFFLINE, state.notice)
+        assertEquals(RefreshNotice.OFFLINE, state.mapNotice)
+    }
+
+    @Test
+    fun `the map model is kept until the catalog or the followed spots change`() {
+        val catalog = listOf(lakeWeiss.spot, nordstrand.spot, dunePoint)
+        val first = SpotsStateMapper.map(inputs(lakeWeiss).copy(catalog = catalog))
+        val edited = SpotsStateMapper.map(first.inputs.copy(edits = mapOf(lakeWeiss.spot.id to SpotEdit(60, true))), previous = first)
+        val followedMore = SpotsStateMapper.map(inputs(lakeWeiss, nordstrand).copy(catalog = catalog), previous = first)
+        val newCatalog = SpotsStateMapper.map(first.inputs.copy(catalog = catalog + saltLagoon.spot), previous = first)
+
+        assertSame(first.map, edited.map)
+        assertNotSame(first.map, followedMore.map)
+        assertNotSame(first.map, newCatalog.map)
+        assertEquals(4, newCatalog.map!!.markers.size)
     }
 }

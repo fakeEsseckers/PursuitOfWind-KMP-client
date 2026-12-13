@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model
 
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.ui.Step
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 
@@ -26,7 +27,7 @@ internal sealed interface SpotPickerIntent {
 
     /** Show the catalog as a list or on the map. */
     data class Show(
-        val view: PickerView,
+        val view: CatalogView,
     ) : SpotPickerIntent
 
     /** The rider tapped [spotId] on the map: it shows under the map, to choose it there. */

@@ -5,6 +5,7 @@ import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.MySpot
 import io.github.esseckers.pursuitofwind.data.model.Outcome
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
+import io.github.esseckers.pursuitofwind.feature.spots.domain.entity.RefreshResultEntity
 import io.github.esseckers.pursuitofwind.feature.spots.domain.entity.SpotSettingsEntity
 import io.github.esseckers.pursuitofwind.feature.spots.domain.entity.SpotsSnapshotEntity
 import kotlinx.coroutines.flow.Flow
@@ -17,11 +18,15 @@ import kotlinx.coroutines.flow.Flow
  * its caller is cancelled, so a change the rider made is not lost when they leave the tab.
  */
 internal interface SpotsRepository {
-    /** The followed spots, by name, as cached, and the signed-in rider; emits again whenever either changes. */
+    /** The followed spots, by name, the catalog and the signed-in rider, as cached; emits again whenever one changes. */
     val snapshot: Flow<SpotsSnapshotEntity>
 
-    /** Fetches the followed spots from the server. */
-    suspend fun refresh(): AppError?
+    /**
+     * Fetches the followed spots, and the catalog for the map: always when the rider [asked] for it, otherwise only
+     * when it was not fetched lately (`SpotRepository.refreshCatalogIfStale`). The two errors are kept apart: the
+     * followed spots decide the list, the catalog only the map.
+     */
+    suspend fun refresh(asked: Boolean): RefreshResultEntity
 
     /**
      * Saves [wanted] for [spotId] until the server has its latest value. [wanted] is asked again after each request, so

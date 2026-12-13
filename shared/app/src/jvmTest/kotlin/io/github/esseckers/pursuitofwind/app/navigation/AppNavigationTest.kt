@@ -71,6 +71,7 @@ import io.github.esseckers.pursuitofwind.testing.RecordingShareLauncher
 import io.github.esseckers.pursuitofwind.testing.RecordingTextClipboard
 import io.github.esseckers.pursuitofwind.testing.ScriptedSpotMap
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
+import io.github.esseckers.pursuitofwind.testing.showList
 import io.github.esseckers.pursuitofwind.testing.testGraph
 import io.github.esseckers.pursuitofwind.testing.value
 import kotlinx.coroutines.Dispatchers
@@ -204,6 +205,8 @@ class AppNavigationTest {
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.pickSpots")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("today.pickSpots").performClick()
 
+            showList("spots")
+
             val nordstrand = "spots.toggle.nordstrand-bay"
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(nordstrand)).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("spots.list").performScrollToNode(hasTestTag(nordstrand))
@@ -250,10 +253,13 @@ class AppNavigationTest {
 
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("tab.spots").performClick()
+            showList("myspots")
             waitUntil(
                 timeoutMillis = TIMEOUT_MS,
             ) { onAllNodes(hasTestTag("myspots.card.nordstrand-bay")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("myspots.add").performClick()
+
+            showList("spots")
 
             val salt = "spots.toggle.salt-lagoon"
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(salt)).fetchSemanticsNodes().isNotEmpty() }
@@ -278,8 +284,11 @@ class AppNavigationTest {
             showApp()
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("tab.spots").performClick()
+            showList("myspots")
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("myspots.add")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("myspots.add").performClick()
+
+            showList("spots")
 
             val copy = "spots.copy.salt-lagoon"
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(copy)).fetchSemanticsNodes().isNotEmpty() }
@@ -299,8 +308,11 @@ class AppNavigationTest {
             showApp()
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("tab.spots").performClick()
+            showList("myspots")
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("myspots.add")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("myspots.add").performClick()
+
+            showList("spots")
 
             val copy = "spots.copy.dune-point"
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(copy)).fetchSemanticsNodes().isNotEmpty() }
@@ -319,6 +331,7 @@ class AppNavigationTest {
             showApp()
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("tab.spots").performClick()
+            showList("myspots")
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("myspots.add")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("myspots.add").performClick()
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spots.map")).fetchSemanticsNodes().isNotEmpty() }
@@ -334,8 +347,9 @@ class AppNavigationTest {
             // Back in the picker once the spot is added and followed, with the new spot chosen.
             waitUntil(timeoutMillis = TIMEOUT_MS) {
                 onAllNodes(hasTestTag("spotmap.name")).fetchSemanticsNodes().isEmpty() &&
-                    onAllNodes(hasTestTag("spots.list")).fetchSemanticsNodes().isNotEmpty()
+                    onAllNodes(hasTestTag("spots.view")).fetchSemanticsNodes().isNotEmpty()
             }
+            showList("spots")
             val added =
                 runBlocking {
                     graph.koin
@@ -368,6 +382,7 @@ class AppNavigationTest {
             showApp()
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("tab.spots").performClick()
+            showList("myspots")
             val change = "myspots.change.$mine"
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(change)).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("myspots.list").performScrollToNode(hasTestTag(change))
@@ -546,6 +561,7 @@ class AppNavigationTest {
             showApp()
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("tab.spots").performClick()
+            showList("myspots")
             // Until a spot is opened, the pane beside the list says where its forecast will show.
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("myspots.noSpot")).fetchSemanticsNodes().isNotEmpty() }
 
@@ -633,7 +649,8 @@ class AppNavigationTest {
 
             onNodeWithTag("myspots.list").assertDoesNotExist()
             onNodeWithContentDescription("Back").performClick()
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("myspots.list")).fetchSemanticsNodes().isNotEmpty() }
+            // Restored, the tab opens on the map again.
+            showList("myspots")
             onNodeWithTag("tab.spots").assertIsSelected()
         }
 
@@ -643,7 +660,7 @@ class AppNavigationTest {
             restoreWithNordstrandOpen()
 
             // The key still says it was opened from the list, so it shows beside it again.
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("myspots.list")).fetchSemanticsNodes().isNotEmpty() }
+            showList("myspots")
             val list = onNodeWithTag("myspots.list").getUnclippedBoundsInRoot()
             assertTrue(list.right <= onNodeWithTag("spot.ready").getUnclippedBoundsInRoot().left)
         }
@@ -738,6 +755,7 @@ class AppNavigationTest {
     private fun ComposeUiTest.openNordstrandFromSpots() {
         waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("tab.spots").performClick()
+        showList("myspots")
         val open = "myspots.open.nordstrand-bay"
         waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(open)).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("myspots.list").performScrollToNode(hasTestTag(open))

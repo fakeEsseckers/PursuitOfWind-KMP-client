@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model
 
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshStatus
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
@@ -16,7 +17,7 @@ internal data class SpotPickerInputs(
     val choices: Map<SpotId, SpotChoice> = emptyMap(),
     val saving: Boolean = false,
     val saveError: AppError? = null,
-    val view: PickerView = PickerView.LIST,
+    val view: CatalogView = CatalogView.MAP,
     val mapSpot: SpotId? = null,
     val baseMapFailed: Boolean = false,
     val baseMapAttempt: Int = 0,

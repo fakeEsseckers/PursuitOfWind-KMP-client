@@ -1,5 +1,7 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.model
 
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
+import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import org.jetbrains.compose.resources.StringResource
@@ -9,14 +11,36 @@ import kotlin.time.Duration
  * The MVI state of the Spots tab: the followed spots with the rider's unsaved changes on top.
  *
  * @property notice why the list may not be current, shown above it.
+ * @property view how the followed spots show: on the map (first) or as the list. It is the list by itself when the base
+ * map could not load and the rider has not chosen a view.
+ * @property map the whole catalog on the map, the followed spots standing out; null until the catalog is cached.
+ * @property mapNotice why the map may not be current: the followed spots or the catalog could not be refreshed. The
+ * list's [notice] is the followed spots' alone.
+ * @property followedOnMap the followed spots the [map] was made with, so it is built again only when they or the
+ * catalog change.
+ * @property baseMapFailed the map could not load, most likely without a connection; it says so, with a retry.
  * @property inputs what the reducer computes the rest from. The view does not read it.
  */
 internal data class SpotsState(
     val content: Content = Content.Loading,
     val isRefreshing: Boolean = false,
     val notice: RefreshNotice? = null,
+    val view: CatalogView = CatalogView.MAP,
+    val map: SpotMapUi? = null,
+    val mapNotice: RefreshNotice? = null,
+    val followedOnMap: Set<SpotId> = emptySet(),
+    val baseMapFailed: Boolean = false,
     val inputs: SpotsInputs = SpotsInputs(),
 ) {
+    /**
+     * Whether the switch between the map and the list is offered: with followed spots to show. The map waits for the
+     * catalog ([mapPending]) and the switch with it.
+     */
+    val showSwitch: Boolean get() = content is Content.Ready
+
+    /** The map is the view but there is no catalog to draw yet: the tab shows a placeholder, not the list for a moment. */
+    val mapPending: Boolean get() = view == CatalogView.MAP && map == null
+
     sealed interface Content {
         data object Loading : Content
 

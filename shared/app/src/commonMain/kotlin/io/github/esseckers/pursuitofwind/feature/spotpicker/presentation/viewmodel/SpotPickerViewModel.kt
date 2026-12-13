@@ -35,7 +35,7 @@ internal class SpotPickerViewModel(
 
             SpotPickerIntent.Refresh -> {
                 dispatchResult(SpotPickerResult.MapChange.BaseMapRetried)
-                refresh()
+                refresh(asked = true)
             }
 
             SpotPickerIntent.Done -> {
@@ -71,18 +71,18 @@ internal class SpotPickerViewModel(
     override fun bind(): Flow<SpotPickerResult> =
         repository.snapshot
             .map<_, SpotPickerResult> { SpotPickerResult.DataChanged(it) }
-            .onStart { if (!currentState.inputs.refresh.finished) refresh() }
+            .onStart { if (!currentState.inputs.refresh.finished) refresh(asked = false) }
 
     /**
      * One refresh at a time; a tap while one runs joins it, and none starts while saving. A refresh already running when
      * the rider saves cannot undo the save: the data layer writes the followed spots one change at a time.
      */
-    private fun refresh() {
+    private fun refresh(asked: Boolean) {
         if (currentState.inputs.refresh.refreshing || currentState.saving) return
         dispatchResult(SpotPickerResult.RefreshStarted)
         viewModelScope.launchFinishing(
             unfinished = AppError.Unknown("Refresh did not finish"),
-            work = { repository.refresh() },
+            work = { repository.refresh(asked) },
         ) { error -> dispatchResult(SpotPickerResult.RefreshFinished(error)) }
     }
 

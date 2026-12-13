@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.error_network
 import io.github.esseckers.pursuitofwind.core.ui.Step
@@ -19,7 +20,6 @@ import io.github.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.PickSpotUi
-import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.PickerView
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerEffect
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerIntent
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerState
@@ -115,7 +115,7 @@ class SpotPickerViewModelTest {
             val viewModel = viewModel()
             viewModel.state.test(timeout = TURBINE_TIMEOUT) {
                 awaitReady()
-                viewModel.onIntent(SpotPickerIntent.Show(PickerView.MAP))
+                viewModel.onIntent(SpotPickerIntent.Show(CatalogView.MAP))
                 viewModel.onIntent(SpotPickerIntent.PickOnMap(saltLagoon))
                 val picked = awaitState { it.mapSpot?.id == saltLagoon }
                 assertEquals(
@@ -142,7 +142,7 @@ class SpotPickerViewModelTest {
             val viewModel = viewModel()
             viewModel.state.test(timeout = TURBINE_TIMEOUT) {
                 awaitReady()
-                viewModel.onIntent(SpotPickerIntent.Show(PickerView.MAP))
+                viewModel.onIntent(SpotPickerIntent.Show(CatalogView.MAP))
                 viewModel.onIntent(SpotPickerIntent.BaseMap(loaded = false))
                 awaitState { it.baseMapFailed }
                 viewModel.onIntent(SpotPickerIntent.Refresh)

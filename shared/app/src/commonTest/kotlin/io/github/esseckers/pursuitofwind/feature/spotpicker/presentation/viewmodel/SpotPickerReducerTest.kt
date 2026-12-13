@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.viewmodel
 
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.error_server
 import io.github.esseckers.pursuitofwind.core.ui.Step
@@ -7,7 +8,6 @@ import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.feature.spotpicker.FETCHED_AT
 import io.github.esseckers.pursuitofwind.feature.spotpicker.following
-import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.PickerView
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerState
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerState.Content
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.preview.SpotPickerPreviewData.dune
@@ -165,22 +165,25 @@ class SpotPickerReducerTest {
 
     @Test
     fun `the map shows a spot picked on it and a tap beside the spots puts it away`() {
-        val onMap = reduce(SpotPickerResult.MapChange.ViewChosen(PickerView.MAP), from = loaded)
+        val onList = reduce(SpotPickerResult.MapChange.ViewChosen(CatalogView.LIST), from = loaded)
+        val onMap = reduce(SpotPickerResult.MapChange.ViewChosen(CatalogView.MAP), from = onList)
         val picked = reduce(SpotPickerResult.MapChange.Picked(dune.id), from = onMap)
         val putAway = reduce(SpotPickerResult.MapChange.Picked(null), from = picked)
-        val back = reduce(SpotPickerResult.MapChange.ViewChosen(PickerView.LIST), from = picked)
+        val back = reduce(SpotPickerResult.MapChange.ViewChosen(CatalogView.LIST), from = picked)
 
-        assertEquals(PickerView.LIST, loaded.view)
-        assertEquals(PickerView.MAP, onMap.view)
+        // The picker opens on the map.
+        assertEquals(CatalogView.MAP, loaded.view)
+        assertEquals(CatalogView.LIST, onList.view)
+        assertEquals(CatalogView.MAP, onMap.view)
         assertEquals(dune.id, picked.mapSpot?.id)
         assertNull(putAway.mapSpot)
-        assertEquals(PickerView.LIST, back.view)
+        assertEquals(CatalogView.LIST, back.view)
     }
 
     @Test
     fun `a spot chosen on the map is chosen in the list and stands out on the map`() {
         val picked =
-            reduce(SpotPickerResult.MapChange.ViewChosen(PickerView.MAP), SpotPickerResult.MapChange.Picked(dune.id), from = loaded)
+            reduce(SpotPickerResult.MapChange.ViewChosen(CatalogView.MAP), SpotPickerResult.MapChange.Picked(dune.id), from = loaded)
 
         val chosen = reduce(SpotPickerResult.Toggled(dune.id), SpotPickerResult.DriveChanged(dune.id, Step.UP), from = picked)
 
