@@ -188,7 +188,13 @@ class SpotPickerViewModelTest {
                 viewModel.onIntent(SpotPickerIntent.Toggle(NORDSTRAND))
                 viewModel.onIntent(SpotPickerIntent.Toggle(saltLagoon))
                 viewModel.onIntent(SpotPickerIntent.Done)
-                awaitState { !it.saving && !it.hasChanges && it.selectedCount == 1 }
+                // The state before the toggles already looks saved (no changes, one chosen), and states from before may still be
+                // queued: only one seen after the save started and then ended counts as the save having finished.
+                var saveStarted = false
+                awaitState {
+                    saveStarted = saveStarted || it.saving
+                    saveStarted && !it.saving && !it.hasChanges && it.selectedCount == 1
+                }
                 cancelAndIgnoreRemainingEvents()
             }
 

@@ -62,6 +62,7 @@ import io.github.esseckers.pursuitofwind.engine.model.Bearing
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
+import io.github.esseckers.pursuitofwind.feature.spotdetail.SUNDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.alex
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
 import io.github.esseckers.pursuitofwind.testing.RecordingAppLocale
@@ -155,13 +156,58 @@ class AppNavigationTest {
 
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.ready")).fetchSemanticsNodes().isNotEmpty() }
             onNode(isHeading() and hasText("Nordstrand Bay")).assertIsDisplayed()
-            // Opened at the day that was tapped.
-            onNodeWithTag("spot.day.$SATURDAY").assertIsSelected()
-            onNodeWithTag("spot.details").assert(hasText("Today", substring = true))
+            // Opened at the day that was tapped, the only day on the screen.
+            onNodeWithTag("spot.day").assert(hasText("Today"))
+            onNodeWithTag("spot.details").assertIsDisplayed()
 
             onNodeWithContentDescription("Back").performClick()
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("today.header").assertIsDisplayed()
+        }
+
+    @Test
+    fun `the card of tomorrow on Today opens the forecast of tomorrow`() =
+        runComposeUiTest {
+            showApp()
+
+            val sunday = "today.day.$SUNDAY"
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(sunday)).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("today.days").performScrollToNode(hasTestTag(sunday))
+            onNodeWithTag(sunday).performClick()
+
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.ready")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("spot.day").assert(hasText("Tomorrow"))
+            onNodeWithTag("spot.hour.0").assert(hasContentDescription("Tomorrow 00:00:", substring = true))
+        }
+
+    @Test
+    fun `the map preview opens the map on the spot, chosen, and back returns to the forecast`() =
+        runComposeUiTest {
+            showApp()
+            val saturday = "today.day.$SATURDAY"
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(saturday)).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("today.days").performScrollToNode(hasTestTag(saturday))
+            onNodeWithTag(saturday).performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.ready")).fetchSemanticsNodes().isNotEmpty() }
+
+            onNodeWithTag("spot.map").performClick()
+
+            val map = graph.koin.get<SpotMap>() as ScriptedSpotMap
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spotmap.refresh")).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil(timeoutMillis = TIMEOUT_MS) { runOnIdle { map.shown?.markers?.any { it.selected } == true } }
+            assertEquals(
+                listOf(NORDSTRAND),
+                runOnIdle {
+                    map.shown
+                        ?.markers
+                        .orEmpty()
+                        .filter { it.selected }
+                        .map { it.id }
+                },
+            )
+            onNodeWithContentDescription("Back").performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.ready")).fetchSemanticsNodes().isNotEmpty() }
+            onNode(isHeading() and hasText("Nordstrand Bay")).assertIsDisplayed()
         }
 
     @Test

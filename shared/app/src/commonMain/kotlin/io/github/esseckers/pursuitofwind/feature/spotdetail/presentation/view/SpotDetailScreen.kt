@@ -1,13 +1,13 @@
 package io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.view
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,10 +22,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ActionButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.BarIconButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.Disclaimer
@@ -40,6 +43,7 @@ import io.github.esseckers.pursuitofwind.core.designsystem.component.screenInset
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
+import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.action_back
@@ -48,13 +52,13 @@ import io.github.esseckers.pursuitofwind.core.resources.action_retry
 import io.github.esseckers.pursuitofwind.core.resources.banner_offline
 import io.github.esseckers.pursuitofwind.core.resources.banner_refresh_failed
 import io.github.esseckers.pursuitofwind.core.resources.chart_legend
-import io.github.esseckers.pursuitofwind.core.resources.chart_title
 import io.github.esseckers.pursuitofwind.core.resources.empty_profile_body
 import io.github.esseckers.pursuitofwind.core.resources.empty_profile_title
 import io.github.esseckers.pursuitofwind.core.resources.error_title
 import io.github.esseckers.pursuitofwind.core.resources.spot_loading
 import io.github.esseckers.pursuitofwind.core.resources.spot_missing_body
 import io.github.esseckers.pursuitofwind.core.resources.spot_missing_title
+import io.github.esseckers.pursuitofwind.core.ui.dayLabel
 import io.github.esseckers.pursuitofwind.core.ui.driveText
 import io.github.esseckers.pursuitofwind.core.ui.updatedText
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailIntent
@@ -62,20 +66,23 @@ import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.S
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState.Content
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState.Missing
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotHeaderUi
-import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.WindowUi
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration
 
 /**
- * One spot, hour by hour. Stateless; `SpotDetailRoute` connects it to its ViewModel. The top bar has a back button and
- * a refresh button, so neither gesture (system back, pull to refresh) is the only way.
+ * One spot on one day: its map, the wind chart and the chosen hour in a line under it. Stateless; `SpotDetailRoute`
+ * connects it to its ViewModel; [map] draws the preview of the spot and [onOpenMap] opens the app's map on it. The top bar
+ * has a back button and a refresh button, so neither gesture (system back, pull to refresh) is the only way. A spot the
+ * rider does not follow has "Add to mine" floating at the bottom centre, over the content, which ends clear of it.
  */
 @Composable
 internal fun SpotDetailScreen(
     state: SpotDetailState,
+    map: SpotMap,
     onIntent: (SpotDetailIntent) -> Unit,
     onBack: () -> Unit,
+    onOpenMap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val refresh = { onIntent(SpotDetailIntent.Refresh) }
@@ -84,19 +91,39 @@ internal fun SpotDetailScreen(
         topBar = { SpotTopBar(state.header, state.updatedAgo, onBack, refresh) },
         contentWindowInsets = screenInsets(),
     ) { padding ->
-        PullToRefreshBox(
-            // While nothing is shown yet, the placeholders are the progress indicator.
-            isRefreshing = state.isRefreshing && state.content != Content.Loading,
-            onRefresh = refresh,
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
-            when (val content = state.content) {
-                Content.Loading -> LoadingChart()
-                is Content.Missing -> MissingContent(content.missing)
-                is Content.Error -> ErrorContent(content.message, refresh)
-                is Content.Ready -> ReadyContent(content, state.notice, onIntent)
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            // What the floating button and the navigation bar cover at the bottom: the content ends clear of it.
+            var addHeight by remember { mutableIntStateOf(0) }
+            val navigationBar = contentEndInsets().asPaddingValues().calculateBottomPadding()
+            val bottomClear =
+                if (state.add !=
+                    null
+                ) {
+                    maxOf(with(LocalDensity.current) { addHeight.toDp() }, navigationBar + Sizes.fabClearance)
+                } else {
+                    Spacing.xs
+                }
+            PullToRefreshBox(
+                // While nothing is shown yet, the placeholders are the progress indicator.
+                isRefreshing = state.isRefreshing && state.content != Content.Loading,
+                onRefresh = refresh,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                when (val content = state.content) {
+                    Content.Loading -> LoadingChart()
+                    is Content.Missing -> MissingContent(content.missing)
+                    is Content.Error -> ErrorContent(content.message, bottomClear, refresh)
+                    is Content.Ready -> ReadyContent(content, state, map, bottomClear, onIntent, onOpenMap)
+                }
             }
             NavigationBarScrim(modifier = Modifier.align(Alignment.BottomCenter))
+            state.add?.let {
+                AddToMine(
+                    add = it,
+                    onAdd = { onIntent(SpotDetailIntent.Add) },
+                    modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { size -> addHeight = size.height },
+                )
+            }
         }
     }
 }
@@ -108,7 +135,7 @@ private fun SpotTopBar(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
 ) {
-    val facts = listOfNotNull(header?.let { driveText(it.drive) }, updatedAgo?.let { updatedText(it) })
+    val facts = listOfNotNull(header?.drive?.let { driveText(it) }, updatedAgo?.let { updatedText(it) })
     ScreenTopBar(
         title = header?.name.orEmpty(),
         subtitle = facts.joinToString(" · ").ifEmpty { null },
@@ -128,45 +155,45 @@ private fun SpotTopBar(
 @Composable
 private fun ReadyContent(
     content: Content.Ready,
-    notice: RefreshNotice?,
+    state: SpotDetailState,
+    map: SpotMap,
+    bottomClear: Dp,
     onIntent: (SpotDetailIntent) -> Unit,
+    onOpenMap: () -> Unit,
 ) {
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                // Scrolls behind the navigation bar and ends clear of it.
+                // Scrolls behind the navigation bar and ends clear of it, and of the floating button.
                 .windowInsetsPadding(contentEndInsets())
-                .padding(vertical = Spacing.m)
+                .padding(top = Spacing.m, bottom = Spacing.m + bottomClear)
                 .testTag("spot.ready"),
         verticalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
         val inset = Modifier.padding(horizontal = Spacing.m)
-        Banner(notice, onRetry = { onIntent(SpotDetailIntent.Refresh) }, modifier = inset)
-        Text(
-            text = stringResource(Res.string.chart_title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = inset.semantics { heading() },
-        )
-        // Counts taps on days and windows, so one on the day or window already shown still brings it back into view.
-        var jumps by remember { mutableIntStateOf(0) }
         val chart = content.chart
-        DayChips(
-            days = content.days,
-            selectedHour = content.selected.index,
-            onSelectDay = {
-                jumps++
-                onIntent(SpotDetailIntent.SelectDay(it.date))
-            },
+        Banner(state.notice, onRetry = { onIntent(SpotDetailIntent.Refresh) }, modifier = inset)
+        SpotMapPreview(
+            name = state.header?.name.orEmpty(),
+            preview = content.map,
+            map = map,
+            baseMapFailed = state.baseMapFailed,
+            height = rememberChartLayout(MaterialTheme.typography.labelSmall).total,
+            onBaseMap = { onIntent(SpotDetailIntent.BaseMap(loaded = it)) },
+            onOpen = onOpenMap,
             modifier = inset,
+        )
+        Text(
+            text = dayLabel(content.day),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = inset.semantics { heading() }.testTag("spot.day"),
         )
         WindChart(
             chart = chart,
-            days = content.days,
             selected = content.selected.index,
             nowOffset = content.nowOffset,
-            jumps = jumps,
             onSelectHour = { onIntent(SpotDetailIntent.SelectHour(chart.hours[it].start)) },
             modifier = Modifier.padding(end = Spacing.m),
         )
@@ -176,33 +203,8 @@ private fun ReadyContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = inset,
         )
-        DetailsAndWindows(
-            content = content,
-            onShowWindow = {
-                jumps++
-                onIntent(SpotDetailIntent.SelectHour(chart.hours[it.firstHour].start))
-            },
-            modifier = inset,
-        )
+        HourDetailsLine(details = content.selected, modifier = inset)
         Disclaimer(modifier = inset.padding(top = Spacing.s))
-    }
-}
-
-/** The selected hour's details and the windows: side by side on a wide window, one under the other on a phone. */
-@Composable
-private fun DetailsAndWindows(
-    content: Content.Ready,
-    onShowWindow: (WindowUi) -> Unit,
-    modifier: Modifier,
-) {
-    FlowRow(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-        verticalArrangement = Arrangement.spacedBy(Spacing.m),
-    ) {
-        val half = Modifier.weight(1f).widthIn(min = Sizes.detailsMinWidth)
-        HourDetails(details = content.selected, modifier = half)
-        WindowList(windows = content.windows, onShowWindow = onShowWindow, modifier = half)
     }
 }
 
@@ -277,15 +279,16 @@ private fun MissingContent(missing: Missing) {
 @Composable
 private fun ErrorContent(
     message: StringResource,
+    bottomClear: Dp,
     onRetry: () -> Unit,
 ) {
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
-                .verticalScroll(
-                    rememberScrollState(),
-                ).windowInsetsPadding(contentEndInsets())
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(contentEndInsets())
+                .padding(bottom = bottomClear)
                 .testTag("spot.error"),
     ) {
         MessageState(

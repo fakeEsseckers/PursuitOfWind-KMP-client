@@ -42,9 +42,13 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
         return if (computed.map == state.map) computed.copy(map = state.map) else computed
     }
 
-    /** New data; the spot to change becomes the draft once it is known. */
+    /**
+     * New data; the spot to change becomes the draft once it is known, and the first data brings the drive the rider
+     * already has to the spot the map opened on, as a tap on its marker would.
+     */
     private fun SpotMapInputs.withSnapshot(result: SpotMapResult.DataChanged): SpotMapInputs {
-        val next = copy(snapshot = result.snapshot)
+        val first = copy(snapshot = result.snapshot)
+        val next = if (snapshot == null && showing != null) select(first, showing) else first
         val editing = SpotMapStateMapper.spot(next, editing)
         return if (draft == null && editing != null) next.copy(draft = SpotMapStateMapper.draftOf(editing, version = 1)) else next
     }

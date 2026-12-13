@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.TextLayoutResult
@@ -16,9 +15,8 @@ import androidx.compose.ui.text.drawText
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.WindChartColors
 import io.github.esseckers.pursuitofwind.engine.model.Verdict
 
-/** Text the chart draws, measured once per chart: day names at the first hour of each day, times under their hour. */
+/** Text the chart draws, measured once per chart: the times under their hours. */
 internal class ChartText(
-    val days: List<Pair<Int, TextLayoutResult>>,
     val times: List<Pair<Int, TextLayoutResult>>,
     val padding: Float,
 )
@@ -30,6 +28,7 @@ internal class ChartStrokes(
     val bold: Float,
     val corner: Float,
     val arrow: Path,
+    val windowEdge: Float,
 ) {
     val edge: Stroke = Stroke(width = hairline)
     val arrowStroke: Stroke = Stroke(width = line, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -52,7 +51,7 @@ internal fun DrawScope.drawChart(
     drawLabels(geometry, colors, text)
 }
 
-/** Night, windows, grid lines and day separators. */
+/** Night, windows, grid lines and the line under the bars. */
 private fun DrawScope.drawBackground(
     geometry: ChartGeometry,
     colors: WindChartColors,
@@ -64,11 +63,20 @@ private fun DrawScope.drawBackground(
             drawRect(colors.night, topLeft = Offset(i * w, geometry.plotTop), size = Size(w, geometry.arrowBottom - geometry.plotTop))
         }
     }
+    // A window: a tint behind its hours and a stripe along their top, in the GO color, or muted when it is too short.
     geometry.chart.windows.forEach { window ->
+        val left = window.first * w
+        val width = (window.last - window.first + 1) * w
         drawRoundRect(
             color = if (window.qualifies) colors.windowGo else colors.windowShort,
-            topLeft = Offset(window.first * w, geometry.plotTop),
-            size = Size((window.last - window.first + 1) * w, geometry.plotBottom - geometry.plotTop),
+            topLeft = Offset(left, geometry.plotTop),
+            size = Size(width, geometry.plotBottom - geometry.plotTop),
+            cornerRadius = CornerRadius(strokes.corner),
+        )
+        drawRoundRect(
+            color = if (window.qualifies) colors.windowGoEdge else colors.windowShortEdge,
+            topLeft = Offset(left, geometry.plotTop),
+            size = Size(width, strokes.windowEdge),
             cornerRadius = CornerRadius(strokes.corner),
         )
     }
@@ -76,12 +84,7 @@ private fun DrawScope.drawBackground(
         val y = geometry.y(line.ms)
         drawLine(colors.grid, Offset(0f, y), Offset(size.width, y), strokeWidth = strokes.hairline)
     }
-    drawLine(colors.daySeparator, Offset(0f, geometry.plotBottom), Offset(size.width, geometry.plotBottom), strokeWidth = strokes.hairline)
-    geometry.chart.hours.forEachIndexed { i, hour ->
-        if (hour.firstOfDay && i > 0) {
-            drawLine(colors.daySeparator, Offset(i * w, 0f), Offset(i * w, size.height), strokeWidth = strokes.line)
-        }
-    }
+    drawLine(colors.axis, Offset(0f, geometry.plotBottom), Offset(size.width, geometry.plotBottom), strokeWidth = strokes.hairline)
 }
 
 /** A bar of mean wind in the color of the hour's verdict, with a stem and a tick at the gusts. */
@@ -123,23 +126,12 @@ private fun DrawScope.drawArrows(
     }
 }
 
-/** Day names at the start of each day, clipped to the day so a short first day does not run into the next; times. */
+/** The times under their hours. */
 private fun DrawScope.drawLabels(
     geometry: ChartGeometry,
     colors: WindChartColors,
     text: ChartText,
 ) {
-    val w = geometry.hourWidth
-    text.days.forEachIndexed { d, (first, layout) ->
-        val right =
-            text.days
-                .getOrNull(d + 1)
-                ?.first
-                ?.let { it * w } ?: size.width
-        clipRect(left = first * w, top = 0f, right = right, bottom = geometry.plotTop) {
-            drawText(layout, color = colors.text, topLeft = Offset(first * w + text.padding, text.padding))
-        }
-    }
     text.times.forEach { (i, layout) ->
         drawText(layout, color = colors.text, topLeft = Offset(timeLabelLeft(geometry, i, layout), geometry.arrowBottom + text.padding))
     }

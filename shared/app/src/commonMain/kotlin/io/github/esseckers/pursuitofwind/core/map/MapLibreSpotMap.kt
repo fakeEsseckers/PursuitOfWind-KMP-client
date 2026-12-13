@@ -38,6 +38,7 @@ import org.maplibre.compose.layers.SymbolLayer
 import org.maplibre.compose.location.LocationState
 import org.maplibre.compose.location.rememberLocationState
 import org.maplibre.compose.map.MapState
+import org.maplibre.compose.map.MapUiOptions
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.StyleLoadState
 import org.maplibre.compose.map.rememberMapState
@@ -56,9 +57,12 @@ import org.maplibre.spatialk.geojson.Position
 /**
  * [SpotMap] drawn by MapLibre with OpenFreeMap's vector tiles (OpenStreetMap data, free and without a key; MapLibre
  * shows the attribution). Bound on Android and iOS. The JVM runs tests only, and there MapLibre needs Java 25 and a
- * GPU, so tests bind a map of their own.
+ * GPU, so tests bind a map of their own. [previewOptions] are the options a preview draws with (no gestures or buttons
+ * come from them); Android passes the texture render mode, which only it has.
  */
-internal class MapLibreSpotMap : SpotMap {
+internal class MapLibreSpotMap(
+    private val previewOptions: MapUiOptions = MapUiOptions.None,
+) : SpotMap {
     @Composable
     override fun Show(
         map: SpotMapUi,
@@ -74,7 +78,7 @@ internal class MapLibreSpotMap : SpotMap {
         val currentOnSpot by rememberUpdatedState(onSpot)
         val reportBaseMap by rememberUpdatedState(onBaseMap)
         val colors = MapColors.current()
-        val interactions = rememberInteractions(onLongPress, onTap)
+        val interactions = if (map.preview) MapInteractions.None else rememberInteractions(onLongPress, onTap)
         // Another attempt starts the map over, which loads the base map again.
         key(map.attempt) {
             // The device's own position, read only once the system has let the app (the screen decides: `position.shown`).
@@ -102,8 +106,9 @@ internal class MapLibreSpotMap : SpotMap {
                 state = state,
                 viewportInsets = covered,
                 interactions = interactions,
+                uiOptions = if (map.preview) previewOptions else MapUiOptions.Standard,
                 overlay = {
-                    include(MapOverlay.Full)
+                    include(if (map.preview) MapOverlay.AttributionOnly else MapOverlay.Full)
                     Shore(currentMap, state, colors)
                 },
             )

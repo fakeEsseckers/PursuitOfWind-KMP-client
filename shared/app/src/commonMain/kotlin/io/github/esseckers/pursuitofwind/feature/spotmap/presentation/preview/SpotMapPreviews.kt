@@ -60,6 +60,10 @@ private fun SpotMapSelectedMinePreview() = SpotMapPreview(SpotMapPreviewData.sel
 
 @Preview
 @Composable
+private fun SpotMapShowingPreview() = SpotMapPreview(SpotMapPreviewData.showing)
+
+@Preview
+@Composable
 private fun SpotMapEditingPreview() = SpotMapPreview(SpotMapPreviewData.editing)
 
 @Preview

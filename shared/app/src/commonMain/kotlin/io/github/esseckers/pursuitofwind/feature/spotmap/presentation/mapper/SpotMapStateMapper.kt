@@ -103,19 +103,22 @@ internal object SpotMapStateMapper {
         version: Int,
     ): SpotDraft = SpotDraft(pin = spot.location, water = spot.water, name = spot.name, nameVersion = version)
 
-    /** Where the map opens: at the spot being changed, over the first of the rider's favorites by name, or the whole world. */
+    /**
+     * Where the map opens: at the spot being changed or shown, over the first of the rider's favorites by name, or the
+     * whole world.
+     */
     private fun start(
         inputs: SpotMapInputs,
         snapshot: SpotMapSnapshotEntity,
     ): MapCameraUi {
-        val editing = spot(inputs, inputs.editing)
+        val focus = spot(inputs, inputs.editing) ?: spot(inputs, inputs.showing)
         val firstFollowed =
             snapshot.mySpots
                 .filter { it.favorite }
                 .minByOrNull { it.spot.name }
                 ?.spot
         return when {
-            editing != null -> MapCameraUi(editing.location, MapCameraUi.SPOT_ZOOM)
+            focus != null -> MapCameraUi(focus.location, MapCameraUi.SPOT_ZOOM)
             firstFollowed != null -> MapCameraUi(firstFollowed.location, MapCameraUi.REGION_ZOOM)
             else -> MapCameraUi.WORLD
         }

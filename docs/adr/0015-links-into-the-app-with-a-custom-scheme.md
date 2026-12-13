@@ -34,3 +34,8 @@ Two things need to open the app at a place: an invitation a rider sends to a fri
 ## Update: invitations are dropped while the crew is hidden (2026-12-13)
 
 While `AppFeatures.crew` is off there is no Crew tab to take an invitation, so `Navigator.open` reports the link as done without opening anything and `AppNavigation` marks it as opened. The link is not kept for later: the rider taps it again once the crew is back.
+
+## Update: a link to any spot (2026-12-13)
+
+A link to a spot the rider does not follow no longer ends in a message about following it. The spot's screen looks the spot up in the catalog (fetching it once when the cached catalog is stale) and shows its forecast with "Add to mine"; only an id that is in neither the rider's spots nor the catalog reads "Spot not found", and no forecast is requested for it. The link's `date` is the day shown; a date in the past or not covered shows today.
+

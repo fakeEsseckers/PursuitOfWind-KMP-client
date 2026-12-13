@@ -131,23 +131,20 @@
     </plurals>
     <string name="drive_hours_minutes">%1$d ч %2$d мин в дороге</string>
     <string name="drive_minutes">%1$d мин в дороге</string>
-    <string name="spot_missing_title">Этого спота нет в твоих</string>
-    <string name="spot_missing_body">Добавь спот в свои и укажи время дороги, чтобы видеть его прогноз.</string>
+    <string name="spot_missing_title">Спот не найден</string>
+    <string name="spot_missing_body">Этого спота нет в каталоге.</string>
     <string name="spot_no_forecast">Прогноза для этого спота пока нет. Попробуй чуть позже.</string>
-    <string name="chart_title">По часам</string>
     <string name="chart_now">Сейчас</string>
-    <string name="chart_legend">Столбцы — средний ветер, засечки — порывы, полоса — разброс моделей, тень — темнота.</string>
+    <string name="chart_legend">Столбцы — средний ветер, засечки — порывы, полоса — разброс моделей, тень — темнота, выделение — твоя сессия.</string>
     <string name="chart_hour">%1$s %2$s: %3$d %4$s, порывы %5$d %4$s, ветер %6$s, %7$s</string>
     <string name="chart_show_details">Показать подробности</string>
-    <string name="details_wind">%1$s, порывы %2$s</string>
-    <string name="details_direction">Ветер %1$s, %2$d°</string>
-    <string name="details_models">Модели: %1$s</string>
+    <string name="chart_window_session">в твоей сессии</string>
+    <string name="chart_window_short">окно слишком короткое</string>
+    <string name="spot_add">Добавить к моим</string>
+    <string name="spot_preview_description">Карта: %1$s</string>
+    <string name="spot_preview_open">Открыть карту</string>
+    <string name="details_wind">%1$s, порывы %2$s, ветер %3$s</string>
     <string name="details_temperature">%1$d °C</string>
-    <string name="details_all_good">В этот час всё подходит.</string>
-    <string name="windows_title">Окна</string>
-    <string name="windows_none">В этом прогнозе нет окна, ради которого стоит ехать.</string>
-    <string name="window_show">Показать на графике</string>
-    <string name="window_day_time">%1$s, %2$s</string>
 
     <!-- Where the wind comes from -->
     <string name="compass_n_long">северный</string>

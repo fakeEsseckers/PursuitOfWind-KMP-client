@@ -8,7 +8,8 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * The wind chart's colors. Bars take the verdict accents, which keep at least 3:1 against the background in both
- * themes, as graphics need; everything behind the bars is a faint tint, so it never competes with them.
+ * themes, as graphics need; everything behind the bars is a faint tint, so it never competes with them. A session
+ * window is the strongest tint, with a stripe along its top in the GO color, muted when it is too short for the rider.
  */
 @Immutable
 internal data class WindChartColors(
@@ -17,10 +18,12 @@ internal data class WindChartColors(
     val noGo: Color,
     val text: Color,
     val grid: Color,
-    val daySeparator: Color,
+    val axis: Color,
     val night: Color,
     val windowGo: Color,
+    val windowGoEdge: Color,
     val windowShort: Color,
+    val windowShortEdge: Color,
     val gust: Color,
     val spreadFill: Color,
     val spreadEdge: Color,
@@ -41,10 +44,12 @@ internal fun windChartColors(): WindChartColors {
         noGo = semantic.noGo.accent,
         text = scheme.onSurfaceVariant,
         grid = scheme.outlineVariant,
-        daySeparator = scheme.outline,
+        axis = scheme.outline,
         night = scheme.onSurface.copy(alpha = 0.07f),
-        windowGo = semantic.go.accent.copy(alpha = 0.16f),
-        windowShort = semantic.marginal.accent.copy(alpha = 0.12f),
+        windowGo = semantic.go.accent.copy(alpha = 0.26f),
+        windowGoEdge = semantic.go.accent,
+        windowShort = scheme.onSurface.copy(alpha = 0.10f),
+        windowShortEdge = scheme.outline,
         gust = scheme.onSurface,
         spreadFill = scheme.primary.copy(alpha = 0.18f),
         spreadEdge = scheme.primary.copy(alpha = 0.6f),

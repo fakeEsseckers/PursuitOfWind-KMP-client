@@ -29,7 +29,7 @@ import kotlin.time.Duration.Companion.minutes
  * shown the cached spots come in as results; the first time it shows, it fetches them. A spot saved, followed or
  * changed closes the map ([SpotMapEffect.Finished]); a failed one stays on it with the reason. The "My location"
  * button, and the camera going to the rider when the map opens, follow the rules of [MyLocation]; a map opened to change
- * a spot opens on it and asks nothing.
+ * a spot, or opened on one ([showing]), opens on it and asks nothing.
  *
  * @param deviceZone the device's time zone, the server's first guess at a new spot's.
  */
@@ -37,9 +37,13 @@ internal class SpotMapViewModel(
     private val repository: SpotMapRepository,
     private val deviceZone: TimeZone,
     editing: SpotId?,
+    showing: SpotId?,
     myLocation: MyLocation,
 ) : MviViewModel<SpotMapState, SpotMapIntent, SpotMapResult, SpotMapEffect>(
-        initialState = SpotMapState(inputs = SpotMapInputs(editing = editing, editOnly = editing != null)),
+        initialState =
+            SpotMapState(
+                inputs = SpotMapInputs(editing = editing, editOnly = editing != null, showing = showing, selected = showing),
+            ),
         reducer = SpotMapReducer,
     ) {
     private val location =
@@ -81,7 +85,7 @@ internal class SpotMapViewModel(
             .map<_, SpotMapResult> { SpotMapResult.DataChanged(it) }
             .onStart {
                 if (!currentState.inputs.refresh.finished) refresh()
-                if (!currentState.inputs.editOnly) location.opened()
+                if (!currentState.inputs.editOnly && currentState.inputs.showing == null) location.opened()
             }
 
     /** The spots, and the base map if it did not load. */

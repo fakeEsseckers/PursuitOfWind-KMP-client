@@ -4,25 +4,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.view.SpotDetailScreen
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.viewmodel.SpotDetailViewModel
 import kotlinx.datetime.LocalDate
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * Connects [SpotDetailScreen] to its [SpotDetailViewModel] for [spotId], opened at [date] (local to the spot) if given.
- * [onBack] leaves the screen. No layout here.
+ * Connects [SpotDetailScreen] to its [SpotDetailViewModel] for [spotId], opened at [date] (local to the spot) if given,
+ * and to the platform's [map], which draws the preview. [onBack] leaves the screen; [onOpenMap] opens the map on this spot.
+ * No layout here.
  */
 @Composable
 internal fun SpotDetailRoute(
     spotId: SpotId,
     date: LocalDate?,
     onBack: () -> Unit,
+    onOpenMap: () -> Unit,
     modifier: Modifier = Modifier,
+    map: SpotMap = koinInject(),
     viewModel: SpotDetailViewModel = koinViewModel { parametersOf(spotId, date) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    SpotDetailScreen(state = state, onIntent = viewModel::onIntent, onBack = onBack, modifier = modifier)
+    SpotDetailScreen(state = state, map = map, onIntent = viewModel::onIntent, onBack = onBack, onOpenMap = onOpenMap, modifier = modifier)
 }

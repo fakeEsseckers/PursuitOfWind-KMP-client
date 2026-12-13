@@ -13,6 +13,7 @@ import io.github.esseckers.pursuitofwind.data.model.MySpot
 import io.github.esseckers.pursuitofwind.engine.DecisionEngine
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotmap.domain.entity.SpotMapSnapshotEntity
+import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapInputs
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapPanel
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapState
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview.SpotMapPreviewData
@@ -54,6 +55,38 @@ class SpotMapReducerTest {
         // The first of the rider's spots by name.
         assertEquals(MapCameraUi(dune.location, MapCameraUi.REGION_ZOOM), map.start)
         assertEquals(SpotMapPanel.Hint, SpotMapPreviewData.browsing.panel)
+    }
+
+    @Test
+    fun `a map opened on a spot starts on it with it chosen as if its marker had been tapped`() {
+        val showing = SpotMapPreviewData.showing
+        val tapped = SpotMapPreviewData.selected
+
+        assertEquals(MapCameraUi(saltLagoon.location, MapCameraUi.SPOT_ZOOM), showing.map?.start)
+        assertEquals(saltLagoon.id, showing.inputs.selected)
+        assertEquals(
+            listOf(saltLagoon.id),
+            showing.map
+                ?.markers
+                ?.filter { it.selected }
+                ?.map { it.id },
+        )
+        assertEquals(tapped.panel, showing.panel)
+        assertEquals(tapped.map?.markers, showing.map?.markers)
+        assertNull(showing.map?.pin)
+    }
+
+    @Test
+    fun `a map opened on a spot the rider follows takes the drive they already have to it`() {
+        val showing =
+            SpotMapReducer.reduce(
+                SpotMapState(inputs = SpotMapInputs(showing = dune.id, selected = dune.id)),
+                SpotMapPreviewData.browsing.inputs.snapshot!!
+                    .let { SpotMapResult.DataChanged(it) },
+            )
+
+        assertEquals(60, showing.inputs.driveMinutes)
+        assertTrue(showing.selected().followed)
     }
 
     @Test

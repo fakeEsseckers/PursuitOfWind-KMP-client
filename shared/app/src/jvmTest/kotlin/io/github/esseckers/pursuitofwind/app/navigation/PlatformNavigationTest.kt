@@ -59,6 +59,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * The app's navigation with what comes in from the platform, on the real screens and the real data layer: links the
@@ -260,17 +261,48 @@ class PlatformNavigationTest {
         }
 
     @Test
-    fun `a link to a spot the rider does not follow shows nothing of it and fetches nothing`() =
+    fun `a link to a spot that is in no list says it is not found and fetches no forecast of it`() =
         runComposeUiTest {
             showApp()
 
             assertTrue(links.open("pursuitofwind://spot/somewhere-else"))
 
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.missing")).fetchSemanticsNodes().isNotEmpty() }
+            onNode(hasText("Spot not found")).assertIsDisplayed()
+            onNodeWithTag("spot.add").assertDoesNotExist()
             onNodeWithContentDescription("Back").performClick()
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
-            // The screen decides whether to fetch before it shows anything; the rule itself is in SpotDetailRefreshPolicyTest.
+            // The catalog is asked about the spot first; with no such spot there is nothing to fetch a forecast for.
             assertEquals(0, elsewhereForecast.sent)
+        }
+
+    @Test
+    fun `a link to a spot of the catalog shows its forecast and Add to mine follows it`() =
+        runComposeUiTest {
+            showApp()
+
+            assertTrue(links.open("pursuitofwind://spot/salt-lagoon"))
+
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.ready")).fetchSemanticsNodes().isNotEmpty() }
+            onNode(isHeading() and hasText("Salt Lagoon")).assertIsDisplayed()
+            onNodeWithTag("spot.chart").assertIsDisplayed()
+            onNodeWithTag("spot.add").assertIsDisplayed().performClick()
+
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.add")).fetchSemanticsNodes().isEmpty() }
+            // The drive reaches the header with the next snapshot, a moment after the button goes.
+            val drive = isHeading() and hasText("Salt Lagoon") and hasText("1 h drive", substring = true)
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(drive).fetchSemanticsNodes().isNotEmpty() }
+            val followed =
+                runBlocking {
+                    graph.koin
+                        .get<SpotRepository>()
+                        .mySpots
+                        .first()
+                        .value
+                        .single { it.spot.id.value == "salt-lagoon" }
+                }
+            assertEquals(60.minutes, followed.drive)
+            assertTrue(followed.favorite)
         }
 
     @Test

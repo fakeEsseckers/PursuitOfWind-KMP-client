@@ -2,6 +2,9 @@ package io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.viewmo
 
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshStatus
+import io.github.esseckers.pursuitofwind.core.resources.Res
+import io.github.esseckers.pursuitofwind.core.resources.error_network
+import io.github.esseckers.pursuitofwind.core.ui.DayLabel
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.feature.spotdetail.BERLIN
 import io.github.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
@@ -9,7 +12,9 @@ import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SUNDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
 import io.github.esseckers.pursuitofwind.feature.spotdetail.forecast
+import io.github.esseckers.pursuitofwind.feature.spotdetail.nordstrand
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.mapper.SpotDetailStateMapper
+import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.AddUi
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.Selection
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailInputs
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState
@@ -21,13 +26,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 class SpotDetailReducerTest {
-    private val reducer = SpotDetailReducer(BERLIN)
+    private val reducer = SpotDetailReducer()
     private val now = at(SATURDAY, 8, 20)
 
     private val opened = SpotDetailState(SpotDetailInputs(NORDSTRAND))
@@ -57,12 +63,12 @@ class SpotDetailReducerTest {
 
     @Test
     fun `a selection shows what the whole mapping would and reuses the engine's answer`() {
-        val selections = listOf(Selection.Hour(at(SATURDAY, 10)), Selection.Day(SUNDAY), Selection.First, Selection.Hour(at(SUNDAY, 15)))
+        val selections = listOf(Selection.Hour(at(SATURDAY, 10)), Selection.First, Selection.Hour(at(SUNDAY, 15)))
         assertNotNull(ready.evaluation)
 
         for (selection in selections) {
             val selected = ready.after(SpotDetailResult.Selected(selection))
-            val mapped = SpotDetailStateMapper.map(ready.inputs.copy(selection = selection), BERLIN)
+            val mapped = SpotDetailStateMapper.map(ready.inputs.copy(selection = selection))
 
             assertEquals(mapped.content, selected.content, selection.toString())
             assertSame(ready.evaluation, selected.evaluation)
@@ -77,7 +83,7 @@ class SpotDetailReducerTest {
         for (change in changes) {
             val changed = ready.after(change)
             val selected = changed.after(SpotDetailResult.Selected(Selection.First))
-            val mapped = SpotDetailStateMapper.map(changed.inputs.copy(selection = Selection.First), BERLIN)
+            val mapped = SpotDetailStateMapper.map(changed.inputs.copy(selection = Selection.First))
 
             assertEquals(mapped.content, selected.content, change.toString())
         }
@@ -90,15 +96,96 @@ class SpotDetailReducerTest {
 
         assertEquals(at(SATURDAY, 10), after.selected.start)
         assertSame(before.chart, after.chart)
-        assertSame(before.windows, after.windows)
-        assertSame(before.days, after.days)
+        assertSame(before.map, after.map)
     }
 
     @Test
-    fun `selecting a day shows its best window or its first daylight hour within the riding hours`() {
-        val sunday = assertIs<Content.Ready>(ready.after(SpotDetailResult.Selected(Selection.Day(SUNDAY))).content)
+    fun `a spot opened for a later day starts on its first hour and keeps its day through new data`() {
+        val tomorrow =
+            SpotDetailState(
+                SpotDetailInputs(NORDSTRAND, date = SUNDAY),
+            ).after(SpotDetailResult.DataChanged(snapshot()), SpotDetailResult.ClockTicked(now))
+        val content = assertIs<Content.Ready>(tomorrow.content)
+        val later = assertIs<Content.Ready>(tomorrow.after(SpotDetailResult.ClockTicked(now + 1.hours)).content)
 
-        assertEquals(at(SUNDAY, 9), sunday.selected.start)
+        assertEquals(
+            at(SUNDAY, 0),
+            content.chart.hours
+                .first()
+                .start,
+        )
+        assertEquals(DayLabel.Tomorrow, content.day)
+        // An hour later it is still Sunday's whole day, and nothing on screen changed.
+        assertSame(content.chart, later.chart)
+    }
+
+    @Test
+    fun `the base map failing shows in the state and loading shows it again`() {
+        val failed = ready.after(SpotDetailResult.BaseMapLoaded(loaded = false))
+        val loaded = failed.after(SpotDetailResult.BaseMapLoaded(loaded = true))
+
+        assertTrue(failed.baseMapFailed)
+        assertFalse(loaded.baseMapFailed)
+        assertSame((ready.content as Content.Ready).map, (failed.content as Content.Ready).map)
+    }
+
+    @Test
+    fun `adding a spot is busy while it runs keeps its failure for a retry and hides the button once it worked`() {
+        val catalog =
+            SpotDetailState(SpotDetailInputs(NORDSTRAND)).after(
+                SpotDetailResult.DataChanged(snapshot(spot = null, catalogSpot = nordstrand().spot)),
+                SpotDetailResult.ClockTicked(now),
+            )
+
+        val started = catalog.after(SpotDetailResult.AddStarted)
+        val failed = started.after(SpotDetailResult.AddFinished(AppError.Network))
+        val retrying = failed.after(SpotDetailResult.AddStarted)
+        val worked = retrying.after(SpotDetailResult.AddFinished(null))
+
+        assertEquals(AddUi(busy = false, error = null, drive = 60.minutes), catalog.add)
+        assertEquals(AddUi(busy = true, error = null, drive = 60.minutes), started.add)
+        assertEquals(AddUi(busy = false, error = Res.string.error_network, drive = 60.minutes), failed.add)
+        assertEquals(AddUi(busy = true, error = null, drive = 60.minutes), retrying.add)
+        assertNull(worked.add)
+    }
+
+    @Test
+    fun `the button stays away only until the cache shows the spot as followed and comes back when it is unfollowed`() {
+        val catalog = snapshot(spot = null, catalogSpot = nordstrand().spot)
+        val unknown =
+            SpotDetailState(
+                SpotDetailInputs(NORDSTRAND),
+            ).after(SpotDetailResult.DataChanged(catalog), SpotDetailResult.ClockTicked(now))
+
+        val added = unknown.after(SpotDetailResult.AddStarted, SpotDetailResult.AddFinished(null))
+        val followed = added.after(SpotDetailResult.DataChanged(snapshot()))
+        val unfollowed = followed.after(SpotDetailResult.DataChanged(catalog))
+
+        assertNull(added.add)
+        assertTrue(added.inputs.added)
+        assertNull(followed.add)
+        assertFalse(followed.inputs.added)
+        assertEquals(AddUi(busy = false, error = null, drive = 60.minutes), unfollowed.add)
+    }
+
+    @Test
+    fun `a cache that caught up before the add ended leaves nothing hidden once the spot is unfollowed`() {
+        val catalog = snapshot(spot = null, catalogSpot = nordstrand().spot)
+        val unknown =
+            SpotDetailState(
+                SpotDetailInputs(NORDSTRAND),
+            ).after(SpotDetailResult.DataChanged(catalog), SpotDetailResult.ClockTicked(now))
+
+        val followedFirst =
+            unknown.after(
+                SpotDetailResult.AddStarted,
+                SpotDetailResult.DataChanged(snapshot()),
+                SpotDetailResult.AddFinished(null),
+            )
+        val unfollowed = followedFirst.after(SpotDetailResult.DataChanged(catalog))
+
+        assertFalse(followedFirst.inputs.added)
+        assertNotNull(unfollowed.add)
     }
 
     @Test
@@ -114,7 +201,7 @@ class SpotDetailReducerTest {
         val after = assertIs<Content.Ready>(ready.after(SpotDetailResult.ClockTicked(now + 1.minutes)).content)
 
         assertSame(before.chart, after.chart)
-        assertTrue(after.nowOffset > before.nowOffset)
+        assertTrue(after.nowOffset!! > before.nowOffset!!)
     }
 
     @Test

@@ -23,6 +23,8 @@ import io.github.esseckers.pursuitofwind.core.platform.VisibleActivity
 import io.github.esseckers.pursuitofwind.core.platform.WorkManagerRefreshScheduler
 import io.github.esseckers.pursuitofwind.data.Environment
 import org.koin.dsl.module
+import org.maplibre.compose.map.AndroidRenderMode
+import org.maplibre.compose.map.MapUiOptions
 
 /**
  * Starts the app's dependency graph. Call from `Application.onCreate`, before any screen is shown. [apiBaseUrl] is the
@@ -46,7 +48,11 @@ fun startPursuitOfWind(
                 single<LocationPermission> { AndroidLocationPermission(application, get()) }
                 single<BackgroundRefreshScheduler> { WorkManagerRefreshScheduler(application) }
                 single<AppLocale> { AndroidAppLocale() }
-                single<SpotMap> { MapLibreSpotMap() }
+                single<SpotMap> {
+                    // A preview sits inside a scrolling column. The map there draws into a texture, not a surface: a surface is a
+                    // hole punched through the window, so it does not follow rounded corners and can lag behind a scroll.
+                    MapLibreSpotMap(previewOptions = MapUiOptions(MapUiOptions.None) { renderMode = AndroidRenderMode.Texture })
+                }
                 single<TextClipboard> { AndroidTextClipboard(application) }
                 single<PushTokenSource> { NoPushToken }
             },

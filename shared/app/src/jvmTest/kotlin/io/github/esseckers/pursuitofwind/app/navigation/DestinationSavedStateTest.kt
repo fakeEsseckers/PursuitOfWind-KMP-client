@@ -49,6 +49,11 @@ class DestinationSavedStateTest {
                 ),
                 NavBackStack<NavKey>(Destination.Welcome, Destination.SetUpProfile, Destination.PickSpots, Destination.SpotMap()),
                 NavBackStack<NavKey>(Destination.Today, Destination.Spots, Destination.SpotMap(editing = "spt_0001")),
+                NavBackStack<NavKey>(
+                    Destination.Today,
+                    Destination.SpotDetail("nordstrand-bay"),
+                    Destination.SpotMap(showing = "nordstrand-bay"),
+                ),
                 NavBackStack<NavKey>(Destination.Today, Destination.Profile),
             )
 

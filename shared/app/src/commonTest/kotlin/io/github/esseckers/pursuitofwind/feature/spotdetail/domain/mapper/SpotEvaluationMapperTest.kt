@@ -1,12 +1,7 @@
 package io.github.esseckers.pursuitofwind.feature.spotdetail.domain.mapper
 
-import io.github.esseckers.pursuitofwind.engine.model.Bearing
-import io.github.esseckers.pursuitofwind.engine.model.Confidence
 import io.github.esseckers.pursuitofwind.engine.model.ForecastHour
-import io.github.esseckers.pursuitofwind.engine.model.ModelId
-import io.github.esseckers.pursuitofwind.engine.model.ModelWind
-import io.github.esseckers.pursuitofwind.engine.model.WindSpeed
-import io.github.esseckers.pursuitofwind.feature.spotdetail.BERLIN
+import io.github.esseckers.pursuitofwind.feature.spotdetail.FRIDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.MONDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SUNDAY
@@ -16,39 +11,87 @@ import io.github.esseckers.pursuitofwind.feature.spotdetail.domain.entity.SpotEv
 import io.github.esseckers.pursuitofwind.feature.spotdetail.forecast
 import io.github.esseckers.pursuitofwind.feature.spotdetail.nordstrand
 import io.github.esseckers.pursuitofwind.feature.spotdetail.saturdayOn
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.toLocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 class SpotEvaluationMapperTest {
     private fun evaluate(
         hours: List<ForecastHour> = saturdayOn(),
         now: Instant = at(SATURDAY, 8, 20),
-    ): SpotEvaluationEntity = SpotEvaluationMapper.evaluate(alex(), nordstrand(), hours, now)
+        date: LocalDate? = null,
+    ): SpotEvaluationEntity = SpotEvaluationMapper.evaluate(alex(), nordstrand(), hours, now, date)
 
     private fun SpotEvaluationEntity.dates() = hours.map { it.start.toLocalDateTime(zone).date }.distinct()
 
     @Test
-    fun `the hours start at the current one and cover today and the next two days at the spot`() {
-        val longer = evaluate(hours = forecast(from = at(SATURDAY, 12), count = 72) { 10.0 }, now = at(SATURDAY, 12))
+    fun `without a date the day is today from the current hour on no past hours`() {
+        val today = evaluate()
 
-        assertEquals(at(SATURDAY, 8), evaluate().hours.first().start)
-        // A refresh at noon reaches into Tuesday; the hours stop at the end of Monday.
-        assertEquals(listOf(SATURDAY, SUNDAY, MONDAY), longer.dates())
-        assertEquals(at(MONDAY, 23), longer.hours.last().start)
+        assertEquals(at(SATURDAY, 8), today.hours.first().start)
+        assertEquals(at(SATURDAY, 23), today.hours.last().start)
+        assertEquals(listOf(SATURDAY), today.dates())
+        assertEquals(16, today.hours.size)
+        assertEquals(at(SATURDAY, 20), evaluate(now = at(SATURDAY, 20, 59)).hours.first().start)
     }
 
     @Test
-    fun `a last day the cache does not cover until midnight is left out`() {
-        val untilMondayNoon = evaluate(hours = forecast(count = 60) { 18.0 })
+    fun `a given later day shows that whole day the one with the clock change 25 hours long`() {
+        val sunday = evaluate(date = SUNDAY)
 
-        assertEquals(listOf(SATURDAY, SUNDAY), untilMondayNoon.dates())
-        assertTrue(untilMondayNoon.windows.none { it.start.toLocalDateTime(untilMondayNoon.zone).date == MONDAY })
+        assertEquals(listOf(SUNDAY), sunday.dates())
+        assertEquals(at(SUNDAY, 0), sunday.hours.first().start)
+        assertEquals(25, sunday.hours.size)
+        assertEquals(evaluate(date = MONDAY).hours.first().start, at(MONDAY, 0))
+    }
+
+    @Test
+    fun `a day that is today in the past or not covered falls back to today`() {
+        val today = evaluate().hours.map { it.start }
+
+        assertEquals(today, evaluate(date = SATURDAY).hours.map { it.start })
+        assertEquals(today, evaluate(date = FRIDAY).hours.map { it.start })
+        // The cache ends on Monday at midnight.
+        assertEquals(today, evaluate(date = LocalDate(2026, 10, 27)).hours.map { it.start })
+        // Monday is only covered until its morning: not a whole day.
+        assertEquals(today, evaluate(hours = forecast(count = 60) { 18.0 }, date = MONDAY).hours.map { it.start })
+    }
+
+    @Test
+    fun `an old cache that no longer reaches today shows its first upcoming day`() {
+        val old = evaluate(hours = forecast(count = 30) { 6.0 }, now = at(SUNDAY, 2), date = FRIDAY)
+
+        assertEquals(listOf(SUNDAY), old.dates())
+        assertTrue(evaluate(hours = emptyList()).hours.isEmpty())
+    }
+
+    @Test
+    fun `windows are found in the hours of the day only`() {
+        val windy =
+            forecast { local -> if (local.hour in 13..16) 20.0 else 6.0 }
+
+        val saturday = evaluate(hours = windy)
+        val sunday = evaluate(hours = windy, date = SUNDAY)
+
+        assertEquals(listOf(at(SATURDAY, 13)), saturday.windows.map { it.start })
+        assertEquals(listOf(at(SUNDAY, 13)), sunday.windows.map { it.start })
+        assertEquals(sunday.hours.size, sunday.verdicts.size)
+    }
+
+    @Test
+    fun `a window cannot run past midnight where the day ends`() {
+        val lateWind =
+            forecast { local -> if (aroundMidnight(local)) 20.0 else 6.0 }
+
+        val saturday = evaluate(hours = lateWind)
+
+        assertTrue(saturday.windows.all { it.end <= at(SUNDAY, 0) })
     }
 
     @Test
@@ -60,47 +103,27 @@ class SpotEvaluationMapperTest {
     }
 
     @Test
-    fun `the first window worth riding is also the best one on its day`() {
+    fun `the first window worth riding is the first one that qualifies`() {
         val evaluation = evaluate()
-        val first = SpotEvaluationMapper.firstWorthRiding(evaluation)
 
-        assertEquals(at(SATURDAY, 13), first?.start)
-        assertEquals(first, SpotEvaluationMapper.bestWindowOn(evaluation, SATURDAY))
-        assertNull(SpotEvaluationMapper.bestWindowOn(evaluation, SUNDAY))
+        assertEquals(at(SATURDAY, 13), SpotEvaluationMapper.firstWorthRiding(evaluation)?.start)
         assertNull(SpotEvaluationMapper.firstWorthRiding(evaluate(hours = forecast { 6.0 })))
     }
 
     @Test
-    fun `the best window on a day is the longest one even when the models agree less on it`() {
-        // Sunday: a 3 h window the models agree on, then a 4 h one where a third model sees 8 kn more (LOW confidence).
-        val disagreeing = ModelWind(WindSpeed.knots(28.0), WindSpeed.knots(32.0), Bearing(240.0))
-        val sunday =
-            forecast { local -> if (local.date == SUNDAY && local.hour in 9..16 && local.hour != 12) 20.0 else 6.0 }
-                .map { hour ->
-                    val local = hour.start.toLocalDateTime(BERLIN)
-                    if (local.date == SUNDAY &&
-                        local.hour in 13..16
-                    ) {
-                        hour.copy(byModel = hour.byModel + (ModelId.GFS to disagreeing))
-                    } else {
-                        hour
-                    }
-                }
-
-        val best = SpotEvaluationMapper.bestWindowOn(evaluate(hours = sunday), SUNDAY)
-
-        assertEquals(at(SUNDAY, 13), best?.start)
-        assertEquals(4.hours, best?.usable)
-        assertEquals(Confidence.LOW, best?.confidence)
-    }
-
-    @Test
-    fun `a window that can no longer be reached is found but not reachable`() {
+    fun `a window that can no longer be reached is found but does not qualify`() {
         // Leaving at 15:00, the rider would arrive and be rigged at 17:30, after the window has ended.
         val evaluation = evaluate(now = at(SATURDAY, 15))
 
         assertEquals(1, evaluation.windows.size)
         assertFalse(evaluation.windows.single().qualifies)
-        assertEquals(emptyList(), SpotEvaluationMapper.reachableWindows(evaluation))
+        assertNull(SpotEvaluationMapper.firstWorthRiding(evaluation))
+    }
+
+    /** The four hours before and after the night between Saturday and Sunday. */
+    private fun aroundMidnight(local: LocalDateTime): Boolean {
+        val evening = local.date == SATURDAY && local.hour >= 20
+        val night = local.date == SUNDAY && local.hour < 4
+        return evening || night
     }
 }

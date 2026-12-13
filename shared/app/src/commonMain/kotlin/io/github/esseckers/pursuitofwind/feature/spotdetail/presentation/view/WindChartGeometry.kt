@@ -6,14 +6,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.Dp
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.WindChartUi
 
-/** Heights of the chart's lanes, top to bottom: day names, bars, direction arrows, times. */
+/** Heights of the chart's lanes, top to bottom: a little room above, bars, direction arrows, times. */
 internal data class ChartLayout(
-    val dayLane: Dp,
+    val top: Dp,
     val plot: Dp,
     val arrowLane: Dp,
     val timeLane: Dp,
 ) {
-    val total: Dp get() = dayLane + plot + arrowLane + timeLane
+    val total: Dp get() = top + plot + arrowLane + timeLane
 }
 
 /**

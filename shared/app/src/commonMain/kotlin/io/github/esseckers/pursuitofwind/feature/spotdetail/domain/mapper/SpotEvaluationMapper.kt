@@ -9,59 +9,52 @@ import io.github.esseckers.pursuitofwind.feature.spotdetail.domain.entity.SpotEv
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
-/** Today and the next two days at the spot, as on Today. */
-internal const val CHART_DAYS = 3
-
-/** The engine's answer for one spot, and the rules for which of its windows the rider is shown first. */
+/** The engine's answer for one day at one spot, and the rule for which of its windows the rider is shown first. */
 internal object SpotEvaluationMapper {
     /**
-     * The hours of [hours] that have not ended by [now], over at most [CHART_DAYS] days at the spot, judged for the
-     * rider: a last day the cache does not cover until midnight is left out, because its windows would end where the data
-     * ends.
+     * The hours of one day at the spot, judged for the rider: the day of [date] (local to the spot) when it is a later
+     * day the cache covers until midnight, otherwise today, from the hour that has not ended by [now]. A day that is
+     * today, in the past, or not covered falls back to today, so the screen always has a day to show. The windows are
+     * found in that day's hours only, so none reaches past midnight.
      */
     fun evaluate(
         profile: Profile,
         spot: MySpot,
         hours: List<ForecastHour>,
         now: Instant,
+        date: LocalDate? = null,
     ): SpotEvaluationEntity {
         val config = spot.toSpotConfig()
-        val shown = shownHours(hours, now, config.timeZone)
+        val shown = dayHours(hours, now, config.timeZone, date)
         val verdicts = shown.map { DecisionEngine.evaluateHour(it, profile.rider, config) }
         return SpotEvaluationEntity(shown, verdicts, DecisionEngine.findWindows(verdicts, config, profile.rider, now), config.timeZone)
     }
 
-    /** The windows the rider can still reach; one whose riding time has run out before the arrival is left out. */
-    fun reachableWindows(evaluation: SpotEvaluationEntity): List<SessionWindow> = evaluation.windows.filter { it.isReachable }
-
     /** The first window worth riding, if any. */
     fun firstWorthRiding(evaluation: SpotEvaluationEntity): SessionWindow? = evaluation.windows.firstOrNull { it.qualifies }
 
-    /** The best window worth riding that starts on [date] at the spot, if any: ranked as the day decision ranks them. */
-    fun bestWindowOn(
-        evaluation: SpotEvaluationEntity,
-        date: LocalDate,
-    ): SessionWindow? {
-        val windows = evaluation.windows.filter { it.qualifies && it.start.toLocalDateTime(evaluation.zone).date == date }
-        // One spot, one drive: the drive decides nothing here.
-        return DecisionEngine.bestFirst(windows) { Duration.ZERO }.firstOrNull()
-    }
-
-    private fun shownHours(
+    private fun dayHours(
         hours: List<ForecastHour>,
         now: Instant,
         zone: TimeZone,
+        date: LocalDate?,
     ): List<ForecastHour> {
-        val upcoming = hours.sortedBy { it.start }.filter { it.start + 1.hours > now }
-        val dates = upcoming.map { it.start.toLocalDateTime(zone).date }.distinct()
-        val days = dates.take(CHART_DAYS)
-        val coveredUntilMidnight =
-            dates.size > CHART_DAYS || upcoming.lastOrNull()?.let { (it.start + 1.hours).toLocalDateTime(zone).date > days.last() } == true
-        val shown = if (days.size > 1 && !coveredUntilMidnight) days.dropLast(1) else days
-        return upcoming.filter { it.start.toLocalDateTime(zone).date in shown }
+        val byDate = hours.sortedBy { it.start }.filter { it.start + 1.hours > now }.groupBy { it.start.toLocalDateTime(zone).date }
+        val today = byDate.keys.firstOrNull() ?: return emptyList()
+        val day = date?.takeIf { it > today && coversUntilMidnight(byDate, it, zone) } ?: today
+        return byDate.getValue(day)
+    }
+
+    /** True when the cache has [date]'s hours up to midnight: more days follow, or its last hour ends on the next date. */
+    private fun coversUntilMidnight(
+        byDate: Map<LocalDate, List<ForecastHour>>,
+        date: LocalDate,
+        zone: TimeZone,
+    ): Boolean {
+        val last = byDate[date]?.last() ?: return false
+        return byDate.keys.any { it > date } || (last.start + 1.hours).toLocalDateTime(zone).date > date
     }
 }

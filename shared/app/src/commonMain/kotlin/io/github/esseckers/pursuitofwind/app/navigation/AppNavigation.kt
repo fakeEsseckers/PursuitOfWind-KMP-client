@@ -180,7 +180,7 @@ private fun EntryProviderScope<NavKey>.onboarding(navigator: Navigator) {
     }
     entry<Destination.SpotMap> { key ->
         val leave = { navigator.back(from = key) }
-        SpotMapRoute(editing = key.editing?.let(::SpotId), onFinished = leave, onBack = leave)
+        SpotMapRoute(editing = key.editing?.let(::SpotId), showing = key.showing?.let(::SpotId), onFinished = leave, onBack = leave)
     }
 }
 
@@ -249,7 +249,12 @@ private fun EntryProviderScope<NavKey>.screensOnTop(navigator: Navigator) {
     }
     entry<Destination.SpotDetail>(metadata = { key -> if (key.besideList) spotDetailPane else emptyMap() }) { key ->
         PaneInsets(away = WindowInsetsSides.Start) {
-            SpotDetailRoute(spotId = SpotId(key.spotId), date = key.date, onBack = { navigator.back(from = key) })
+            SpotDetailRoute(
+                spotId = SpotId(key.spotId),
+                date = key.date,
+                onBack = { navigator.back(from = key) },
+                onOpenMap = { navigator.open(Destination.SpotMap(showing = key.spotId)) },
+            )
         }
     }
 }

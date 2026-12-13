@@ -10,6 +10,7 @@ import app.cash.turbine.test
 import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
 import io.github.esseckers.pursuitofwind.core.location.MyLocationNotice
 import io.github.esseckers.pursuitofwind.core.location.ScriptedPermission
+import io.github.esseckers.pursuitofwind.core.map.MapCameraUi
 import io.github.esseckers.pursuitofwind.core.map.MyPositionUi
 import io.github.esseckers.pursuitofwind.core.platform.LocationPermission
 import io.github.esseckers.pursuitofwind.core.resources.Res
@@ -53,6 +54,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -89,7 +91,10 @@ class SpotMapViewModelTest {
         releaseMainDispatcher()
     }
 
-    private fun viewModel(editing: SpotId? = null): SpotMapViewModel =
+    private fun viewModel(
+        editing: SpotId? = null,
+        showing: SpotId? = null,
+    ): SpotMapViewModel =
         ViewModelProvider.create(
             viewModels,
             viewModelFactory {
@@ -98,6 +103,7 @@ class SpotMapViewModelTest {
                         repository = koin.get(),
                         deviceZone = TimeZone.of("Europe/Berlin"),
                         editing = editing,
+                        showing = showing,
                         myLocation = koin.get(),
                     )
                 }
@@ -270,13 +276,13 @@ class SpotMapViewModelTest {
             val adding =
                 ViewModelProvider.create(
                     viewModels,
-                    viewModelFactory { initializer { koin.get<SpotMapViewModel> { parametersOf(null) } } },
+                    viewModelFactory { initializer { koin.get<SpotMapViewModel> { parametersOf(null, null) } } },
                 )
             val changing = ViewModelStore()
             val editing =
                 ViewModelProvider.create(
                     changing,
-                    viewModelFactory { initializer { koin.get<SpotMapViewModel> { parametersOf(SpotId("dune-point")) } } },
+                    viewModelFactory { initializer { koin.get<SpotMapViewModel> { parametersOf(SpotId("dune-point"), null) } } },
                 )
 
             assertEquals(
@@ -412,6 +418,61 @@ class SpotMapViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
             assertEquals(0, permission.requests)
+        }
+
+    @Test
+    fun `a map opened on a spot opens on it, chosen, and asks nothing about the location`() =
+        runTest(dispatcher) {
+            permission.allowed = true
+            val viewModel = viewModel(showing = saltLagoon)
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                val opened = awaitLoaded()
+                val spot = catalog().single { it.id == saltLagoon }
+
+                assertEquals(saltLagoon, opened.inputs.selected)
+                assertEquals(MapCameraUi(spot.location, MapCameraUi.SPOT_ZOOM), opened.map?.start)
+                assertEquals(
+                    listOf(saltLagoon),
+                    opened.map
+                        ?.markers
+                        ?.filter { it.selected }
+                        ?.map { it.id },
+                )
+                assertEquals(spot.name, assertIs<SpotMapPanel.Selected>(opened.panel).name)
+                assertEquals(MyPositionUi(), opened.map?.position)
+                assertEquals(false, opened.inputs.location.opened)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(0, permission.requests)
+        }
+
+    @Test
+    fun `the button still works on a map opened on a spot`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel(showing = saltLagoon)
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitLoaded()
+                permission.answer = true
+                viewModel.onIntent(SpotMapIntent.Location(MyLocationIntent.Tap))
+
+                awaitState { it.map?.position == MyPositionUi(shown = true, centering = true, byRider = true) }
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(1, permission.requests)
+        }
+
+    @Test
+    fun `a spot shown from its own screen is followed from the map at its drive`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel(showing = saltLagoon)
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitLoaded()
+                viewModel.onIntent(SpotMapIntent.Follow)
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) { assertEquals(SpotMapEffect.Finished, awaitItem()) }
+
+            assertEquals(listOf(Triple(saltLagoon, 60.minutes, true)), mySpots().map { Triple(it.spot.id, it.drive, it.favorite) })
         }
 
     @Test

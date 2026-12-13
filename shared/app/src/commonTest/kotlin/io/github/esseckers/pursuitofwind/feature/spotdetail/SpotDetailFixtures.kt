@@ -107,10 +107,15 @@ fun saturdayOn(withGfs: Boolean = false): List<ForecastHour> =
         }
     }
 
-/** Alex, Nordstrand Bay and [hours], all fetched at [fetched]. */
+/**
+ * Alex, Nordstrand Bay (followed, or only in the catalog when [spot] is null and [catalogSpot] is given) and [hours], all
+ * fetched at [fetched].
+ */
 internal fun snapshot(
     fetched: Instant = at(SATURDAY, 8) - 5.minutes,
     hours: List<ForecastHour> = saturdayOn(),
     spot: MySpot? = nordstrand(),
     profile: Profile? = alex(),
-): SpotDetailSnapshotEntity = SpotDetailSnapshotEntity(Cached(profile, fetched), Cached(spot, fetched), Cached(hours, fetched))
+    catalogSpot: Spot? = spot?.spot,
+): SpotDetailSnapshotEntity =
+    SpotDetailSnapshotEntity(Cached(profile, fetched), Cached(spot, fetched), Cached(hours, fetched), Cached(catalogSpot, fetched))

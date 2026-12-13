@@ -28,11 +28,13 @@ internal sealed interface Destination : NavKey {
 
     /**
      * The map of spots: add a spot by pointing at its beach and water, or follow one; opened from the spot picker. With
-     * [editing], it changes that spot, which the rider added; opened so from the Spots tab.
+     * [editing], it changes that spot, which the rider added; opened so from the Spots tab. With [showing], it opens on
+     * that spot, chosen as if its marker had been tapped; opened so from the spot's own screen.
      */
     @Serializable
     data class SpotMap(
         val editing: String? = null,
+        val showing: String? = null,
     ) : Destination
 
     /** Tab: the answer for today and the next days. The root of the app once the rider is set up. */

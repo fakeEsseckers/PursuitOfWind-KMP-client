@@ -23,11 +23,15 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
@@ -38,7 +42,7 @@ import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.S
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailIntent
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.preview.SpotDetailPreviewData
-import kotlinx.datetime.LocalDate
+import io.github.esseckers.pursuitofwind.testing.ScriptedSpotMap
 import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -52,6 +56,8 @@ import kotlin.time.Duration.Companion.hours
 class SpotDetailScreenTest {
     private val intents = mutableListOf<SpotDetailIntent>()
     private var backs = 0
+    private var mapOpened = 0
+    private val map = ScriptedSpotMap()
     private val systemLocale = Locale.getDefault()
     private val data = SpotDetailPreviewData
 
@@ -78,9 +84,15 @@ class SpotDetailScreenTest {
     ) {
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                PursuitOfWindTheme(
-                    darkTheme = false,
-                ) { SpotDetailScreen(state = state, onIntent = { intents += it }, onBack = { backs++ }) }
+                PursuitOfWindTheme(darkTheme = false) {
+                    SpotDetailScreen(
+                        state = state,
+                        map = map,
+                        onIntent = { intents += it },
+                        onBack = { backs++ },
+                        onOpenMap = { mapOpened++ },
+                    )
+                }
             }
         }
     }
@@ -96,12 +108,52 @@ class SpotDetailScreenTest {
         }
 
     @Test
+    fun `the chart is headed by the day, and tomorrow's by its name`() =
+        runComposeUiTest {
+            var state by mutableStateOf(data.ready)
+            setContent {
+                PursuitOfWindTheme {
+                    SpotDetailScreen(state = state, map = map, onIntent = {}, onBack = {}, onOpenMap = {})
+                }
+            }
+
+            onNodeWithTag("spot.day").assert(isHeading()).assert(hasText("Today"))
+            state = data.tomorrow
+            onNodeWithTag("spot.day").assert(hasText("Tomorrow"))
+        }
+
+    @Test
+    fun `there are no day chips and no list of windows`() =
+        runComposeUiTest {
+            show(data.ready)
+
+            onNodeWithTag("spot.day.2026-10-24").assertDoesNotExist()
+            onNodeWithTag("spot.day.2026-10-25").assertDoesNotExist()
+            onNodeWithTag("spot.windows").assertDoesNotExist()
+            onNodeWithTag("spot.window.4").assertDoesNotExist()
+            onNodeWithText("Windows").assertDoesNotExist()
+            onNodeWithText("Hour by hour").assertDoesNotExist()
+        }
+
+    @Test
+    fun `a window is read out on the hours it covers and the legend says what the highlight is`() =
+        runComposeUiTest {
+            show(data.ready)
+
+            onNodeWithTag("spot.hour.5")
+                .assert(hasContentDescription("Today 13:00: 20 kn, gusts 25 kn, wind from the west, GO, in your session"))
+            onNodeWithTag("spot.hour.0").assert(hasContentDescription("Today 08:00: 9 kn, gusts 14 kn, wind from the southwest, NO-GO"))
+            onNodeWithText(
+                "Bars: mean wind. Ticks: gusts. Band: weather models. Shaded: dark. Highlight: your session.",
+            ).assertIsDisplayed()
+        }
+
+    @Test
     fun `every hour of the chart reads as text and a tap shows its details`() =
         runComposeUiTest {
             show(data.ready)
 
             onNodeWithTag("spot.hour.5")
-                .assert(hasContentDescription("Today 13:00: 20 kn, gusts 25 kn, wind from the west, GO"))
                 .assert(hasClickAction())
                 .performClick()
             onNodeWithTag("spot.hour.0").assert(hasContentDescription("Today 08:00:", substring = true))
@@ -110,80 +162,147 @@ class SpotDetailScreenTest {
         }
 
     @Test
-    fun `the selected hour is marked for screen readers and shown in words`() =
+    fun `the selected hour is marked for screen readers and shown in one line`() =
         runComposeUiTest {
             show(data.ready)
 
             onNodeWithTag("spot.hour.4").assertIsSelected()
             onNodeWithTag("spot.hour.5").assertIsNotSelected()
             onNodeWithTag("spot.details")
-                .assert(hasText("Today 12:00"))
+                .assert(hasText("12:00"))
                 .assert(hasText("GO"))
-                .assert(hasText("Wind from the southwest", substring = true))
-                .assert(hasText("Everything fits this hour."))
+                .assert(hasText("wind from the southwest", substring = true))
+                .assert(hasText("14 °C"))
+            // A GO has nothing to explain, and the models are not listed.
+            onNodeWithTag("spot.reason", useUnmergedTree = true).assertDoesNotExist()
+            onNodeWithText("Models", substring = true, useUnmergedTree = true).assertDoesNotExist()
         }
 
     @Test
-    fun `the details of a NO-GO hour say why`() =
+    fun `the line of a NO-GO hour says its most severe reason in words`() =
         runComposeUiTest {
-            show(data.state(selection = Selection.Hour(data.saturday8am)))
+            show(data.state { it.copy(selection = Selection.Hour(data.saturday8am)) })
 
+            // 08:00 is both before the riding hours and too light: the line says the more severe one, and only that.
             onNodeWithTag("spot.details")
                 .assert(hasText("NO-GO"))
-                .assert(hasText("• Not enough wind"))
-                .assert(hasText("• Outside your riding hours"))
-                .assert(hasText("Models: ECMWF 9 · GFS 11 · ICON", substring = true))
+                .assert(hasText("08:00"))
+                .assert(hasText("Outside your riding hours"))
+            onNodeWithTag("spot.reason", useUnmergedTree = true).assert(hasText("Outside your riding hours"))
+            onNodeWithText("Not enough wind", useUnmergedTree = true).assertDoesNotExist()
+            onNodeWithText("Models", substring = true, useUnmergedTree = true).assertDoesNotExist()
         }
 
     @Test
-    fun `day chips and windows move the chart`() =
-        runComposeUiTest {
-            show(data.ready)
-
-            onNodeWithTag("spot.day.2026-10-24").assertIsSelected()
-            onNodeWithTag("spot.day.2026-10-25").performClick()
-            onNodeWithTag("spot.window.4")
-                .performScrollTo()
-                .assert(hasText("Today, 12:00–17:00"))
-                .assert(hasText("Leave by 09:30"))
-                .performClick()
-
-            assertEquals(
-                listOf(SpotDetailIntent.SelectDay(LocalDate(2026, 10, 25)), SpotDetailIntent.SelectHour(data.saturday8am + 4.hours)),
-                intents,
-            )
-        }
-
-    @Test
-    fun `a spot opened for a later day shows its hour on the first frame`() =
+    fun `the selected hour is in view on the first frame`() =
         runComposeUiTest {
             mainClock.autoAdvance = false
-            show(data.state(selection = Selection.Day(LocalDate(2026, 10, 26))))
+            show(data.ready)
 
-            // Monday is two days into the chart, well past the window's width: it shows without a scroll that comes later.
             onNode(selectedHour).assertIsDisplayed()
         }
 
     @Test
-    fun `on a phone the hour's details and the windows sit one under the other`() =
+    fun `the map preview is above the chart, as tall as it and one button that opens the map`() =
         runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
             show(data.ready)
 
-            val details = onNodeWithTag("spot.details").getUnclippedBoundsInRoot()
-            val windows = onNodeWithTag("spot.windows").getUnclippedBoundsInRoot()
-            assertEquals(details.left, windows.left)
-            assertTrue(windows.top >= details.bottom, "$details $windows")
+            val preview =
+                onNodeWithTag("spot.map")
+                    .assert(hasContentDescription("Map of Nordstrand Bay"))
+                    .assert(hasClickAction())
+            onNodeWithTag("map.preview", useUnmergedTree = true).assertExists()
+            val mapBounds = preview.getUnclippedBoundsInRoot()
+            val chartBounds = onNodeWithTag("spot.chart").getUnclippedBoundsInRoot()
+            assertEquals((chartBounds.bottom - chartBounds.top).value, (mapBounds.bottom - mapBounds.top).value, 0.5f)
+            assertTrue(mapBounds.bottom <= chartBounds.top, "$mapBounds $chartBounds")
+
+            preview.performClick()
+            assertEquals(1, mapOpened)
+            val shown = checkNotNull(runOnIdle { map.preview })
+            assertTrue(shown.preview)
+            assertEquals(data.spot().spot.location, shown.pin)
+            assertEquals(data.spot().spot.water, shown.water)
         }
 
     @Test
-    fun `on a tablet the hour's details and the windows sit side by side`() =
-        runSkikoComposeUiTest(size = Size(TABLET_WIDTH, TABLET_HEIGHT)) {
+    fun `the preview tells the screen whether the base map loaded and a failure puts a quiet placeholder in its place`() =
+        runComposeUiTest {
+            var state by mutableStateOf(data.ready)
+            setContent {
+                PursuitOfWindTheme {
+                    SpotDetailScreen(state = state, map = map, onIntent = { intents += it }, onBack = {}, onOpenMap = {})
+                }
+            }
+
+            onNodeWithTag("spot.map.offline", useUnmergedTree = true).assertDoesNotExist()
+            runOnIdle { map.previewBaseMap(loaded = false) }
+            state = data.mapOffline
+
+            onNodeWithTag("spot.map.offline", useUnmergedTree = true).assertIsDisplayed()
+            onNodeWithText("The map did not load. Check your connection.", useUnmergedTree = true).assertIsDisplayed()
+            // Nothing else on the screen is touched: the chart, the line, and the preview is still the button.
+            onNodeWithTag("spot.chart").assertIsDisplayed()
+            onNodeWithTag("spot.details").assertIsDisplayed()
+            onNodeWithTag("spot.map").assert(hasClickAction())
+            assertEquals(listOf<SpotDetailIntent>(SpotDetailIntent.BaseMap(loaded = false)), intents)
+        }
+
+    @Test
+    fun `a spot the rider follows has no button to add it`() =
+        runComposeUiTest {
             show(data.ready)
 
-            val details = onNodeWithTag("spot.details").getUnclippedBoundsInRoot()
-            val windows = onNodeWithTag("spot.windows").getUnclippedBoundsInRoot()
-            assertEquals(details.top, windows.top)
-            assertTrue(windows.left >= details.right, "$details $windows")
+            onNodeWithTag("spot.add").assertDoesNotExist()
+        }
+
+    @Test
+    fun `a spot of the catalog shows its forecast without a drive and offers Add to mine`() =
+        runComposeUiTest {
+            show(data.catalogSpot)
+
+            onNode(isHeading() and hasText("Nordstrand Bay")).assert(hasText("Updated 25 min ago"))
+            onNodeWithTag("spot.chart").assertIsDisplayed()
+            onNodeWithTag("spot.add").assertIsDisplayed().assert(hasText("Add to mine")).performClick()
+
+            assertEquals(listOf<SpotDetailIntent>(SpotDetailIntent.Add), intents)
+        }
+
+    @Test
+    fun `while a spot is added the button is busy and takes no taps, and a failure says why above it`() =
+        runComposeUiTest {
+            var state by mutableStateOf(data.adding)
+            setContent {
+                PursuitOfWindTheme {
+                    SpotDetailScreen(state = state, map = map, onIntent = { intents += it }, onBack = {}, onOpenMap = {})
+                }
+            }
+
+            onNodeWithTag("spot.add").assertIsDisplayed().assert(isNotEnabled()).performClick()
+            assertEquals(emptyList(), intents)
+
+            state = data.addFailed
+            onNodeWithTag("spot.addError").assert(hasText("No connection. Check your internet and try again."))
+            onNodeWithTag("spot.add").assertIsDisplayed().performClick()
+            assertEquals(listOf<SpotDetailIntent>(SpotDetailIntent.Add), intents)
+        }
+
+    @Test
+    fun `the content ends clear of the floating button on a phone`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(data.catalogSpot)
+
+            // To the very end of the content: scrolling the disclaimer into view would stop as soon as it shows.
+            onNodeWithTag("spot.ready").performTouchInput { repeat(4) { swipeUp() } }
+            val disclaimer = onNode(hasText("is not safety advice", substring = true)).getUnclippedBoundsInRoot()
+            val button = onNodeWithTag("spot.add").getUnclippedBoundsInRoot()
+            assertTrue(disclaimer.bottom <= button.top, "$disclaimer $button")
+            // Bottom centre.
+            val buttonCentre =
+                onNodeWithTag("spot.add")
+                    .fetchSemanticsNode()
+                    .boundsInRoot.center.x
+            assertEquals(onRoot().fetchSemanticsNode().size.width / 2f, buttonCentre, 1f)
         }
 
     @Test
@@ -191,7 +310,7 @@ class SpotDetailScreenTest {
         runComposeUiTest {
             setContent {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    PursuitOfWindTheme { SpotDetailScreen(state = data.ready, onIntent = {}, onBack = {}) }
+                    PursuitOfWindTheme { SpotDetailScreen(state = data.ready, map = map, onIntent = {}, onBack = {}, onOpenMap = {}) }
                 }
             }
 
@@ -225,17 +344,20 @@ class SpotDetailScreenTest {
         }
 
     @Test
-    fun `loading and the error and a spot not followed each have their own state`() =
+    fun `loading and the error and a spot that is not found each have their own state`() =
         runComposeUiTest {
             var state by mutableStateOf(data.loading)
-            setContent { PursuitOfWindTheme { SpotDetailScreen(state = state, onIntent = { intents += it }, onBack = {}) } }
+            setContent {
+                PursuitOfWindTheme { SpotDetailScreen(state = state, map = map, onIntent = { intents += it }, onBack = {}, onOpenMap = {}) }
+            }
 
             onNodeWithTag("spot.loading").assert(hasContentDescription("Loading the forecast"))
             state = data.error
             onNodeWithTag("spot.error").assert(hasAnyDescendant(hasText("No connection. Check your internet and try again.")))
             onNodeWithTag("spot.retry").performClick()
-            state = data.notFollowed
-            onNodeWithTag("spot.missing").assert(hasAnyDescendant(hasText("Not one of your spots")))
+            state = data.notFound
+            onNodeWithTag("spot.missing").assert(hasAnyDescendant(hasText("Spot not found")))
+            onNodeWithTag("spot.add").assertDoesNotExist()
 
             assertEquals(listOf<SpotDetailIntent>(SpotDetailIntent.Refresh), intents)
         }
@@ -244,17 +366,21 @@ class SpotDetailScreenTest {
     fun `russian speakers get the screen in russian`() =
         runComposeUiTest {
             Locale.setDefault(Locale.forLanguageTag("ru"))
-            show(data.ready)
+            show(data.catalogSpot)
 
-            onNode(isHeading() and hasText("Nordstrand Bay")).assert(hasText("2 часа в дороге · Обновлено 25 минут назад"))
-            onNodeWithTag("spot.hour.5").assert(hasContentDescription("Сегодня 13:00: 20 уз, порывы 25 уз, ветер западный, ПОГНАЛИ"))
-            onNodeWithTag("spot.details").assert(hasText("Ветер юго-западный", substring = true))
+            onNode(isHeading() and hasText("Nordstrand Bay")).assert(hasText("Обновлено 25 минут назад"))
+            onNodeWithTag("spot.hour.5")
+                .assert(hasContentDescription("Сегодня 13:00: 20 уз, порывы 25 уз, ветер западный, ПОГНАЛИ, в твоей сессии"))
+            onNodeWithTag("spot.details").assert(hasText("ветер юго-западный", substring = true))
+            onNodeWithTag("spot.map").assert(hasContentDescription("Карта: Nordstrand Bay"))
+            onNodeWithTag("spot.add").assert(hasText("Добавить к моим"))
+            onNodeWithTag("spot.day").assert(hasText("Сегодня"))
         }
 
     @Test
     fun `no text is cut off at twice the font size on a phone`() =
         runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
-            show(data.ready, fontScale = 2f)
+            show(data.state { it.copy(selection = Selection.Hour(data.saturday8am)) }, fontScale = 2f)
 
             val screenWidth = onRoot().fetchSemanticsNode().size.width
             val checked = mutableSetOf<String>()
@@ -276,7 +402,19 @@ class SpotDetailScreenTest {
                 }
 
             assertTrue(checked.any { "is not safety advice" in it }, "The end of the screen was never measured: $checked")
+            assertTrue(checked.any { it == "Outside your riding hours" }, "The reason was never measured: $checked")
             assertEquals(emptySet(), cutOff)
+        }
+
+    @Test
+    fun `the details line wraps at twice the font size and shows every part`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(data.ready, fontScale = 2f)
+
+            onNodeWithTag("spot.details").performScrollTo().assertIsDisplayed()
+            val line = onNodeWithTag("spot.details").getUnclippedBoundsInRoot()
+            assertTrue(line.bottom > line.top)
+            onNodeWithTag("spot.details").assert(hasText("12:00")).assert(hasText("GO")).assert(hasText("14 °C"))
         }
 
     private companion object {
@@ -284,9 +422,5 @@ class SpotDetailScreenTest {
         const val PHONE_WIDTH_PX = 1080f
         const val PHONE_HEIGHT_PX = 2340f
         const val PHONE_DENSITY = 2.625f
-
-        /** A tablet in landscape at a density of 1. */
-        const val TABLET_WIDTH = 1280f
-        const val TABLET_HEIGHT = 800f
     }
 }

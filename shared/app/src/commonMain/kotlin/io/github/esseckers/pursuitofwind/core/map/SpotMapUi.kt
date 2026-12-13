@@ -11,7 +11,8 @@ import kotlin.math.log2
 /**
  * What a [SpotMap] draws: the spots of the catalog, and while the rider places a spot, its [pin], an arrow towards its
  * [water] and the [sectors] that follow from it. The map opens at [start]; each [attempt] loads the base map again.
- * [position] is the rider's own position on it.
+ * [position] is the rider's own position on it. A [preview] is a picture of one place: the pin of that spot with its
+ * water, and nothing to press, drag or ask.
  */
 internal data class SpotMapUi(
     val markers: List<SpotMarkerUi> = emptyList(),
@@ -21,6 +22,7 @@ internal data class SpotMapUi(
     val start: MapCameraUi = MapCameraUi.WORLD,
     val attempt: Int = 0,
     val position: MyPositionUi = MyPositionUi(),
+    val preview: Boolean = false,
 )
 
 /**

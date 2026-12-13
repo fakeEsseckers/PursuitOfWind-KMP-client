@@ -5,6 +5,8 @@ import androidx.compose.runtime.remember
 import io.github.esseckers.pursuitofwind.core.designsystem.component.verdictLabel
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.chart_hour
+import io.github.esseckers.pursuitofwind.core.resources.chart_window_session
+import io.github.esseckers.pursuitofwind.core.resources.chart_window_short
 import io.github.esseckers.pursuitofwind.core.resources.compass_e_long
 import io.github.esseckers.pursuitofwind.core.resources.compass_n_long
 import io.github.esseckers.pursuitofwind.core.resources.compass_ne_long
@@ -21,6 +23,7 @@ import io.github.esseckers.pursuitofwind.core.ui.windUnitLabel
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
 import io.github.esseckers.pursuitofwind.engine.model.Verdict
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.ChartHourUi
+import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.HourWindow
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -32,14 +35,17 @@ internal fun windText(
 ): String = stringResource(Res.string.wind_single, value, stringResource(windUnitLabel(unit)))
 
 /**
- * The words every hour of the chart shares: the wind [unit], the names of its [days], the [compass] directions and the
- * [verdicts]. Looked up once per chart, so an hour's description takes one string lookup, not eight.
+ * The words every hour of the chart shares: the wind [unit], the names of its [days], the [compass] directions, the
+ * [verdicts] and what being in a window [session] or one that is [tooShort] is called. Looked up once per chart, so an
+ * hour's description takes a few string lookups, not ten.
  */
 internal data class HourWords(
     val unit: String,
     val days: Map<DayLabel, String>,
     val compass: Map<Compass, String>,
     val verdicts: Map<Verdict, String>,
+    val session: String,
+    val tooShort: String,
 )
 
 /** [HourWords] for the hours of a chart in [unit], in the app's language; the same instance while they are equal. */
@@ -52,25 +58,36 @@ internal fun rememberHourWords(
     val days = remember(hours) { hours.map { it.day }.distinct() }.associateWith { dayLabel(it) }
     val compass = Compass.entries.associateWith { stringResource(compassWords(it)) }
     val verdicts = Verdict.entries.associateWith { stringResource(verdictLabel(it)) }
-    return remember(unitLabel, days, compass, verdicts) { HourWords(unitLabel, days, compass, verdicts) }
+    val session = stringResource(Res.string.chart_window_session)
+    val tooShort = stringResource(Res.string.chart_window_short)
+    return remember(unitLabel, days, compass, verdicts, session, tooShort) {
+        HourWords(unitLabel, days, compass, verdicts, session, tooShort)
+    }
 }
 
-/** What a screen reader says for one hour of the chart: day, time, wind, gusts, direction and verdict. */
+/** What a screen reader says for one hour of the chart: day, time, wind, gusts, direction, verdict and the window it is in. */
 @Composable
 internal fun hourDescription(
     hour: ChartHourUi,
     words: HourWords,
-): String =
-    stringResource(
-        Res.string.chart_hour,
-        words.days.getValue(hour.day),
-        hour.label,
-        hour.mean,
-        words.unit,
-        hour.gust,
-        words.compass.getValue(Compass.of(hour.bearingDeg)),
-        words.verdicts.getValue(hour.verdict),
-    )
+): String {
+    val description =
+        stringResource(
+            Res.string.chart_hour,
+            words.days.getValue(hour.day),
+            hour.label,
+            hour.mean,
+            words.unit,
+            hour.gust,
+            words.compass.getValue(Compass.of(hour.bearingDeg)),
+            words.verdicts.getValue(hour.verdict),
+        )
+    return when (hour.window) {
+        HourWindow.NONE -> description
+        HourWindow.SESSION -> "$description, ${words.session}"
+        HourWindow.TOO_SHORT -> "$description, ${words.tooShort}"
+    }
+}
 
 /** `from the northwest`, for screen readers. */
 internal fun compassWords(compass: Compass): StringResource =

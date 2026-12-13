@@ -1,6 +1,5 @@
 package io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model
 
-import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 /** What the rider can ask of the spot detail screen. */
@@ -8,13 +7,16 @@ internal sealed interface SpotDetailIntent {
     /** Pull to refresh, the refresh button, or retry after an error. */
     data object Refresh : SpotDetailIntent
 
-    /** Show the details of the hour that starts at [start]: a tap on the chart or on a window. */
+    /** Show the details of the hour that starts at [start]: a tap on the chart. */
     data class SelectHour(
         val start: Instant,
     ) : SpotDetailIntent
 
-    /** Jump to [date] (local to the spot): a tap on a day chip. */
-    data class SelectDay(
-        val date: LocalDate,
+    /** The map preview says whether the base map [loaded]: without it the preview shows a placeholder. */
+    data class BaseMap(
+        val loaded: Boolean,
     ) : SpotDetailIntent
+
+    /** "Add to mine": follow a spot of the catalog that the rider does not follow yet. */
+    data object Add : SpotDetailIntent
 }

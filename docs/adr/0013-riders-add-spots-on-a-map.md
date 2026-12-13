@@ -43,3 +43,9 @@ A spot's sectors decide its verdicts: the same wind is GO on one shore and dange
 ## Update: the rider's position (2026-12-13)
 
 The "my location" tap and the drive-time suggestion named under "The map" were not built then. The position on the map, and when the app asks for it, are in [ADR 0016](0016-the-riders-position-on-the-map.md); the drive-time suggestion is still not built.
+
+## Update: the map on a spot, and "Add to mine" (2026-12-13)
+
+- The map has a third way to open besides adding a spot and changing one: on a particular spot (`SpotMap(showing = id)`). The camera starts on the spot and it is chosen as if its marker had been tapped, with the drive the rider already has to it if they follow it; following it from there is the same "Add to my spots" as for any tapped spot.
+- The Spots tab's map opens the screen of any spot of the catalog, so a spot's screen now works for spots the rider does not follow. It shows the forecast, judged with the usual drive, and a floating "Add to mine" that follows the spot as a favorite with that drive (the same `favorite` value the picker gives a new spot) through `SpotRepository.follow`. A spot in neither list is looked up once in the catalog (when the cached catalog is stale) and otherwise reads "Spot not found".
+

@@ -16,6 +16,8 @@ import io.github.esseckers.pursuitofwind.feature.spotmap.domain.entity.SpotMapSn
  * @property editing the spot the rider changes, which they added; null while adding or following one.
  * @property editOnly the map was opened to change [editing] (from the Spots tab): it stays on that spot, and back is
  *   the way out.
+ * @property showing the spot the map was opened on (from the spot's own screen): the camera starts on it and it is
+ *   chosen as if its marker had been tapped; the map asks nothing about the rider's location on opening.
  * @property draft the spot being placed or changed: its pin, water and name.
  * @property selected the spot whose marker the rider tapped.
  * @property nearbyDismissed the rider wants a new spot at the pin although one is near it.
@@ -29,6 +31,7 @@ internal data class SpotMapInputs(
     val refresh: RefreshStatus = RefreshStatus(),
     val editing: SpotId? = null,
     val editOnly: Boolean = false,
+    val showing: SpotId? = null,
     val draft: SpotDraft? = null,
     val selected: SpotId? = null,
     val nearbyDismissed: Boolean = false,

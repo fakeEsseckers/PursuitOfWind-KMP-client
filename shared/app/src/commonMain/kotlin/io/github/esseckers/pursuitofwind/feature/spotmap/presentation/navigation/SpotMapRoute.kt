@@ -19,16 +19,18 @@ import org.koin.core.parameter.parametersOf
 
 /**
  * Connects [SpotMapScreen] to its [SpotMapViewModel] and to the platform's [map]. Opened on [editing], it changes that
- * spot; [onFinished] runs once a spot is saved, followed or changed. No layout here.
+ * spot; opened on [showing], it shows that spot, chosen. [onFinished] runs once a spot is saved, followed or changed. No
+ * layout here.
  */
 @Composable
 internal fun SpotMapRoute(
     editing: SpotId?,
+    showing: SpotId?,
     onFinished: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     map: SpotMap = koinInject(),
-    viewModel: SpotMapViewModel = koinViewModel { parametersOf(editing) },
+    viewModel: SpotMapViewModel = koinViewModel { parametersOf(editing, showing) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(viewModel) {

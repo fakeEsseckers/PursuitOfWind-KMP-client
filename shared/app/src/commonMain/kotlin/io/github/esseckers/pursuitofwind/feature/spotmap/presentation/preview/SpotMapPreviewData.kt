@@ -88,6 +88,14 @@ internal object SpotMapPreviewData {
     /** Dune Point opened to be changed. */
     val editing = reduceFrom(SpotMapState(inputs = SpotMapInputs(editing = dune.id, editOnly = true)), loaded, refreshed())
 
+    /** Salt Lagoon shown from its own screen: the camera on it, and chosen as if its marker had been tapped. */
+    val showing =
+        reduceFrom(
+            SpotMapState(inputs = SpotMapInputs(showing = saltLagoon.id, selected = saltLagoon.id)),
+            loaded,
+            refreshed(),
+        )
+
     /** The rider tapped "My location" and the position is allowed: the dot shows and the camera goes to it. */
     val locating = reduce(loaded, refreshed(), SpotMapResult.Location(MyLocationResult.Answered(granted = true)))
 

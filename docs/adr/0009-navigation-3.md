@@ -88,3 +88,9 @@ The crew features are switched off until they come back (`AppFeatures.crew`, one
 - Today's repository neither reads nor fetches the crew's rides, so Today has no "I'm going", no rides and no crew banner; Welcome gets `showCrew` and shows the shorter tagline.
 
 The tests of the crew build their graph with the switch on (`testGraph(features = AppFeatures(crew = true))`); every other test uses the default, the crew off, as shipped.
+
+## Update: one day on the spot screen, and the map opens on a spot (2026-12-13)
+
+- `Destination.SpotDetail.date` still says the day to show, but the screen shows only that day (or today): there are no day chips, so nothing on it sends the rider to another day, and `SpotDetailIntent.SelectDay` and `Selection.Day` are gone. A date in the past, or one the cached forecast does not cover until midnight, falls back to today.
+- `Destination.SpotMap` has a second optional key next to `editing`: `showing`, the id of a spot to open the map on. The spot's screen opens it from its map preview; back returns to the spot's screen. Both keys are registered in `navigationConfiguration` and survive saving the back stack.
+
