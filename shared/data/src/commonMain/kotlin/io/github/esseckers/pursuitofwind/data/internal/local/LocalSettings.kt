@@ -131,6 +131,21 @@ internal class LocalSettings(
         }
     }
 
+    /**
+     * Drops what belongs to the account that was deleted: the profile, the announced windows and the owner of the
+     * cache, and turns "tell me about new windows" off. The alerts go off first, since they are what can still act for
+     * the user. The language and the location question stay: they are the phone's.
+     */
+    suspend fun forgetUser() {
+        storage {
+            store.edit { preferences ->
+                preferences[WINDOW_ALERTS] = false
+                USER_KEYS.forEach { preferences.remove(it) }
+                preferences.remove(CACHE_OWNER)
+            }
+        }
+    }
+
     /** Stops the store, so another one can open the same file (when the Koin graph is closed and started again). */
     override fun close() {
         scope?.cancel()

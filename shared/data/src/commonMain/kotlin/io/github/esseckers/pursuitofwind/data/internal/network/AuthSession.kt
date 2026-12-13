@@ -71,6 +71,22 @@ internal class AuthSession(
         }
     }
 
+    /**
+     * Forgets the user for good, after the server deleted the account: the tokens and the installation id go, and
+     * [userId] is null. The next call signs in with a new installation id (on Android the same one, derived from the
+     * device again), and the server, having forgotten the old one, creates a new user. The tokens go first: they are
+     * what can still act for the deleted user, and the id alone can only start a new one.
+     */
+    suspend fun forget() {
+        mutex.withLock {
+            storage {
+                store.delete(TOKENS)
+                store.delete(INSTALLATION_ID)
+            }
+            signedInUser.value = null
+        }
+    }
+
     private suspend fun stored(): AuthTokensDto? =
         storage { store.read(TOKENS) }
             ?.let { runCatching { ContractJson.decodeFromString(AuthTokensDto.serializer(), it) }.getOrNull() }

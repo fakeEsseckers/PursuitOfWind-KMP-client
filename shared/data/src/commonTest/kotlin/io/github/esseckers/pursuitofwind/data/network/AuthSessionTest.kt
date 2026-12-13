@@ -9,6 +9,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -83,6 +84,23 @@ class AuthSessionTest {
 
             assertEquals(listOf("/v1/auth/anonymous", "/v1/auth/anonymous"), device.authPaths)
             assertEquals("usr_0001", device.session.userId.value)
+        }
+
+    @Test
+    fun `forgetting the user drops the tokens and the installation id and the next sign-in is a new user`() =
+        runTest {
+            val device = NetworkHarness(fakeServer().engine)
+            val first = device.session.tokens()
+
+            device.session.forget()
+            device.clients.forgetTokens()
+
+            assertEquals(null, device.session.userId.value)
+            assertEquals(null, device.tokens.read("session"))
+            assertEquals(null, device.tokens.read("installation_id"))
+            val second = device.session.tokens()
+            assertNotEquals(first.userId, second.userId)
+            assertEquals(2, device.authBodies.distinct().size)
         }
 
     @Test

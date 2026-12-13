@@ -47,7 +47,7 @@ internal class DataHarness(
     private val store = CrewStore(database)
     private val feed = CrewFeedSync(network.api, database, store, clock, feedPageSize)
 
-    val account = AccountRepository(network.session, network.api, PlatformDto.ANDROID)
+    val account = AccountRepository(network.session, network.api, PlatformDto.ANDROID, userCache, network.clients)
     val profiles = ProfileRepository(network.api, settings, clock)
     val preferences = PreferencesRepository(settings)
     val spots = SpotRepository(network.api, database, clock)
