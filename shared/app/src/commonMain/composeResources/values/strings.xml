@@ -366,6 +366,8 @@
     <string name="offer_no_crew_body">Create a crew or join one on the Crew tab to offer rides.</string>
     <!-- The map of spots -->
     <string name="action_my_location">My location</string>
+    <string name="action_zoom_in">Zoom in</string>
+    <string name="action_zoom_out">Zoom out</string>
     <string name="my_location_off">Location access is turned off for this app in the phone’s settings.</string>
     <string name="my_location_unavailable">Your position is not available. Check that location is turned on on the phone.</string>
     <string name="spot_map_title">Spots on the map</string>

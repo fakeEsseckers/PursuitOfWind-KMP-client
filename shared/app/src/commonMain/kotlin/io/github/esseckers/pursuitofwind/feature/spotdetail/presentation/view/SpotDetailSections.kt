@@ -43,6 +43,7 @@ import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
+import io.github.esseckers.pursuitofwind.core.map.rememberMapZoom
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.decimal_separator
 import io.github.esseckers.pursuitofwind.core.resources.details_temperature
@@ -136,6 +137,7 @@ internal fun SpotMapPreview(
         map.Show(
             map = preview,
             covered = PaddingValues(),
+            zoom = rememberMapZoom(),
             onLongPress = {},
             onTap = {},
             onSpot = {},

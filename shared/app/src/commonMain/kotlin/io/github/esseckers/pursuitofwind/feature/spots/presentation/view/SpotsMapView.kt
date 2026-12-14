@@ -55,14 +55,15 @@ import io.github.esseckers.pursuitofwind.core.designsystem.component.screenInset
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
-import io.github.esseckers.pursuitofwind.core.location.MyLocationButton
 import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
 import io.github.esseckers.pursuitofwind.core.location.MyLocationNotice
 import io.github.esseckers.pursuitofwind.core.location.MyLocationNoticeBanner
 import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.map.CatalogViewSwitch
+import io.github.esseckers.pursuitofwind.core.map.MapControls
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
+import io.github.esseckers.pursuitofwind.core.map.rememberMapZoom
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.action_add_spots
@@ -117,10 +118,13 @@ internal fun SpotsOnMap(
     var noticesHeight by remember { mutableIntStateOf(0) }
     val noticed = notice != null || baseMapFailed || locationNotice != null
     val covered = Sizes.fabClearance + if (noticed) with(LocalDensity.current) { noticesHeight.toDp() } else 0.dp
+    val zoom = rememberMapZoom()
+    val coveredPadding = PaddingValues(bottom = covered)
     Box(modifier = Modifier.fillMaxSize()) {
         map.Show(
             map = shown,
-            covered = PaddingValues(bottom = covered),
+            covered = coveredPadding,
+            zoom = zoom,
             onLongPress = {},
             onTap = {},
             onSpot = { onIntent(SpotsIntent.OpenSpot(it)) },
@@ -132,7 +136,12 @@ internal fun SpotsOnMap(
                     customActions = actions
                 },
         )
-        MyLocationButton(onClick = { onIntent(SpotsIntent.Location(MyLocationIntent.Tap)) }, tagPrefix = "myspots")
+        MapControls(
+            zoom = zoom,
+            onMyLocation = { onIntent(SpotsIntent.Location(MyLocationIntent.Tap)) },
+            covered = coveredPadding,
+            tagPrefix = "myspots",
+        )
         if (noticed) {
             MapNotices(
                 notice = notice,

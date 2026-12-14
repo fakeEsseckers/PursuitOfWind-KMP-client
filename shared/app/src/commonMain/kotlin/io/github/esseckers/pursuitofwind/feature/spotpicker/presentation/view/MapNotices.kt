@@ -33,12 +33,13 @@ import androidx.compose.ui.unit.dp
 import io.github.esseckers.pursuitofwind.core.designsystem.component.RefreshNoticeBanner
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
-import io.github.esseckers.pursuitofwind.core.location.MyLocationButton
 import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
 import io.github.esseckers.pursuitofwind.core.location.MyLocationNotice
 import io.github.esseckers.pursuitofwind.core.location.MyLocationNoticeBanner
+import io.github.esseckers.pursuitofwind.core.map.MapControls
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
+import io.github.esseckers.pursuitofwind.core.map.rememberMapZoom
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.banner_spots_failed
@@ -87,6 +88,7 @@ internal fun SpotsOnMap(
                 bottom =
                     (if (notices.hasAny || spot != null) with(LocalDensity.current) { panelHeight.toDp() } else 0.dp) + bottomClear,
             )
+        val zoom = rememberMapZoom()
         val description = stringResource(Res.string.spot_map_description)
         // One label per spot, made once for this map and language, not on every composition.
         val selectTemplate = stringResource(Res.string.spot_map_select, NAME_MARK)
@@ -102,6 +104,7 @@ internal fun SpotsOnMap(
         map.Show(
             map = shown,
             covered = covered,
+            zoom = zoom,
             onLongPress = {},
             onTap = { onIntent(SpotPickerIntent.TapMap) },
             onSpot = { onIntent(SpotPickerIntent.PickOnMap(it)) },
@@ -113,7 +116,12 @@ internal fun SpotsOnMap(
                     customActions = actions
                 },
         )
-        MyLocationButton(onClick = { onIntent(SpotPickerIntent.Location(MyLocationIntent.Tap)) }, tagPrefix = "spots")
+        MapControls(
+            zoom = zoom,
+            onMyLocation = { onIntent(SpotPickerIntent.Location(MyLocationIntent.Tap)) },
+            covered = covered,
+            tagPrefix = "spots",
+        )
         if (notices.hasAny || spot != null) {
             MapPanel(
                 spot = spot,

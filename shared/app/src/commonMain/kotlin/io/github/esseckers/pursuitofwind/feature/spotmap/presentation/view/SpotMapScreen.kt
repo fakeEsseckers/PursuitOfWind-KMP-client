@@ -38,11 +38,12 @@ import io.github.esseckers.pursuitofwind.core.designsystem.component.screenInset
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
-import io.github.esseckers.pursuitofwind.core.location.MyLocationButton
 import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
 import io.github.esseckers.pursuitofwind.core.location.MyLocationNoticeBanner
+import io.github.esseckers.pursuitofwind.core.map.MapControls
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
+import io.github.esseckers.pursuitofwind.core.map.rememberMapZoom
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.action_back
@@ -114,6 +115,7 @@ private fun MapWithPanel(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         var panelHeight by remember { mutableIntStateOf(0) }
         val covered = PaddingValues(bottom = with(LocalDensity.current) { panelHeight.toDp() })
+        val zoom = rememberMapZoom()
         val description = stringResource(Res.string.spot_map_description)
         val pickable = if (shown.pin == null) shown.markers else emptyList()
         val actions =
@@ -126,6 +128,7 @@ private fun MapWithPanel(
         map.Show(
             map = shown,
             covered = covered,
+            zoom = zoom,
             onLongPress = { onIntent(SpotMapIntent.LongPress(it)) },
             onTap = { onIntent(SpotMapIntent.Tap(it)) },
             onSpot = { onIntent(SpotMapIntent.SelectSpot(it)) },
@@ -137,7 +140,12 @@ private fun MapWithPanel(
                     customActions = actions
                 },
         )
-        MyLocationButton(onClick = { onIntent(SpotMapIntent.Location(MyLocationIntent.Tap)) }, tagPrefix = "spotmap")
+        MapControls(
+            zoom = zoom,
+            onMyLocation = { onIntent(SpotMapIntent.Location(MyLocationIntent.Tap)) },
+            covered = covered,
+            tagPrefix = "spotmap",
+        )
         Bottom(
             state = state,
             onIntent = onIntent,

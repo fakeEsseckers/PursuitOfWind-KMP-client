@@ -2,6 +2,7 @@ package io.github.esseckers.pursuitofwind.feature.spotmap.presentation.view
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
@@ -35,7 +36,10 @@ import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview.Sp
 import io.github.esseckers.pursuitofwind.testing.PHONE_DENSITY
 import io.github.esseckers.pursuitofwind.testing.PHONE_SIZE
 import io.github.esseckers.pursuitofwind.testing.ScriptedSpotMap
+import io.github.esseckers.pursuitofwind.testing.assertColumnOn
+import io.github.esseckers.pursuitofwind.testing.assertZoomButtonsAskTheMap
 import io.github.esseckers.pursuitofwind.testing.checkTexts
+import io.github.esseckers.pursuitofwind.testing.mapControls
 import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -282,18 +286,39 @@ class SpotMapScreenTest {
         }
 
     @Test
-    fun `the my location button sits at the top of the map and a tap on it is the riders call`() =
-        runComposeUiTest {
+    fun `the map has the apps own zoom buttons and my location under them in one column`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
             show(SpotMapPreviewData.browsing)
 
-            val button = onNodeWithTag("spotmap.myLocation").assert(hasContentDescription("My location"))
+            val controls = mapControls("spotmap")
+            onNodeWithTag("spotmap.zoomIn").assert(hasContentDescription("Zoom in"))
+            onNodeWithTag("spotmap.zoomOut").assert(hasContentDescription("Zoom out"))
+            onNodeWithTag("spotmap.myLocation").assert(hasContentDescription("My location"))
             val shown = onNodeWithTag("map").fetchSemanticsNode().boundsInRoot
-            val place = button.fetchSemanticsNode().boundsInRoot
-            assertTrue(place.top < shown.top + shown.height / 3, "button $place on map $shown")
-            assertTrue(place.right <= shown.right && place.right > shown.right - shown.width / 4, "button $place on map $shown")
-            button.performClick()
+            val covered = checkNotNull(map.covered).calculateBottomPadding().value * PHONE_DENSITY.density
+            controls.assertColumnOn(shown, covered, PHONE_DENSITY.density)
+        }
+
+    @Test
+    fun `zoom in and zoom out ask the map for one level each and my location is still the riders call`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(SpotMapPreviewData.browsing)
+
+            assertZoomButtonsAskTheMap("spotmap", map)
+            assertEquals(emptyList(), intents)
+            onNodeWithTag("spotmap.myLocation").performClick()
 
             assertEquals(listOf<SpotMapIntent>(SpotMapIntent.Location(MyLocationIntent.Tap)), intents)
+        }
+
+    @Test
+    fun `russian speakers get the zoom buttons in russian`() =
+        runComposeUiTest {
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            show(SpotMapPreviewData.browsing)
+
+            onNodeWithTag("spotmap.zoomIn").assert(hasContentDescription("Приблизить"))
+            onNodeWithTag("spotmap.zoomOut").assert(hasContentDescription("Отдалить"))
         }
 
     @Test
@@ -372,16 +397,34 @@ class SpotMapScreenTest {
         }
 
     @Test
-    fun `the button keeps clear of the notices and the floating buttons and no text is cut off at twice the font size`() =
+    fun `the controls keep clear of the notices and the floating buttons and no text is cut off at twice the font size`() =
         runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
             show(SpotMapPreviewData.locationOff, fontScale = 2f)
 
-            val button = onNodeWithTag("spotmap.myLocation").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val controls = mapControls("spotmap")
             onNodeWithTag("spotmap.myLocation.settings").assertIsDisplayed()
             for (tag in listOf("spotmap.myLocation.notice", "spotmap.bottom")) {
                 val other = onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-                assertFalse(button.overlaps(other), "button $button overlaps $tag $other")
+                assertFalse(controls.column.overlaps(other), "controls ${controls.column} overlap $tag $other")
             }
+            val shown = onNodeWithTag("map").fetchSemanticsNode().boundsInRoot
+            val covered = checkNotNull(map.covered).calculateBottomPadding().value * PHONE_DENSITY.density
+            controls.assertColumnOn(shown, covered, PHONE_DENSITY.density)
             assertEquals(emptySet(), checkTexts().cutOff)
+        }
+
+    @Test
+    fun `on a phone on its side under the panel the zoom buttons give way and my location stays clear of it`() =
+        runSkikoComposeUiTest(size = Size(PHONE_SIZE.height, PHONE_SIZE.width), density = PHONE_DENSITY) {
+            show(SpotMapPreviewData.locationOff)
+
+            onNodeWithTag("spotmap.bottom").assertIsDisplayed()
+            onNodeWithTag("spotmap.zoomIn").assertDoesNotExist()
+            onNodeWithTag("spotmap.zoomOut").assertDoesNotExist()
+            val button = onNodeWithTag("spotmap.myLocation").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val panel = onNodeWithTag("spotmap.bottom").fetchSemanticsNode().boundsInRoot
+            assertEquals(48f * PHONE_DENSITY.density, button.width, 0.5f)
+            assertEquals(48f * PHONE_DENSITY.density, button.height, 0.5f)
+            assertFalse(button.overlaps(panel), "button $button overlaps the panel $panel")
         }
 }

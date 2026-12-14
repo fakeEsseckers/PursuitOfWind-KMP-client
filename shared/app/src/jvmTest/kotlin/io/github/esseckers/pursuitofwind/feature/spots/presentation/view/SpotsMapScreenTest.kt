@@ -27,7 +27,10 @@ import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.Spot
 import io.github.esseckers.pursuitofwind.testing.PHONE_DENSITY
 import io.github.esseckers.pursuitofwind.testing.PHONE_SIZE
 import io.github.esseckers.pursuitofwind.testing.ScriptedSpotMap
+import io.github.esseckers.pursuitofwind.testing.assertColumnOn
+import io.github.esseckers.pursuitofwind.testing.assertZoomButtonsAskTheMap
 import io.github.esseckers.pursuitofwind.testing.checkTexts
+import io.github.esseckers.pursuitofwind.testing.mapControls
 import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -262,18 +265,39 @@ class SpotsMapScreenTest {
         }
 
     @Test
-    fun `the my location button sits at the top of the map and a tap on it is the riders call`() =
-        runComposeUiTest {
+    fun `the map has the apps own zoom buttons and my location under them in one column`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
             show(SpotsPreviewData.onMap)
 
-            val button = onNodeWithTag("myspots.myLocation").assert(hasContentDescription("My location"))
+            val controls = mapControls("myspots")
+            onNodeWithTag("myspots.zoomIn").assert(hasContentDescription("Zoom in"))
+            onNodeWithTag("myspots.zoomOut").assert(hasContentDescription("Zoom out"))
+            onNodeWithTag("myspots.myLocation").assert(hasContentDescription("My location"))
             val shown = onNodeWithTag("map").fetchSemanticsNode().boundsInRoot
-            val place = button.fetchSemanticsNode().boundsInRoot
-            assertTrue(place.top < shown.top + shown.height / 3, "button $place on map $shown")
-            assertTrue(place.right <= shown.right && place.right > shown.right - shown.width / 4, "button $place on map $shown")
-            button.performClick()
+            val covered = checkNotNull(map.covered).calculateBottomPadding().value * PHONE_DENSITY.density
+            controls.assertColumnOn(shown, covered, PHONE_DENSITY.density)
+        }
+
+    @Test
+    fun `zoom in and zoom out ask the map for one level each and my location is still the riders call`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(SpotsPreviewData.onMap)
+
+            assertZoomButtonsAskTheMap("myspots", map)
+            assertEquals(emptyList(), intents)
+            onNodeWithTag("myspots.myLocation").performClick()
 
             assertEquals(listOf<SpotsIntent>(SpotsIntent.Location(MyLocationIntent.Tap)), intents)
+        }
+
+    @Test
+    fun `russian speakers get the zoom buttons in russian`() =
+        runComposeUiTest {
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            show(SpotsPreviewData.onMap)
+
+            onNodeWithTag("myspots.zoomIn").assert(hasContentDescription("Приблизить"))
+            onNodeWithTag("myspots.zoomOut").assert(hasContentDescription("Отдалить"))
         }
 
     @Test
@@ -352,16 +376,19 @@ class SpotsMapScreenTest {
         }
 
     @Test
-    fun `the button keeps clear of the notices and the floating buttons and no text is cut off at twice the font size`() =
+    fun `the controls keep clear of the notices and the floating buttons and no text is cut off at twice the font size`() =
         runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
             show(SpotsPreviewData.locationOff, fontScale = 2f)
 
-            val button = onNodeWithTag("myspots.myLocation").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val controls = mapControls("myspots")
             onNodeWithTag("myspots.myLocation.settings").assertIsDisplayed()
             for (tag in listOf("myspots.myLocation.notice", "myspots.add")) {
                 val other = onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-                assertFalse(button.overlaps(other), "button $button overlaps $tag $other")
+                assertFalse(controls.column.overlaps(other), "controls ${controls.column} overlap $tag $other")
             }
+            val shown = onNodeWithTag("map").fetchSemanticsNode().boundsInRoot
+            val covered = checkNotNull(map.covered).calculateBottomPadding().value * PHONE_DENSITY.density
+            controls.assertColumnOn(shown, covered, PHONE_DENSITY.density)
             assertEquals(emptySet(), checkTexts().cutOff)
         }
 }
