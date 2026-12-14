@@ -16,10 +16,11 @@ import androidx.compose.ui.layout.layoutId
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
 
 /**
- * The buttons that float over the list or the map: [done] at the bottom centre and the small [addSpot] at the bottom
- * right, clear of the navigation bar and the cutouts. When both do not fit side by side (a narrow phone, a large font,
- * the failed save's message over "Done"), [addSpot] sits above [done], at the end, so they never overlap. The whole is
- * as tall as what it takes, which the screen measures to keep the list and the map's panel clear of it.
+ * The buttons that float over the list or the map: [done] at the bottom centre and [addSpot], as tall as it, at the
+ * bottom right, clear of the navigation bar and the cutouts. Side by side the two share their bottom, so they sit on
+ * one line. When both do not fit side by side (a narrow phone, a large font, the failed save's message over "Done"),
+ * [addSpot] sits above [done], at the end, so they never overlap. The whole is as tall as what it takes, which the
+ * screen measures to keep the list and the map's panel clear of it.
  */
 @Composable
 internal fun FloatingButtons(
@@ -44,7 +45,7 @@ internal fun FloatingButtons(
         val addItem = measurables.firstOrNull { it.layoutId == ADD }?.measure(loose)
         val width = constraints.maxWidth
         val gapPx = gap.roundToPx()
-        // "Done" is centred, so the room for the small button beside it is what is left to the right of that.
+        // "Done" is centred, so the room for the add button beside it is what is left to the right of that.
         val beside = doneItem == null || addItem == null || width - addItem.width >= (width + doneItem.width) / 2 + gapPx
         val height =
             when {
