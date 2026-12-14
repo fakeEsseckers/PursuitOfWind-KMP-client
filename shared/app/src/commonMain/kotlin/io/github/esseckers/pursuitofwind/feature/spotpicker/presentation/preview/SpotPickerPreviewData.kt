@@ -21,7 +21,7 @@ import kotlin.time.Instant
 /**
  * States of the spot picker for previews and UI tests: a catalog of four spots, added from Nordstrand Bay (the first)
  * to Dune Point (the latest), with Nordstrand Bay followed as a favorite at 2 h. Built by the real reducer. The picker
- * opens on the map, so the states of the list ask for it; `onMap` and `mapOffline` are the map.
+ * opens on the map, so the states of the list ask for it; `onMap`, `mapClear` and `mapOffline` are the map.
  */
 internal object SpotPickerPreviewData {
     val nordstrand = spot("nordstrand-bay", "Nordstrand Bay", GeoPoint(54.4936, 8.8131), added = "2026-04-11T09:20:00Z")
@@ -72,6 +72,14 @@ internal object SpotPickerPreviewData {
             refreshed(),
             SpotPickerResult.MapChange.ViewChosen(CatalogView.MAP),
             SpotPickerResult.MapChange.Picked(lakeWeiss.id),
+        )
+
+    /** The catalog on the map with nothing picked and nothing to say: no panel under the map. */
+    val mapClear =
+        reduce(
+            SpotPickerResult.DataChanged(SpotPickerSnapshotEntity(Cached(catalog, fetchedAt), following)),
+            refreshed(),
+            SpotPickerResult.MapChange.ViewChosen(CatalogView.MAP),
         )
 
     /** The map offline before a spot is picked on it: the saved catalog, and no base map. */

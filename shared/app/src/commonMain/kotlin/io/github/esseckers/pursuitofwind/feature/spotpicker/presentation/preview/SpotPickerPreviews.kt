@@ -53,6 +53,10 @@ private fun SpotPickerOnMapPreview() = SpotPickerPreview(SpotPickerPreviewData.o
 
 @Preview
 @Composable
+private fun SpotPickerMapClearPreview() = SpotPickerPreview(SpotPickerPreviewData.mapClear)
+
+@Preview
+@Composable
 private fun SpotPickerMapOfflineDarkPreview() = SpotPickerPreview(SpotPickerPreviewData.mapOffline, darkTheme = true)
 
 @Preview

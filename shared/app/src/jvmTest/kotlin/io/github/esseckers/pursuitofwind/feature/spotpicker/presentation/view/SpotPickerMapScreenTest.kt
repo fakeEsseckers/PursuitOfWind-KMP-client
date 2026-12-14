@@ -1,23 +1,29 @@
 package io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.view
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
+import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
 import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.map.MyPositionUi
@@ -118,15 +124,37 @@ class SpotPickerMapScreenTest {
         }
 
     @Test
-    fun `before a spot is picked the map says how and the add button floats over it`() =
+    fun `before a spot is picked the add button floats over the map`() =
         runComposeUiTest {
             show(SpotPickerPreviewData.mapOffline)
 
-            onNodeWithTag("spots.mapHint").assert(hasAnyDescendant(hasText("Tap a spot to choose it.")))
             onNodeWithTag("spots.mapAdd").assertDoesNotExist()
             onNodeWithTag("spots.map").assert(hasContentDescription("Add a spot")).performClick()
 
             assertEquals(1, maps)
+        }
+
+    @Test
+    fun `with no notice and no spot picked there is no panel, and the height of a panel that left does not linger`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            // One composition throughout: the panel's last height is what a stale guard would keep covering.
+            var state by mutableStateOf(SpotPickerPreviewData.onMap)
+            setContent {
+                PursuitOfWindTheme(darkTheme = false) {
+                    SpotPickerScreen(state = state, map = map, onIntent = { intents += it }, onBack = {}, onOpenMap = {})
+                }
+            }
+
+            onNodeWithTag("spots.mapPanel").assertIsDisplayed()
+            assertTrue(checkNotNull(map.covered).calculateBottomPadding() > Sizes.fabClearance)
+
+            state = SpotPickerPreviewData.mapClear
+            waitForIdle()
+
+            onNodeWithTag("spots.mapPanel").assertDoesNotExist()
+            // The map's room is the floating buttons' and the navigation bar's, never a padded or stale panel.
+            val covered = checkNotNull(map.covered).calculateBottomPadding()
+            assertEquals(Sizes.fabClearance, covered)
         }
 
     @Test
@@ -172,14 +200,13 @@ class SpotPickerMapScreenTest {
         }
 
     @Test
-    fun `russian speakers get the switch and the hint in russian`() =
+    fun `russian speakers get the switch in russian`() =
         runComposeUiTest {
             Locale.setDefault(Locale.forLanguageTag("ru"))
             show(SpotPickerPreviewData.mapOffline)
 
             onNodeWithTag("spots.view.LIST").assert(hasText("Список"))
             onNodeWithTag("spots.view.MAP").assert(hasText("Карта"))
-            onNodeWithTag("spots.mapHint").assert(hasAnyDescendant(hasText("Нажми на спот, чтобы выбрать его.")))
         }
 
     @Test
