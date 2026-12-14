@@ -1,5 +1,6 @@
 import com.android.build.api.variant.BuildConfigField
 import io.github.esseckers.pursuitofwind.buildlogic.JDK_VERSION
+import io.github.esseckers.pursuitofwind.buildlogic.ServerAddressCheckTask
 import io.github.esseckers.pursuitofwind.buildlogic.androidCompileSdk
 import io.github.esseckers.pursuitofwind.buildlogic.androidMinSdk
 import io.github.esseckers.pursuitofwind.buildlogic.androidTargetSdk
@@ -75,7 +76,7 @@ android {
 // the first of: -Ppursuitofwind.apiBaseUrl=..., the same key in the git-ignored local.properties (./scripts/setup.sh
 // writes it), the API_BASE_URL environment variable. Blank counts as absent. It is an origin, no path.
 //
-// It is resolved when BuildConfig is generated, not when Gradle is configured: tasks that do not build this app
+// It is needed when the app is built, not when Gradle is configured: tasks that do not build this app
 // (:shared:data:jvmTest, help, an IDE sync) need no address. All three sources are tracked by the configuration cache.
 fun Provider<String>.unlessBlank(): Provider<String> = map(String::trim).filter(String::isNotEmpty)
 
@@ -92,47 +93,45 @@ val apiBaseUrl: Provider<String> =
                     Properties().apply { load(StringReader(text)) }.getProperty("pursuitofwind.apiBaseUrl").orEmpty()
                 }.unlessBlank(),
         ).orElse(providers.environmentVariable("API_BASE_URL").unlessBlank())
-        .map { address ->
-            // The same rule as Environment.Remote in :shared:data, so a bad address fails the build, not the app's start.
-            val origin = address.substringAfter("://", missingDelimiterValue = "")
-            val isOrigin =
-                (address.startsWith("https://") || address.startsWith("http://")) &&
-                    origin.isNotEmpty() &&
-                    origin.none { it in "/?#\"\\" || it.isWhitespace() }
-            if (!isOrigin) {
-                throw GradleException(
-                    "The server address '$address' is not an origin. Use http:// or https:// and a host, with no path, " +
-                        "query or fragment, for example https://api.example.com.",
-                )
-            }
-            address
-        }
+
+// The tasks of the Android plugin that write BuildConfig, one per variant: the address is checked before each.
+val buildConfigTasks = mutableListOf<String>()
 
 androidComponents {
     onVariants { variant ->
+        val variantName = variant.name.replaceFirstChar(Char::uppercaseChar)
         // Plain HTTP is allowed in debug builds alone (src/debug/res/xml/network_security_config.xml), to reach a server on
         // the developer's machine. Any other build would be made, signed and then refused by Android on every request.
         val debug = variant.buildType == "debug"
+        // A build with no address, or with one it cannot use, stops at this task and says why in one line. The value of
+        // the field below never fails: Gradle reads it while it stores the configuration cache, and reports a failure
+        // there as a problem with the cache.
+        val checkServerAddress =
+            tasks.register<ServerAddressCheckTask>("check${variantName}ServerAddress") {
+                description = "Stops the $variantName build unless it has a server address it can use."
+                address.set(apiBaseUrl)
+                plainHttpAllowed.set(debug)
+            }
+        // BuildConfig is generated only after the check, so an address that failed it never reaches an app.
+        val buildConfigTask = "generate${variantName}BuildConfig"
+        buildConfigTasks += buildConfigTask
+        tasks.named { it == buildConfigTask }.configureEach { dependsOn(checkServerAddress) }
         variant.buildConfigFields?.put(
             "API_BASE_URL",
-            providers.provider {
-                val address = apiBaseUrl.orNull
-                if (address == null) {
-                    throw GradleException(
-                        "This build has no server address. Give it one of three ways: run ./scripts/setup.sh (it writes " +
-                            "pursuitofwind.apiBaseUrl to local.properties), pass " +
-                            "-Ppursuitofwind.apiBaseUrl=https://api.example.com, or set the API_BASE_URL environment " +
-                            "variable. The address is an origin, without a path.",
-                    )
-                }
-                if (!debug && !address.startsWith("https://")) {
-                    throw GradleException(
-                        "The server address '$address' is plain HTTP, which only a debug build may use. Give this build an " +
-                            "https:// address.",
-                    )
-                }
-                BuildConfigField("String", "\"$address\"", "The server this build talks to")
-            },
+            apiBaseUrl.orElse("").map { BuildConfigField("String", "\"$it\"", "The server this build talks to") },
+        )
+    }
+}
+
+// The check hangs on the Android plugin's task by its name. Should a new version of the plugin name it differently,
+// the build says so here instead of making an app whose address nobody checked.
+afterEvaluate {
+    val missing = buildConfigTasks.filterNot { it in tasks.names }
+    if (missing.isNotEmpty()) {
+        throw GradleException(
+            "The server address is checked before BuildConfig is generated, and this build has no task named " +
+                "${missing.joinToString()}. The Android Gradle plugin may have renamed it: attach " +
+                "ServerAddressCheckTask to the task that generates BuildConfig now (androidApp/build.gradle.kts).",
         )
     }
 }
