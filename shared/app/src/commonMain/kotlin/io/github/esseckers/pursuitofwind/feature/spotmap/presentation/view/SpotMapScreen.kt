@@ -38,6 +38,9 @@ import io.github.esseckers.pursuitofwind.core.designsystem.component.screenInset
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
+import io.github.esseckers.pursuitofwind.core.location.MyLocationButton
+import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
+import io.github.esseckers.pursuitofwind.core.location.MyLocationNoticeBanner
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
@@ -127,12 +130,14 @@ private fun MapWithPanel(
             onTap = { onIntent(SpotMapIntent.Tap(it)) },
             onSpot = { onIntent(SpotMapIntent.SelectSpot(it)) },
             onBaseMap = { onIntent(SpotMapIntent.BaseMap(loaded = it)) },
+            onCentered = { onIntent(SpotMapIntent.Location(MyLocationIntent.Centered(found = it))) },
             modifier =
                 Modifier.fillMaxSize().semantics {
                     contentDescription = description
                     customActions = actions
                 },
         )
+        MyLocationButton(onClick = { onIntent(SpotMapIntent.Location(MyLocationIntent.Tap)) }, tagPrefix = "spotmap")
         Bottom(
             state = state,
             onIntent = onIntent,
@@ -174,6 +179,9 @@ private fun Bottom(
                 tagPrefix = "spotmap.basemap",
                 onRetry = { onIntent(SpotMapIntent.RetryBaseMap) },
             )
+        }
+        state.locationNotice?.let {
+            MyLocationNoticeBanner(notice = it, onIntent = { intent -> onIntent(SpotMapIntent.Location(intent)) }, tagPrefix = "spotmap")
         }
         state.notice?.let {
             RefreshNoticeBanner(

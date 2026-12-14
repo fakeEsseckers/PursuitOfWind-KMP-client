@@ -23,6 +23,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.link.AppLink
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
@@ -30,9 +31,12 @@ import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
 import io.github.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
+import io.github.esseckers.pursuitofwind.feature.spotdetail.alex
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
+import io.github.esseckers.pursuitofwind.testing.showList
 import io.github.esseckers.pursuitofwind.testing.testGraph
+import io.github.esseckers.pursuitofwind.testing.value
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -54,7 +58,9 @@ import kotlin.time.Duration.Companion.minutes
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class OnboardingNavigationTest {
     private val clock = ControllableClock(at(SATURDAY, 8))
-    private val graph = testGraph(clock)
+    private var crew = false
+    private val lazyGraph = lazy { testGraph(clock, features = AppFeatures(crew = crew)) }
+    private val graph by lazyGraph
     private val viewModels = ViewModelStore()
     private val owner =
         object : ViewModelStoreOwner {
@@ -72,7 +78,7 @@ class OnboardingNavigationTest {
     @AfterTest
     fun tearDown() {
         viewModels.clear()
-        graph.close()
+        if (lazyGraph.isInitialized()) graph.close()
         releaseMainDispatcher()
         Locale.setDefault(systemLocale)
     }
@@ -99,10 +105,14 @@ class OnboardingNavigationTest {
             onNodeWithTag("profile.weight").performTextInput("70")
             onNodeWithTag("profile.save").performScrollTo().performClick()
 
+            showList("spots")
+
             waitFor("spots.toggle.nordstrand-bay")
+            // No spot is chosen yet: there is no way on.
+            onNodeWithTag("spots.done").assertDoesNotExist()
             onNodeWithTag("spots.list").performScrollToNode(hasTestTag("spots.toggle.nordstrand-bay"))
             onNodeWithTag("spots.toggle.nordstrand-bay").performClick()
-            onNodeWithTag("spots.done").performClick()
+            onNodeWithTag("spots.done").assertIsDisplayed().performClick()
 
             val saturday = "today.day.$SATURDAY"
             waitFor(saturday)
@@ -134,6 +144,7 @@ class OnboardingNavigationTest {
     @Test
     fun `an invitation link opened by a new rider waits through onboarding and then opens the join dialog`() =
         runComposeUiTest {
+            crew = true
             setContent {
                 KoinIsolatedContext(graph) {
                     CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
@@ -149,7 +160,10 @@ class OnboardingNavigationTest {
             onNodeWithTag("profile.name").performTextInput("Mira")
             onNodeWithTag("profile.weight").performTextInput("70")
             onNodeWithTag("profile.save").performScrollTo().performClick()
-            waitFor("spots.done")
+            showList("spots")
+            waitFor("spots.toggle.nordstrand-bay")
+            onNodeWithTag("spots.list").performScrollToNode(hasTestTag("spots.toggle.nordstrand-bay"))
+            onNodeWithTag("spots.toggle.nordstrand-bay").performClick()
             onNodeWithTag("spots.done").performClick()
 
             waitFor("crew.joinDialog.field")
@@ -160,6 +174,7 @@ class OnboardingNavigationTest {
     @Test
     fun `an invitation that waits through onboarding comes back with the screens after the app's state is restored`() =
         runComposeUiTest {
+            crew = true
             var registry by mutableStateOf(SaveableStateRegistry(restoredValues = null) { true })
             var shown by mutableStateOf(true)
             setContent {
@@ -205,11 +220,41 @@ class OnboardingNavigationTest {
             onNodeWithTag("profile.name").performTextInput("Mira")
             onNodeWithTag("profile.weight").performTextInput("70")
             onNodeWithTag("profile.save").performScrollTo().performClick()
-            waitFor("spots.done")
+            showList("spots")
+            // Nothing is chosen: there is no way on, only back.
+            onNodeWithTag("spots.done").assertDoesNotExist()
 
             onNodeWithContentDescription("Back").performClick()
             waitFor("profile.form")
             onNodeWithTag("profile.name").assert(hasText("Mira"))
+        }
+
+    @Test
+    fun `a rider with a profile but no spot starts on the spot picker, not on Today`() =
+        runComposeUiTest {
+            runBlocking {
+                graph.koin
+                    .get<ProfileRepository>()
+                    .save(alex())
+                    .value()
+            }
+            setContent {
+                KoinIsolatedContext(graph) {
+                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
+                }
+            }
+
+            showList("spots")
+
+            waitFor("spots.toggle.nordstrand-bay")
+            onNodeWithTag("today.header").assertDoesNotExist()
+            onNodeWithTag("spots.done").assertDoesNotExist()
+            onNodeWithTag("spots.list").performScrollToNode(hasTestTag("spots.toggle.nordstrand-bay"))
+            onNodeWithTag("spots.toggle.nordstrand-bay").performClick()
+            onNodeWithTag("spots.done").performClick()
+
+            waitFor("today.header")
+            onNodeWithTag("tab.today").assertIsSelected()
         }
 
     private companion object {

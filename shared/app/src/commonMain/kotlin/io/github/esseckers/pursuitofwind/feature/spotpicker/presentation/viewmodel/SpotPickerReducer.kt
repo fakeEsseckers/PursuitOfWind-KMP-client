@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.viewmodel
 
+import io.github.esseckers.pursuitofwind.core.location.MyLocationReducer
 import io.github.esseckers.pursuitofwind.core.mvi.Reducer
 import io.github.esseckers.pursuitofwind.core.ui.SPOT_DRIVE_STEPS
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
@@ -50,6 +51,10 @@ internal object SpotPickerReducer : Reducer<SpotPickerState, SpotPickerResult> {
 
                 is SpotPickerResult.MapChange -> {
                     mapChange(inputs, result)
+                }
+
+                is SpotPickerResult.Location -> {
+                    inputs.copy(location = MyLocationReducer.reduce(inputs.location, result.result))
                 }
             }
         val computed = SpotPickerStateMapper.map(next)

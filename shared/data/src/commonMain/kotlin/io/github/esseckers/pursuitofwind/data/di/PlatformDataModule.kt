@@ -5,8 +5,8 @@ import io.ktor.client.engine.HttpClientEngine
 import org.koin.core.module.Module
 
 /**
- * Per platform: the secure token store, the database file and the settings file, all named after [storageName], so
- * each environment keeps its own.
+ * Per platform: the secure token store, where a new installation id comes from, the database file and the settings
+ * file; the store, database and settings are named after [storageName], so each environment keeps its own.
  */
 internal expect fun platformDataModule(storageName: String): Module
 

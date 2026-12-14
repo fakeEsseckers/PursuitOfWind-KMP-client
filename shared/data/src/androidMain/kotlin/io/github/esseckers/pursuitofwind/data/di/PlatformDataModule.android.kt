@@ -1,9 +1,12 @@
 package io.github.esseckers.pursuitofwind.data.di
 
 import android.content.Context
+import android.provider.Settings
 import androidx.room3.Room
 import io.github.esseckers.pursuitofwind.contract.PlatformDto
 import io.github.esseckers.pursuitofwind.data.auth.AndroidKeystoreTokenStore
+import io.github.esseckers.pursuitofwind.data.auth.DeviceInstallationIdSource
+import io.github.esseckers.pursuitofwind.data.auth.InstallationIdSource
 import io.github.esseckers.pursuitofwind.data.auth.SecureTokenStore
 import io.github.esseckers.pursuitofwind.data.internal.local.LocalSettings
 import io.github.esseckers.pursuitofwind.data.internal.local.PursuitOfWindDatabase
@@ -18,6 +21,10 @@ internal actual fun platformDataModule(storageName: String): Module =
     module {
         single<SecureTokenStore> { AndroidKeystoreTokenStore(get<Context>(), storageName) } withOptions
             { onClose { (it as? AutoCloseable)?.close() } }
+        single<InstallationIdSource> {
+            val resolver = get<Context>().contentResolver
+            DeviceInstallationIdSource(readDeviceId = { Settings.Secure.getString(resolver, Settings.Secure.ANDROID_ID) })
+        }
         single {
             val context = get<Context>()
             PursuitOfWindDatabase.build(

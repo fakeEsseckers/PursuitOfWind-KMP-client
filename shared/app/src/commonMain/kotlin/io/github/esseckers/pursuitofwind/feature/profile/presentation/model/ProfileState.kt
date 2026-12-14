@@ -20,6 +20,7 @@ import org.jetbrains.compose.resources.StringResource
  * @property saveError why the last save failed; cleared when the next one starts.
  * @property language the app's language; it is not part of the draft and applies as soon as it is picked.
  * @property alerts whether the app tells the rider about new session windows; not part of the draft either.
+ * @property deletion the dialog that asks whether to delete the account, null while it is closed.
  * @property inputs what the reducer computes the rest from. The view does not read it.
  */
 internal data class ProfileState(
@@ -38,6 +39,7 @@ internal data class ProfileState(
     val saveError: StringResource? = null,
     val language: AppLanguage = AppLanguage.SYSTEM,
     val alerts: AlertsUi = AlertsUi(),
+    val deletion: AccountDeletionUi? = null,
     val inputs: ProfileInputs = ProfileInputs(),
 )
 
@@ -51,6 +53,21 @@ internal data class ProfileState(
 internal data class AlertsUi(
     val on: Boolean = false,
     val blocked: Boolean = false,
+)
+
+/**
+ * The dialog "Delete account?".
+ *
+ * @property mentionsCrew the dialog also says the rider leaves their crews and the rides offered are cancelled; true
+ *   while the crew is switched on.
+ * @property deleting the request is on its way: the buttons give way to progress and the dialog cannot be dismissed.
+ *   It stays so once the server confirmed, until the app leaves the screen.
+ * @property failed the last attempt failed; the dialog says so and offers the buttons again.
+ */
+internal data class AccountDeletionUi(
+    val mentionsCrew: Boolean,
+    val deleting: Boolean = false,
+    val failed: Boolean = false,
 )
 
 /** A wish for alerts that is not the stored choice yet. */
@@ -70,6 +87,8 @@ internal enum class AlertsWish {
  * @property alertsChosen the rider's stored choice to be told about new session windows.
  * @property notificationsAllowed whether the system shows the app's notifications, as last checked; null until then.
  * @property alertsWish the rider's wish for alerts while it is not the stored choice.
+ * @property deleted the server confirmed the deletion of the account. Whatever the data says from here on (no profile,
+ *   no alerts) is the account being gone, not news for the form, so the state stops following it.
  */
 internal data class ProfileInputs(
     val saved: Profile? = null,
@@ -78,6 +97,7 @@ internal data class ProfileInputs(
     val alertsChosen: Boolean = false,
     val notificationsAllowed: Boolean? = null,
     val alertsWish: AlertsWish = AlertsWish.NONE,
+    val deleted: Boolean = false,
 )
 
 /** Where the form is shown: as the first step of onboarding, or as the Profile tab. */

@@ -2,7 +2,6 @@ package io.github.esseckers.pursuitofwind.data.fake.internal
 
 import io.github.esseckers.pursuitofwind.contract.CreateRideRequestDto
 import io.github.esseckers.pursuitofwind.contract.ProblemCode
-import io.github.esseckers.pursuitofwind.contract.RideCancelledEventDto
 import io.github.esseckers.pursuitofwind.contract.RideDto
 import io.github.esseckers.pursuitofwind.contract.RideListDto
 import io.github.esseckers.pursuitofwind.contract.RideStatusDto
@@ -43,11 +42,7 @@ internal class RideRoutes(
         if (ride.driverId != call.userId) {
             throw problem(HttpStatusCode.Forbidden, ProblemCode.NOT_THE_DRIVER, "Only the driver can cancel this ride")
         }
-        if (ride.status == RideStatusDto.SCHEDULED) {
-            ride.status = RideStatusDto.CANCELLED
-            ride.version++
-            state.addEvent(crew) { id -> RideCancelledEventDto(id, crew.id, call.now, state.person(call.userId), ride.id, ride.version) }
-        }
+        state.cancelRide(ride, crew, call.userId, call.now)
         return json(RideDto.serializer(), state.rideDto(ride))
     }
 

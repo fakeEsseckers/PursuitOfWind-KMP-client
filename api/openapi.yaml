@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: Pursuit Of Wind API
-  version: 1.0.0
+  version: 1.1.0
   summary: Kitesurf session decisions and crew rides.
   description: |
-    Contract between the Pursuit Of Wind clients (Android, iOS) and the backend. Until the backend exists, the apps
-    run against an in-app fake server that implements this document; contract tests validate every fake response
-    against it.
+    Contract between the Pursuit Of Wind clients (Android, iOS) and the backend. The apps talk to a real server that
+    implements this document. The clients also carry an in-process fake backend that implements it for their automated
+    tests; contract tests validate every fake response against it.
 
     Conventions:
     - JSON, `camelCase` fields, timestamps in ISO-8601 UTC (`2026-07-18T11:00:00Z`).
@@ -24,7 +24,7 @@ info:
     identifier: Apache-2.0
 servers:
   - url: https://api.pursuitofwind.example
-    description: Placeholder. The backend lives in a separate repository and is not deployed yet.
+    description: Placeholder. The backend lives in a separate repository and a server runs; its address is not published here.
 security:
   - bearerAuth: []
 tags:
@@ -93,6 +93,51 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthTokens'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/me:
+    delete:
+      tags: [Profile]
+      operationId: deleteAccount
+      summary: Delete the account of the signed-in user
+      description: |
+        Deletes the user for good; there is no undo.
+
+        Removed: the rider profile, the list of followed spots, the push token, every session (the access token of this
+        call and every refresh token stop working at once), the user's stored `Idempotency-Key`s, and the link between
+        the installation id and the user. A later `POST /v1/auth/anonymous` with the same `installationId` creates a new,
+        empty user (`201`).
+
+        Kept: the spots the rider added to the catalog. `Spot.createdBy` keeps the id of the user, who no longer exists,
+        and nobody can change such a spot any more: `PUT /v1/spots/{spotId}` is `403 NOT_THE_CREATOR` for everyone.
+
+        Crews: the rider leaves every crew they are in. In each crew, in this order: the scheduled rides they offer
+        whose window has not ended (`windowEnd` is later than the time of the call) are cancelled (`RIDE_CANCELLED`),
+        the seats they hold in other scheduled rides whose window has not ended are given back (`SEAT_RELEASED`), and
+        then the feed gets one `MEMBER_LEFT` event. Rides that are cancelled already or whose window has ended stay as
+        they were. If the rider owned the crew, the member who joined earliest becomes the owner (if several joined at
+        the same instant, the server picks one of them), and `MEMBER_LEFT.newOwnerId` says who. A crew with no member
+        left is removed with its rides and feed, and its invite code stops working (`INVITE_INVALID`).
+
+        Names: the rider's profile is gone, so the contract does not say what `Person.displayName` is for this user in
+        rides and events that still name them (the server may keep the name from when the event was written or use a
+        placeholder). Clients show what they get and do not treat the user as an account.
+
+        Idempotency: `Idempotency-Key` is accepted as on every mutation, but nothing is stored under it, because keys
+        are scoped to the user and the user is gone. The call cannot be replayed: the token no longer works, so a repeat
+        is `401`, with the same key or another. A client that lost the answer cannot tell from that `401` whether the
+        call went through; signing in again with the same installation id tells (`201`: the account is gone, `200`: it
+        was only the session) and, on `201`, the new empty user can be deleted the same way.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: The account is deleted.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '422':
@@ -968,7 +1013,11 @@ components:
         installationId:
           type: string
           format: uuid
-          description: Random id the app generates once per installation.
+          description: >-
+            A UUID the app keeps for its installation and sends on every sign-in; the same id returns the same user. It is
+            the installation's only credential, so the server stores its hash and never the id. On Android it is derived,
+            by a one-way hash, from the device's app-scoped id, so a reinstall on the same phone returns the same user;
+            on iOS it is random and kept in the Keychain. Other clients make a random one and keep it.
         platform:
           $ref: '#/components/schemas/Platform'
       examples:
@@ -1789,6 +1838,30 @@ components:
             member:
               $ref: '#/components/schemas/CrewMember'
 
+    MemberLeftEvent:
+      description: |
+        The actor left the crew (today only by deleting their account, `deleteAccount`). Their rides and seats in the crew
+        were cancelled and released by earlier events.
+      allOf:
+        - $ref: '#/components/schemas/CrewEventBase'
+        - type: object
+          required: [type]
+          properties:
+            type:
+              const: MEMBER_LEFT
+            newOwnerId:
+              type: string
+              description: The user who became the owner of the crew; present only when the actor was the owner.
+      examples:
+        - id: evt_0045
+          type: MEMBER_LEFT
+          crewId: crw_weekend
+          occurredAt: '2026-07-16T09:00:00Z'
+          actor:
+            userId: usr_andrei
+            displayName: Andrei
+          newOwnerId: usr_mira
+
     CrewEvent:
       description: Something that happened in a crew. `type` tells which fields are present.
       oneOf:
@@ -1797,6 +1870,7 @@ components:
         - $ref: '#/components/schemas/SeatReleasedEvent'
         - $ref: '#/components/schemas/RideCancelledEvent'
         - $ref: '#/components/schemas/MemberJoinedEvent'
+        - $ref: '#/components/schemas/MemberLeftEvent'
       discriminator:
         propertyName: type
         mapping:
@@ -1805,6 +1879,7 @@ components:
           SEAT_RELEASED: '#/components/schemas/SeatReleasedEvent'
           RIDE_CANCELLED: '#/components/schemas/RideCancelledEvent'
           MEMBER_JOINED: '#/components/schemas/MemberJoinedEvent'
+          MEMBER_LEFT: '#/components/schemas/MemberLeftEvent'
 
     CrewFeed:
       type: object

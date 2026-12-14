@@ -74,6 +74,21 @@ public data class MemberJoinedEventDto(
 ) : CrewEventDto
 
 /**
+ * The [actor] left the crew (today by deleting their account). The rides and seats they had were cancelled and
+ * released by earlier events. [newOwnerId] is the user who became the crew's owner, present only when the actor was it.
+ * The actor no longer exists, so their name is whatever the server chose to keep.
+ */
+@Serializable
+@SerialName("MEMBER_LEFT")
+public data class MemberLeftEventDto(
+    override val id: String,
+    override val crewId: String,
+    override val occurredAt: Instant,
+    override val actor: PersonDto,
+    val newOwnerId: String? = null,
+) : CrewEventDto
+
+/**
  * An event of a type added after this client was built. Only the common fields are kept: the UI skips it and the feed
  * cursor still advances past it. Clients never send it.
  */

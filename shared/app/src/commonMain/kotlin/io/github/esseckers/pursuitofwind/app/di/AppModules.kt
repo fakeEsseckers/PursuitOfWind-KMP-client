@@ -4,6 +4,8 @@ import co.touchlab.kermit.Logger
 import io.github.esseckers.pursuitofwind.app.EarlyLink
 import io.github.esseckers.pursuitofwind.app.PushTokenRegistrar
 import io.github.esseckers.pursuitofwind.app.navigation.PendingLinks
+import io.github.esseckers.pursuitofwind.core.AppFeatures
+import io.github.esseckers.pursuitofwind.core.location.di.myLocationModule
 import io.github.esseckers.pursuitofwind.data.Environment
 import io.github.esseckers.pursuitofwind.data.di.dataModule
 import io.github.esseckers.pursuitofwind.feature.alerts.di.alertsModule
@@ -31,19 +33,23 @@ import kotlin.time.Clock
 /**
  * The whole graph for [environment], apart from platform objects such as the Android `Context`. [riderZone] is where
  * the rider is, read each time a screen is created; tests pin it, so they do not depend on the machine's zone.
+ * [features] says which parts of the app are switched on; what is off in the app is listed in [AppFeatures].
  */
 internal fun appModules(
     environment: Environment,
     clock: Clock = Clock.System,
     riderZone: () -> TimeZone = TimeZone::currentSystemDefault,
+    features: AppFeatures = AppFeatures(),
 ): List<Module> =
     listOf(
         module {
             factory<TimeZone> { riderZone() }
+            single { features }
             single { PendingLinks() }
             factory { PushTokenRegistrar(source = get(), account = get()) }
         },
         dataModule(environment, clock),
+        myLocationModule,
         todayModule,
         spotDetailModule,
         profileModule,
@@ -56,8 +62,8 @@ internal fun appModules(
     )
 
 /**
- * Starts Koin once per process with [platform] bindings, in [environment]: the in-app fake backend, which behaves like
- * a live server, or a real server when the build was given its base URL ([Environment.of]). From here on the
+ * Starts Koin once per process with [platform] bindings, in [environment]: the real server the build was given the
+ * base URL of ([Environment.of]); the in-app fake backend is for tests. From here on the
  * platform's background check follows the rider's choice ([AlertsSchedule]), also when the system started the process
  * without a screen, and the server is told the device's push token, if the device has one.
  */

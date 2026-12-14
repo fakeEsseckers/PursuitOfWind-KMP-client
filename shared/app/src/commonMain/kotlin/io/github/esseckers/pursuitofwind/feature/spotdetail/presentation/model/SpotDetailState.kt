@@ -1,6 +1,8 @@
 package io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model
 
+import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
+import io.github.esseckers.pursuitofwind.core.ui.DayLabel
 import io.github.esseckers.pursuitofwind.feature.spotdetail.domain.entity.SpotEvaluationEntity
 import org.jetbrains.compose.resources.StringResource
 import kotlin.time.Duration
@@ -11,6 +13,8 @@ import kotlin.time.Duration
  * @property header the spot's name and facts; null until the spot is known.
  * @property updatedAgo age of the forecast behind the chart; null while no chart is shown.
  * @property notice why the chart may not be current, shown above it.
+ * @property baseMapFailed the map preview's base map did not load: a placeholder takes its place.
+ * @property add the "Add to mine" button of a spot the rider does not follow; null when there is no such button.
  * @property inputs what the reducer computes the rest from. The view does not read it.
  * @property evaluation the engine's answer for the chart on screen, kept so that choosing an hour only works out that
  *   hour; null while no chart is shown. The view does not read it.
@@ -22,7 +26,9 @@ internal data class SpotDetailState(
     val isRefreshing: Boolean = false,
     val updatedAgo: Duration? = null,
     val notice: RefreshNotice? = null,
+    val baseMapFailed: Boolean = false,
     val evaluation: SpotEvaluationEntity? = null,
+    val add: AddUi? = null,
 ) {
     sealed interface Content {
         data object Loading : Content
@@ -38,16 +44,16 @@ internal data class SpotDetailState(
         ) : Content
 
         /**
-         * The forecast: the [chart], the [days] it covers, the [windows] the rider can still reach and the [selected]
-         * hour; [nowOffset] is how far into the chart's first hour the current time is, from 0 to 1. Each part keeps
-         * its instance while it does not change, so Compose redraws only what did.
+         * The forecast of one [day]: the [map] preview of the spot above the [chart], and the [selected] hour; [nowOffset]
+         * is how far into the chart's first hour the current time is, from 0 to 1, or null when the day is not today.
+         * Each part keeps its instance while it does not change, so Compose redraws only what did.
          */
         data class Ready(
+            val day: DayLabel,
+            val map: SpotMapUi,
             val chart: WindChartUi,
-            val days: List<ChartDayUi>,
-            val windows: List<WindowUi>,
             val selected: HourDetailsUi,
-            val nowOffset: Float,
+            val nowOffset: Float?,
         ) : Content
     }
 
@@ -55,7 +61,17 @@ internal data class SpotDetailState(
         /** The rider's profile is not in the cache. */
         PROFILE,
 
-        /** The rider does not follow this spot (any more). */
+        /** The spot is in neither the rider's spots nor the catalog. */
         SPOT,
     }
 }
+
+/**
+ * The "Add to mine" button: [busy] while the spot is being added, and [error] when the last attempt failed. [drive] is the
+ * drive the spot is judged with and saved with.
+ */
+internal data class AddUi(
+    val busy: Boolean,
+    val error: StringResource?,
+    val drive: Duration,
+)

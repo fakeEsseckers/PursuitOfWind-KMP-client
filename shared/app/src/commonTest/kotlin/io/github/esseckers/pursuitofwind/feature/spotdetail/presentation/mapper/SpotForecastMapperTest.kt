@@ -2,29 +2,26 @@ package io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.mapper
 
 import io.github.esseckers.pursuitofwind.core.ui.Compass
 import io.github.esseckers.pursuitofwind.core.ui.DayLabel
-import io.github.esseckers.pursuitofwind.core.ui.TimeRange
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
 import io.github.esseckers.pursuitofwind.engine.model.ForecastHour
 import io.github.esseckers.pursuitofwind.engine.model.Reason
 import io.github.esseckers.pursuitofwind.engine.model.Verdict
 import io.github.esseckers.pursuitofwind.engine.model.WindSpeed
 import io.github.esseckers.pursuitofwind.feature.spotdetail.BERLIN
-import io.github.esseckers.pursuitofwind.feature.spotdetail.FRIDAY
-import io.github.esseckers.pursuitofwind.feature.spotdetail.LONDON
 import io.github.esseckers.pursuitofwind.feature.spotdetail.MONDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SUNDAY
-import io.github.esseckers.pursuitofwind.feature.spotdetail.THREE_DAYS_OF_HOURS
 import io.github.esseckers.pursuitofwind.feature.spotdetail.alex
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
 import io.github.esseckers.pursuitofwind.feature.spotdetail.domain.mapper.SpotEvaluationMapper
 import io.github.esseckers.pursuitofwind.feature.spotdetail.forecast
 import io.github.esseckers.pursuitofwind.feature.spotdetail.nordstrand
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.ChartWindowUi
-import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.ModelWindUi
+import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.HourWindow
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.Selection
 import io.github.esseckers.pursuitofwind.feature.spotdetail.saturdayOn
 import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,44 +38,39 @@ class SpotForecastMapperTest {
         hours: List<ForecastHour> = saturdayOn(),
         now: Instant = saturday820,
         unit: WindUnit = WindUnit.KNOTS,
-        riderZone: TimeZone = BERLIN,
-    ) = SpotForecastMapper(alex(unit), SpotEvaluationMapper.evaluate(alex(unit), nordstrand(), hours, now), now, riderZone)
+        date: LocalDate? = null,
+    ) = SpotForecastMapper(alex(unit), SpotEvaluationMapper.evaluate(alex(unit), nordstrand(), hours, now, date), now)
 
     private fun SpotForecastMapper.indexAt(start: Instant): Int = chart().hours.indexOfFirst { it.start == start }
 
     @Test
-    fun `the chart starts at the current hour and shows today and the next two days`() {
-        val forecast = mapper()
-        val longer = mapper(hours = forecast(from = at(SATURDAY, 12), count = 72) { 10.0 }, now = at(SATURDAY, 12))
+    fun `today's chart starts at the current hour and ends at midnight`() {
+        val today = mapper()
 
+        assertEquals(DayLabel.Today, today.day)
+        assertEquals(16, today.chart().hours.size)
         assertEquals(
             at(SATURDAY, 8),
-            forecast
+            today
                 .chart()
                 .hours
                 .first()
                 .start,
         )
-        assertEquals(THREE_DAYS_OF_HOURS - 8, forecast.chart().hours.size)
-        assertEquals(1f / 3, forecast.nowOffset, 0.001f)
-        // A refresh at noon reaches into Tuesday; the chart stops at the end of Monday.
-        assertEquals(listOf(SATURDAY, SUNDAY, MONDAY), longer.days().map { it.date })
-        assertEquals(
-            at(MONDAY, 23),
-            longer
-                .chart()
-                .hours
-                .last()
-                .start,
-        )
+        assertTrue(today.chart().startsNow)
+        assertEquals(1f / 3, today.nowOffset!!, 0.001f)
     }
 
     @Test
-    fun `a last day the cache does not cover until midnight is left out`() {
-        val untilMondayNoon = mapper(hours = forecast(count = 60) { 18.0 })
+    fun `another day has its whole day its own name and no current time`() {
+        val sunday = mapper(date = SUNDAY)
+        val monday = mapper(date = MONDAY)
 
-        assertEquals(listOf(SATURDAY, SUNDAY), untilMondayNoon.days().map { it.date })
-        assertTrue(untilMondayNoon.windows().none { it.date == MONDAY })
+        assertEquals(DayLabel.Tomorrow, sunday.day)
+        assertEquals(DayLabel.Weekday(DayOfWeek.MONDAY), monday.day)
+        assertEquals(25, sunday.chart().hours.size)
+        assertFalse(sunday.chart().startsNow)
+        assertNull(sunday.nowOffset)
     }
 
     @Test
@@ -93,6 +85,21 @@ class SpotForecastMapperTest {
         assertEquals(listOf(ChartWindowUi(forecast.indexAt(at(SATURDAY, 13)), forecast.indexAt(at(SATURDAY, 16)), true)), chart.windows)
         assertEquals(20, chart.hours[forecast.indexAt(at(SATURDAY, 14))].mean)
         assertEquals(24, chart.hours[forecast.indexAt(at(SATURDAY, 14))].gust)
+    }
+
+    @Test
+    fun `every hour knows whether it is in a session window`() {
+        val hours = mapper().chart().hours
+        val tooLate = mapper(now = at(SATURDAY, 13)).chart().hours
+
+        assertEquals(
+            listOf("13:00", "14:00", "15:00", "16:00"),
+            hours.filter { it.window == HourWindow.SESSION }.map { it.label },
+        )
+        assertEquals(setOf(HourWindow.NONE, HourWindow.SESSION), hours.map { it.window }.toSet())
+        // The same wind, but too late to be worth the drive: the window is there, muted.
+        assertTrue(HourWindow.TOO_SHORT in tooLate.map { it.window })
+        assertFalse(HourWindow.SESSION in tooLate.map { it.window })
     }
 
     @Test
@@ -115,120 +122,92 @@ class SpotForecastMapperTest {
     }
 
     @Test
-    fun `days start at local midnight and the repeated hour of the clock change keeps both labels apart`() {
-        val forecast = mapper()
-        val hours = forecast.chart().hours
+    fun `the day of the clock change keeps both labels of the repeated hour apart`() {
+        val hours = mapper(date = SUNDAY).chart().hours
 
         assertTrue("02:00 UTC+2" in hours.map { it.label } && "02:00 UTC+1" in hours.map { it.label }, hours.map { it.label }.toString())
-        assertEquals(hours.size, hours.map { it.label to it.date }.toSet().size)
-        assertEquals(listOf(SATURDAY, SUNDAY, MONDAY), hours.filter { it.firstOfDay }.map { it.date })
-        assertEquals(
-            listOf(DayLabel.Today, DayLabel.Tomorrow, DayLabel.Weekday(DayOfWeek.MONDAY)),
-            forecast.days().map { it.label },
-        )
-        assertEquals(forecast.indexAt(at(SUNDAY, 0)), forecast.days()[1].firstHour)
+        assertEquals(hours.size, hours.map { it.label }.toSet().size)
+        assertEquals(DayLabel.Tomorrow, hours.first().day)
     }
 
     @Test
     fun `the time axis has a label every third hour`() {
         val labeled =
-            mapper()
+            mapper(date = SUNDAY)
                 .chart()
                 .hours
                 .filter { it.showLabel }
                 .map { it.label }
 
-        assertEquals(listOf("09:00", "12:00", "15:00", "18:00", "21:00", "00:00", "03:00"), labeled.take(7))
+        assertEquals(listOf("00:00", "03:00", "06:00", "09:00"), labeled.take(4))
     }
 
     @Test
-    fun `the first window worth riding is shown first and a day shows its best window`() {
+    fun `the first window worth riding is chosen first else the first hour`() {
         val forecast = mapper()
         val windowStart = forecast.indexAt(at(SATURDAY, 13))
 
         assertEquals(windowStart, forecast.indexOf(Selection.First))
-        assertEquals(windowStart, forecast.indexOf(Selection.Day(SATURDAY)))
-        // No window on Sunday: its first daylight hour within the riding hours (daylight from 08:00, riding from 09:00).
-        assertEquals(forecast.indexAt(at(SUNDAY, 9)), forecast.indexOf(Selection.Day(SUNDAY)))
-        assertEquals(windowStart, forecast.indexOf(Selection.Day(FRIDAY)))
         assertEquals(forecast.indexAt(at(SATURDAY, 15)), forecast.indexOf(Selection.Hour(at(SATURDAY, 15))))
-        // An hour that has passed: the current hour.
-        assertEquals(0, forecast.indexOf(Selection.Hour(at(SATURDAY, 7))))
+        // An hour that is not on the chart: the default hour.
+        assertEquals(windowStart, forecast.indexOf(Selection.Hour(at(SATURDAY, 7))))
+        assertEquals(windowStart, forecast.indexOf(Selection.Hour(at(SUNDAY, 15))))
         assertEquals(0, mapper(hours = forecast { 6.0 }).indexOf(Selection.First))
+        // Today without a window: the first hour shown, whatever the time.
+        assertEquals(0, mapper(hours = forecast { 6.0 }, now = at(SATURDAY, 22)).indexOf(Selection.First))
     }
 
     @Test
-    fun `the details of an hour say why it is not a GO`() {
+    fun `another day without a window opens inside the riding hours and not at midnight`() {
+        val sunday = mapper(hours = forecast { 6.0 }, date = SUNDAY)
+        val chosen = sunday.indexOf(Selection.First)
+        val darkReasons = setOf(Reason.DARK, Reason.OUTSIDE_RIDING_HOURS)
+
+        assertTrue(chosen > 0)
+        assertTrue((0 until chosen).all { sunday.details(it).reason in darkReasons })
+        assertFalse(sunday.details(chosen).reason in darkReasons)
+        assertTrue(sunday.chart().hours[chosen].daylight)
+    }
+
+    @Test
+    fun `the day is named against the spots own today which can be a day ahead of the riders`() {
+        val auckland = TimeZone.of("Pacific/Auckland")
+        val spot = nordstrand().let { it.copy(spot = it.spot.copy(timeZone = auckland)) }
+        // 14:00 in Berlin on Saturday is already 01:00 on Sunday in Auckland.
+        val now = at(SATURDAY, 14)
+        val forecast = SpotForecastMapper(alex(), SpotEvaluationMapper.evaluate(alex(), spot, saturdayOn(), now), now)
+
+        assertEquals(DayLabel.Today, forecast.day)
+        assertEquals(
+            DayLabel.Today,
+            forecast
+                .chart()
+                .hours
+                .first()
+                .day,
+        )
+    }
+
+    @Test
+    fun `a window too short for the drive is not the chosen hour`() {
+        assertEquals(0, mapper(now = at(SATURDAY, 13)).indexOf(Selection.First))
+    }
+
+    @Test
+    fun `the details of an hour name its most severe reason only`() {
         val forecast = mapper(hours = saturdayOn(withGfs = true))
         val light = forecast.details(0)
         val good = forecast.details(forecast.indexAt(at(SATURDAY, 14)))
 
         assertEquals(Verdict.NO_GO, light.verdict)
-        assertTrue(Reason.TOO_LIGHT in light.reasons)
+        // Before the riding hours, and too light: the more severe of the two.
+        assertEquals(Reason.OUTSIDE_RIDING_HOURS, light.reason)
         assertEquals("08:00", light.time)
-        assertEquals(DayLabel.Today, light.day)
         assertEquals(Compass.SW, light.compass)
-        assertEquals(240, light.bearingDeg)
-        assertEquals(listOf(ModelWindUi("ECMWF", 6), ModelWindUi("GFS", 10), ModelWindUi("ICON", 6)), light.models)
+        assertEquals(14, light.tempC)
         assertEquals(Verdict.GO, good.verdict)
-        assertEquals(emptyList(), good.reasons)
+        assertNull(good.reason)
         assertNotNull(good.kiteM2)
-    }
-
-    @Test
-    fun `windows give the riding time at the spot and the departure where the rider is`() {
-        val inBerlin = mapper().windows().single()
-        val inLondon = mapper(riderZone = LONDON).windows().single()
-
-        assertEquals(TimeRange("13:00", "17:00"), inBerlin.time)
-        assertEquals("10:30", inBerlin.leaveBy)
-        assertFalse(inBerlin.leaveNow)
-        assertTrue(inBerlin.qualifies)
-        assertEquals(18 to 22, inBerlin.windLow to inBerlin.windHigh)
-        assertEquals(DayLabel.Today, inBerlin.day)
-        assertEquals("09:30", inLondon.leaveBy)
-        assertEquals(TimeRange("13:00", "17:00"), inLondon.time)
-    }
-
-    @Test
-    fun `a window that starts too late to be worth the drive is listed but does not qualify`() {
-        val late = mapper(now = at(SATURDAY, 13)).windows().single()
-
-        assertFalse(late.qualifies)
-        assertTrue(late.leaveNow)
-        // Riding could start only after the drive and rigging, at 15:30: 90 minutes, less than the two-hour minimum.
-        assertEquals(TimeRange("15:30", "17:00"), late.time)
-        assertEquals(0, mapper(now = at(SATURDAY, 13)).indexOf(Selection.First))
-    }
-
-    @Test
-    fun `a window under way starts at the current hour`() {
-        val forecast = mapper(now = at(SATURDAY, 13, 30))
-
-        assertEquals(0, forecast.windows().single().firstHour)
-        assertEquals(
-            0,
-            forecast
-                .chart()
-                .windows
-                .single()
-                .first,
-        )
-    }
-
-    @Test
-    fun `a window that can no longer be reached stays on the chart but is not listed`() {
-        // Leaving at 15:00, the rider would arrive and be rigged at 17:30, after the window has ended.
-        val forecast = mapper(now = at(SATURDAY, 15))
-
-        assertEquals(emptyList(), forecast.windows())
-        assertFalse(
-            forecast
-                .chart()
-                .windows
-                .single()
-                .qualifies,
-        )
     }
 
     @Test

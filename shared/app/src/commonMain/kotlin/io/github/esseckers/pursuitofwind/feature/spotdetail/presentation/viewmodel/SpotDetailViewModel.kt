@@ -17,32 +17,32 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
- * One spot's hourly forecast in MVI. Opened at [date] (local to the spot), it shows that day's best window first;
- * without a date, the first window worth riding. While the screen is shown, the cached data and the ticking [clock]
- * come in as results, so passed hours leave the chart. The forecast is refreshed as the screen appears when
- * [SpotDetailRefreshPolicy] says so, and on [SpotDetailIntent.Refresh]. No one-off effects: going back is the view's.
+ * One spot's hourly forecast for one day in MVI. Opened at [date] (local to the spot) it shows that day, otherwise
+ * today; the first window worth riding on it is chosen first. While the screen is shown, the cached data and the
+ * ticking [clock] come in as results, so passed hours leave today's chart. The forecast is refreshed as the screen
+ * appears when [SpotDetailRefreshPolicy] says so, and on [SpotDetailIntent.Refresh]. A spot the rider does not follow
+ * shows too, and [SpotDetailIntent.Add] follows it with the usual drive. No one-off effects: going back is the view's.
  */
 internal class SpotDetailViewModel(
     private val repository: SpotDetailRepository,
     private val spotId: SpotId,
     private val clock: Clock,
     date: LocalDate?,
-    riderZone: TimeZone,
 ) : MviViewModel<SpotDetailState, SpotDetailIntent, SpotDetailResult, Nothing>(
-        initialState = SpotDetailState(SpotDetailInputs(spotId, selection = date?.let(Selection::Day) ?: Selection.First)),
-        reducer = SpotDetailReducer(riderZone),
+        initialState = SpotDetailState(SpotDetailInputs(spotId, date)),
+        reducer = SpotDetailReducer(),
     ) {
     override fun onIntent(intent: SpotDetailIntent) {
         when (intent) {
             SpotDetailIntent.Refresh -> refresh()
             is SpotDetailIntent.SelectHour -> dispatchResult(SpotDetailResult.Selected(Selection.Hour(intent.start)))
-            is SpotDetailIntent.SelectDay -> dispatchResult(SpotDetailResult.Selected(Selection.Day(intent.date)))
+            is SpotDetailIntent.BaseMap -> dispatchResult(SpotDetailResult.BaseMapLoaded(intent.loaded))
+            SpotDetailIntent.Add -> add()
         }
     }
 
@@ -65,6 +65,20 @@ internal class SpotDetailViewModel(
             unfinished = AppError.Unknown("Refresh did not finish"),
             work = { repository.refresh(spotId) },
         ) { error -> dispatchResult(SpotDetailResult.RefreshFinished(error)) }
+    }
+
+    /**
+     * Follows the spot as a favorite with the drive the screen judged it with; one at a time, and only a spot the rider
+     * does not follow yet.
+     */
+    private fun add() {
+        val add = currentState.add
+        if (currentState.inputs.adding || add == null) return
+        dispatchResult(SpotDetailResult.AddStarted)
+        viewModelScope.launchFinishing(
+            unfinished = AppError.Unknown("Adding did not finish"),
+            work = { repository.follow(spotId, add.drive) },
+        ) { error -> dispatchResult(SpotDetailResult.AddFinished(error)) }
     }
 
     private companion object {

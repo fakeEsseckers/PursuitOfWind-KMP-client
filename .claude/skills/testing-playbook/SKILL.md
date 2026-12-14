@@ -100,6 +100,8 @@ fun `a retried seat request does not take a second seat`() =
 
 `commonTest` runs on three runtimes: the JVM (`jvm()` modules), the Android host (`withHostTest`, set by `pursuitofwind.kmp.library`) and the iOS simulator. Write tests that pass on all three: no `java.*` APIs in `commonTest`, and do not rely on platform-specific `Double.toString` formatting beyond simple values.
 
+A test task with a failed test fails itself (`kotlin.tests.individualTaskReports=true` in `gradle.properties`). The Kotlin plugin's default lets a module's test tasks finish as successful under `allTests`, which fails in their place; Gradle kept such a run in its build cache as a good one, and a later `check` on the same sources took it from there and passed without running a test. After a Kotlin upgrade, prove the setting still holds: break one test, run `./gradlew :shared:contract:check`, then `./gradlew :shared:contract:jvmTest`, then the check again. All three must fail.
+
 ## Flaky test protocol
 
 1. Re-run the single test 20 times (`--rerun-tasks` plus a loop) to confirm flakiness.

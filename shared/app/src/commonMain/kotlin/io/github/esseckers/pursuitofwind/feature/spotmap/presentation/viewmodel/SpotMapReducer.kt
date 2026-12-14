@@ -1,8 +1,10 @@
 package io.github.esseckers.pursuitofwind.feature.spotmap.presentation.viewmodel
 
 import io.github.esseckers.pursuitofwind.core.domain.mapper.GeoMapper
+import io.github.esseckers.pursuitofwind.core.location.MyLocationReducer
 import io.github.esseckers.pursuitofwind.core.mvi.Reducer
 import io.github.esseckers.pursuitofwind.core.ui.SPOT_DRIVE_STEPS
+import io.github.esseckers.pursuitofwind.core.ui.assumedSpotDrive
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.mapper.SpotMapStateMapper
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotDraft
@@ -35,14 +37,27 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
                 is SpotMapResult.Choosing -> if (inputs.saving) inputs else choose(inputs, result)
                 is SpotMapResult.Saving -> save(inputs, result)
                 is SpotMapResult.BaseMap -> baseMap(inputs, result)
+                is SpotMapResult.Location -> inputs.copy(location = MyLocationReducer.reduce(inputs.location, result.result))
             }
         val computed = SpotMapStateMapper.map(next)
         return if (computed.map == state.map) computed.copy(map = state.map) else computed
     }
 
-    /** New data; the spot to change becomes the draft once it is known. */
+    /**
+     * New data; the spot to change becomes the draft once it is known, and the first data brings the drive the rider
+     * already has to the spot the map opened on, as a tap on its marker would.
+     */
     private fun SpotMapInputs.withSnapshot(result: SpotMapResult.DataChanged): SpotMapInputs {
-        val next = copy(snapshot = result.snapshot)
+        // The default drive is capped at the longest drive of the profile when it first shows up, which can be later than
+        // the first data (a profile not fetched yet). The rider's own drive stays, and so does a later change of the profile.
+        val capped = result.snapshot.maxDrive
+        val first =
+            if (snapshot?.maxDrive == null && capped != null && !driveChosen) {
+                copy(snapshot = result.snapshot, driveMinutes = assumedSpotDrive(capped).inWholeMinutes.toInt())
+            } else {
+                copy(snapshot = result.snapshot)
+            }
+        val next = if (snapshot == null && showing != null) select(first, showing) else first
         val editing = SpotMapStateMapper.spot(next, editing)
         return if (draft == null && editing != null) next.copy(draft = SpotMapStateMapper.draftOf(editing, version = 1)) else next
     }
@@ -70,7 +85,7 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
             }
 
             is SpotMapResult.Placing.DriveChanged -> {
-                inputs.copy(driveMinutes = SPOT_DRIVE_STEPS.next(inputs.driveMinutes, result.step))
+                inputs.copy(driveMinutes = SPOT_DRIVE_STEPS.next(inputs.driveMinutes, result.step), driveChosen = true)
             }
 
             SpotMapResult.Placing.AddedHere -> {
@@ -144,6 +159,7 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
             nearbyDismissed = false,
             saveError = null,
             driveMinutes = followed?.drive?.inWholeMinutes?.toInt() ?: inputs.driveMinutes,
+            driveChosen = inputs.driveChosen || followed != null,
         )
     }
 

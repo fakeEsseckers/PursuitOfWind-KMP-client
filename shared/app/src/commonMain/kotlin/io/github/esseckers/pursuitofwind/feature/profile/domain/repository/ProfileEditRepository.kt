@@ -19,10 +19,20 @@ internal interface ProfileEditRepository {
     /** Whether the rider asked to be told about new session windows; a choice of this device too. */
     val alerts: Flow<Boolean>
 
+    /** Whether the crew is switched on, which decides what deleting the account takes with it. */
+    val crewOn: Boolean
+
     /** Saves [profile] on the server and in the cache. Never throws, apart from cancellation. */
     suspend fun save(profile: Profile): Outcome<Profile>
 
     suspend fun setLanguage(language: AppLanguage): Outcome<Unit>
 
     suspend fun setAlerts(on: Boolean): Outcome<Unit>
+
+    /**
+     * Deletes the rider's account on the server, and on success the device forgets the rider. Fails, with nothing
+     * changed on the device, when the server refuses or cannot be reached. Never throws. Once started it runs to its
+     * end, also when the screen that asked has gone: an account deleted on the server is not left remembered here.
+     */
+    suspend fun deleteAccount(): Outcome<Unit>
 }

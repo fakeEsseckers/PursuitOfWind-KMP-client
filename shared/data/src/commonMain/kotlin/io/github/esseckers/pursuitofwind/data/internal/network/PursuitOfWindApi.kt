@@ -44,6 +44,15 @@ import kotlin.time.Instant
 internal class PursuitOfWindApi(
     private val client: HttpClient,
 ) {
+    /**
+     * Deletes the account of the signed-in user (`DELETE /v1/me`). The server stores nothing under [key] (the user is
+     * gone with their keys); it is sent so that a lost answer is retried, which ends in `204` either way (see
+     * `AccountRepository.deleteAccount`).
+     */
+    suspend fun deleteAccount(key: String) {
+        send(ApiRoute.DELETE_ACCOUNT, key = key).ok()
+    }
+
     /** Null when the rider has not saved a profile yet (`404`). */
     suspend fun profile(): RiderProfileDto? {
         val response = send(ApiRoute.GET_PROFILE)

@@ -11,6 +11,7 @@ import io.github.esseckers.pursuitofwind.data.fake.NetworkMode
 import io.github.esseckers.pursuitofwind.data.model.AppLanguage
 import io.github.esseckers.pursuitofwind.data.model.Profile
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
+import io.github.esseckers.pursuitofwind.data.repository.AccountRepository
 import io.github.esseckers.pursuitofwind.data.repository.PreferencesRepository
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
@@ -28,6 +29,7 @@ import io.github.esseckers.pursuitofwind.testing.testGraph
 import io.github.esseckers.pursuitofwind.testing.value
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -305,6 +307,25 @@ class WindowAlertsCheckTest {
             koin.get<PreferencesRepository>().setLanguage(AppLanguage.RUSSIAN).value()
             alerts.setEnabled(false).value()
 
+            assertEquals(
+                listOf(RecordingBackgroundRefreshScheduler.SCHEDULE, RecordingBackgroundRefreshScheduler.CANCEL),
+                scheduler.awaitCalls(2),
+            )
+            following.cancel()
+        }
+
+    @Test
+    fun `deleting the account cancels the platform's check, with no second cancel written for it`() =
+        runTest {
+            alerts.setEnabled(true).value()
+            koin.get<ProfileRepository>().save(alex).value()
+            val following = launch { koin.get<AlertsSchedule>().follow() }
+            assertEquals(listOf(RecordingBackgroundRefreshScheduler.SCHEDULE), scheduler.awaitCalls(1))
+
+            koin.get<AccountRepository>().deleteAccount().value()
+
+            // The data layer turned the choice off, and the schedule followed it.
+            assertEquals(false, alerts.enabled.first())
             assertEquals(
                 listOf(RecordingBackgroundRefreshScheduler.SCHEDULE, RecordingBackgroundRefreshScheduler.CANCEL),
                 scheduler.awaitCalls(2),

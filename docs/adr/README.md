@@ -13,9 +13,13 @@ One decision per file, numbered in order, never renumbered. Superseded records s
 | [0007](0007-koin-for-dependency-injection.md) | Koin for dependency injection | Accepted |
 | [0008](0008-mvi-presentation-in-feature-packages.md) | MVI presentation in feature packages | Accepted |
 | [0009](0009-navigation-3.md) | Navigation 3 for moving between screens | Accepted |
-| [0010](0010-live-fake-backend-instead-of-demo-mode.md) | A live fake backend instead of a demo mode | Accepted |
+| [0010](0010-live-fake-backend-instead-of-demo-mode.md) | A live fake backend instead of a demo mode | Accepted; where it runs amended by 0018 |
 | [0011](0011-local-notifications-until-the-server-exists.md) | Local notifications until the server exists | Accepted |
 | [0012](0012-sharing-the-engine-and-the-contract-with-the-server.md) | Sharing the engine and the contract with the server | Accepted |
 | [0013](0013-riders-add-spots-on-a-map.md) | Riders add spots on a map | Accepted |
 | [0014](0014-riding-hours-and-the-longest-window-first.md) | Riding hours, and the longest window first | Accepted |
 | [0015](0015-links-into-the-app-with-a-custom-scheme.md) | Links into the app with a custom scheme | Accepted |
+| [0016](0016-the-riders-position-on-the-map.md) | The rider's position on the map | Accepted |
+| [0017](0017-the-profile-belongs-to-the-device.md) | The profile belongs to the device | Accepted |
+| [0018](0018-every-build-talks-to-a-server.md) | Every build talks to a server | Accepted |
+| [0019](0019-deleting-an-account.md) | Deleting an account | Accepted; its crew rules are a draft |

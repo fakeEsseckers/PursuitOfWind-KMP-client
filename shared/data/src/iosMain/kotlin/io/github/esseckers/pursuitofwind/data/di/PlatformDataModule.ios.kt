@@ -2,7 +2,9 @@ package io.github.esseckers.pursuitofwind.data.di
 
 import androidx.room3.Room
 import io.github.esseckers.pursuitofwind.contract.PlatformDto
+import io.github.esseckers.pursuitofwind.data.auth.InstallationIdSource
 import io.github.esseckers.pursuitofwind.data.auth.KeychainTokenStore
+import io.github.esseckers.pursuitofwind.data.auth.RandomInstallationIdSource
 import io.github.esseckers.pursuitofwind.data.auth.SecureTokenStore
 import io.github.esseckers.pursuitofwind.data.internal.local.LocalSettings
 import io.github.esseckers.pursuitofwind.data.internal.local.PursuitOfWindDatabase
@@ -21,6 +23,7 @@ import platform.Foundation.NSUserDomainMask
 internal actual fun platformDataModule(storageName: String): Module =
     module {
         single<SecureTokenStore> { KeychainTokenStore(service = "io.github.esseckers.pursuitofwind.$storageName") }
+        single<InstallationIdSource> { RandomInstallationIdSource }
         single {
             PursuitOfWindDatabase.build(
                 Room.databaseBuilder<PursuitOfWindDatabase>("${cacheDirectory()}/$storageName.db"),

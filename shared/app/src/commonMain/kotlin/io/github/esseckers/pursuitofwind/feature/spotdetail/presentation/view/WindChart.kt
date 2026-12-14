@@ -48,9 +48,7 @@ import io.github.esseckers.pursuitofwind.core.designsystem.theme.windChartColors
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.chart_now
 import io.github.esseckers.pursuitofwind.core.resources.chart_show_details
-import io.github.esseckers.pursuitofwind.core.ui.dayLabel
 import io.github.esseckers.pursuitofwind.core.ui.windUnitLabel
-import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.ChartDayUi
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.ChartHourUi
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.WindChartUi
 import kotlinx.coroutines.flow.collectLatest
@@ -63,22 +61,21 @@ import kotlin.math.roundToInt
  * weather models' range as a band, direction arrows, windows and night as tinted backgrounds, and the time in the
  * spot's zone. It scrolls sideways; the wind scale on the left stays. Time runs left to right in every language.
  *
- * The drawing is for the eye only. On top of it lies one invisible cell per hour that screen readers read as text
- * ("Saturday 14:00: 18 kn, gusts 24 kn, …") and that takes taps, so every hour can be reached without seeing the chart.
- * The cells are 28 dp wide, under Android's 48 dp guideline but above WCAG's 24 px minimum: 72 hours at 48 dp would show
- * a third of a day per screen. The day chips and the window list are the large targets for the same moves.
+ * The chart shows one day. A session window (a stretch worth the drive) is highlighted: a tint in the GO color and a
+ * stripe along the top of the bars, muted for one too short for the rider. The drawing is for the eye only. On top of it
+ * lies one invisible cell per hour that screen readers read as text ("Saturday 14:00: 18 kn, gusts 24 kn, …, in your
+ * session") and that takes taps, so every hour can be reached without seeing the chart. The cells are 28 dp wide, under
+ * Android's 48 dp guideline but above WCAG's 24 px minimum: a day at 48 dp would show a quarter of it per screen.
  *
- * The [selected] hour is framed and scrolled into view, again whenever [jumps] changes (a tap on a day or a window that
- * is already selected). The line at the current time is a layer of its own, [nowOffset] into the first hour, so the
- * minute ticking does not redraw the chart.
+ * The [selected] hour is framed and scrolled into view when it is not in view already. The line at the current time is a
+ * layer of its own, [nowOffset] into the first hour, so the minute ticking does not redraw the chart; without it (the day
+ * is not today) there is no line.
  */
 @Composable
 internal fun WindChart(
     chart: WindChartUi,
-    days: List<ChartDayUi>,
     selected: Int,
-    nowOffset: Float,
-    jumps: Int,
+    nowOffset: Float?,
     onSelectHour: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -99,10 +96,10 @@ internal fun WindChart(
     // Written when the chart is measured and read only by the effect, so measuring it does not compose it again.
     val viewport = remember { mutableIntStateOf(0) }
     val placed = remember { mutableStateOf(false) }
-    LaunchedEffect(selected, jumps, hourPx) {
+    LaunchedEffect(selected, hourPx) {
         snapshotFlow { viewport.intValue }.filter { it > 0 }.collectLatest { width ->
             val target = scrollTarget(selected, hourPx, width, scroll.value)
-            // The first placement jumps; later ones, after a tap on a day or a window, glide.
+            // The first placement jumps; later ones, when the chosen hour changes, glide.
             if (target != null) {
                 if (placed.value) scroll.animateScrollTo(target) else scroll.scrollTo(target)
             }
@@ -114,8 +111,8 @@ internal fun WindChart(
             WindScale(chart, layout, colors, labelStyle)
             Box(modifier = Modifier.weight(1f).onSizeChanged { viewport.intValue = it.width }.horizontalScroll(scroll)) {
                 val size = Modifier.size(Sizes.chartHour * chart.hours.size, layout.total)
-                ChartCanvas(chart, days, layout, colors, labelStyle, size)
-                NowLine(nowOffset, layout, colors, size)
+                ChartCanvas(chart, layout, colors, labelStyle, size)
+                if (nowOffset != null) NowLine(nowOffset, layout, colors, size)
                 SelectionFrame(selected, layout, colors)
                 Row(modifier = size.selectableGroup()) {
                     val label = stringResource(Res.string.chart_show_details)
@@ -145,7 +142,7 @@ private fun scrollTarget(
 }
 
 @Composable
-private fun rememberChartLayout(labelStyle: TextStyle): ChartLayout {
+internal fun rememberChartLayout(labelStyle: TextStyle): ChartLayout {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // Lanes with text grow with the font size, so labels are never cut at 200%. Measured once per style and density,
@@ -159,7 +156,7 @@ private fun rememberChartLayout(labelStyle: TextStyle): ChartLayout {
                     .toDp()
             }
         val textLane = textHeight + Spacing.xs * 2
-        ChartLayout(dayLane = textLane, plot = Sizes.chartPlot, arrowLane = Sizes.chartArrowLane, timeLane = textLane)
+        ChartLayout(top = Spacing.xs, plot = Sizes.chartPlot, arrowLane = Sizes.chartArrowLane, timeLane = textLane)
     }
 }
 
@@ -170,19 +167,17 @@ private fun rememberChartLayout(labelStyle: TextStyle): ChartLayout {
 @Composable
 private fun ChartCanvas(
     chart: WindChartUi,
-    days: List<ChartDayUi>,
     layout: ChartLayout,
     colors: WindChartColors,
     labelStyle: TextStyle,
     modifier: Modifier,
 ) {
     val measurer = rememberTextMeasurer()
-    val dayNames = days.map { dayLabel(it.label) }
     val now = stringResource(Res.string.chart_now)
     Spacer(
         modifier =
             modifier.graphicsLayer().drawWithCache {
-                val plotTop = layout.dayLane.toPx()
+                val plotTop = layout.top.toPx()
                 val plotBottom = plotTop + layout.plot.toPx()
                 val geometry =
                     ChartGeometry(
@@ -197,10 +192,9 @@ private fun ChartCanvas(
                 val times =
                     chart.hours.indices
                         .filter { it == 0 || chart.hours[it].showLabel }
-                        .map { i -> i to measurer.measure(if (i == 0) now else chart.hours[i].label, labelStyle) }
+                        .map { i -> i to measurer.measure(if (i == 0 && chart.startsNow) now else chart.hours[i].label, labelStyle) }
                 val text =
                     ChartText(
-                        days = days.mapIndexed { i, day -> day.firstHour to measurer.measure(dayNames[i], labelStyle) },
                         times = withoutOverlaps(times, geometry, gap = padding),
                         padding = padding,
                     )
@@ -212,6 +206,7 @@ private fun ChartCanvas(
                         bold = Sizes.border.toPx() * BOLD_STROKE,
                         corner = Sizes.border.toPx() * CORNER,
                         arrow = arrowPath(layout.arrowLane.toPx() * ARROW_LENGTH),
+                        windowEdge = Sizes.border.toPx() * WINDOW_EDGE,
                     )
                 onDrawBehind { drawChart(geometry, colors, text, strokes) }
             },
@@ -232,7 +227,7 @@ private fun NowLine(
                 val dash = Sizes.border.toPx() * BOLD_STROKE * DASH
                 val effect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))
                 val x = nowOffset * Sizes.chartHour.toPx()
-                val top = layout.dayLane.toPx()
+                val top = layout.top.toPx()
                 val bottom = top + layout.plot.toPx()
                 val width = Sizes.border.toPx() * LINE_STROKE
                 onDrawBehind { drawLine(colors.now, Offset(x, top), Offset(x, bottom), strokeWidth = width, pathEffect = effect) }
@@ -240,7 +235,7 @@ private fun NowLine(
     )
 }
 
-/** The wind values of the grid lines, next to the chart, and the unit above them. */
+/** The wind values of the grid lines, next to the chart, and the unit on the row of the times. */
 @Composable
 private fun WindScale(
     chart: WindChartUi,
@@ -255,8 +250,9 @@ private fun WindScale(
     Spacer(
         modifier =
             Modifier.width(width).height(layout.total).drawWithCache {
-                val plotTop = layout.dayLane.toPx()
+                val plotTop = layout.top.toPx()
                 val plotHeight = layout.plot.toPx()
+                val timesTop = plotTop + plotHeight + layout.arrowLane.toPx()
                 val padding = Spacing.xs.toPx()
                 val unitText = measurer.measure(unit, labelStyle)
                 val labels =
@@ -265,7 +261,11 @@ private fun WindScale(
                         y to measurer.measure(line.value.toString(), labelStyle)
                     }
                 onDrawBehind {
-                    drawText(unitText, color = colors.text, topLeft = Offset(size.width - unitText.size.width - padding, padding))
+                    drawText(
+                        unitText,
+                        color = colors.text,
+                        topLeft = Offset(size.width - unitText.size.width - padding, timesTop + padding),
+                    )
                     labels.forEach { (y, label) ->
                         drawText(
                             label,
@@ -292,7 +292,7 @@ private fun SelectionFrame(
     Box(
         modifier =
             Modifier
-                .offset(x = Sizes.chartHour * selected, y = layout.dayLane)
+                .offset(x = Sizes.chartHour * selected, y = layout.top)
                 .size(Sizes.chartHour, layout.plot + layout.arrowLane)
                 .border(Sizes.border * SELECTION_STROKE, colors.selection, MaterialTheme.shapes.extraSmall),
     )
@@ -327,6 +327,7 @@ private fun HourCell(
 
 /** How far into the view a hour scrolled into view lands: a third of the way, so the hours after it show too. */
 private const val VIEWPORT_LEAD = 3f
+private const val WINDOW_EDGE = 4f
 private const val BAR_INSET = 0.18f
 private const val LINE_STROKE = 1.5f
 private const val BOLD_STROKE = 2.5f

@@ -13,6 +13,7 @@ import io.github.esseckers.pursuitofwind.data.model.MySpot
 import io.github.esseckers.pursuitofwind.engine.DecisionEngine
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotmap.domain.entity.SpotMapSnapshotEntity
+import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapInputs
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapPanel
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapState
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview.SpotMapPreviewData
@@ -30,6 +31,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -54,6 +57,38 @@ class SpotMapReducerTest {
         // The first of the rider's spots by name.
         assertEquals(MapCameraUi(dune.location, MapCameraUi.REGION_ZOOM), map.start)
         assertEquals(SpotMapPanel.Hint, SpotMapPreviewData.browsing.panel)
+    }
+
+    @Test
+    fun `a map opened on a spot starts on it with it chosen as if its marker had been tapped`() {
+        val showing = SpotMapPreviewData.showing
+        val tapped = SpotMapPreviewData.selected
+
+        assertEquals(MapCameraUi(saltLagoon.location, MapCameraUi.SPOT_ZOOM), showing.map?.start)
+        assertEquals(saltLagoon.id, showing.inputs.selected)
+        assertEquals(
+            listOf(saltLagoon.id),
+            showing.map
+                ?.markers
+                ?.filter { it.selected }
+                ?.map { it.id },
+        )
+        assertEquals(tapped.panel, showing.panel)
+        assertEquals(tapped.map?.markers, showing.map?.markers)
+        assertNull(showing.map?.pin)
+    }
+
+    @Test
+    fun `a map opened on a spot the rider follows takes the drive they already have to it`() {
+        val showing =
+            SpotMapReducer.reduce(
+                SpotMapState(inputs = SpotMapInputs(showing = dune.id, selected = dune.id)),
+                SpotMapPreviewData.browsing.inputs.snapshot!!
+                    .let { SpotMapResult.DataChanged(it) },
+            )
+
+        assertEquals(60, showing.inputs.driveMinutes)
+        assertTrue(showing.selected().followed)
     }
 
     @Test
@@ -232,6 +267,46 @@ class SpotMapReducerTest {
         val tapped = reduce(SpotMapPreviewData.placed, SpotMapResult.Choosing.Selected(saltLagoon.id))
 
         assertEquals(SpotMapPreviewData.placed, tapped)
+    }
+
+    @Test
+    fun `the first data caps the default drive at the longest drive of the profile and later data leaves it alone`() {
+        fun data(maxDrive: Duration?) =
+            SpotMapResult.DataChanged(SpotMapSnapshotEntity(Cached(listOf(saltLagoon), FETCHED_AT), emptyList(), RIDER, maxDrive))
+        val capped = reduce(SpotMapState(), data(30.minutes))
+        val byHand = reduce(capped, SpotMapResult.Placing.DriveChanged(Step.UP), data(3.hours))
+
+        assertEquals(30, capped.inputs.driveMinutes)
+        assertEquals(45, byHand.inputs.driveMinutes)
+        assertEquals(60, reduce(SpotMapState(), data(3.hours)).inputs.driveMinutes)
+        assertEquals(60, reduce(SpotMapState(), data(null)).inputs.driveMinutes)
+    }
+
+    @Test
+    fun `a profile that arrives with later data caps the default drive unless the rider set it before`() {
+        fun data(maxDrive: Duration?) =
+            SpotMapResult.DataChanged(SpotMapSnapshotEntity(Cached(listOf(saltLagoon), FETCHED_AT), emptyList(), RIDER, maxDrive))
+        val late = reduce(SpotMapState(), data(null), data(30.minutes))
+        val changedAgain = reduce(late, data(3.hours))
+        val setFirst = reduce(SpotMapState(), data(null), SpotMapResult.Placing.DriveChanged(Step.UP), data(30.minutes))
+
+        assertEquals(30, late.inputs.driveMinutes)
+        assertEquals(30, changedAgain.inputs.driveMinutes)
+        assertEquals(75, setFirst.inputs.driveMinutes)
+    }
+
+    @Test
+    fun `a drive of a spot already followed wins over the capped default when it is selected`() {
+        val snapshot =
+            SpotMapSnapshotEntity(
+                Cached(listOf(saltLagoon), FETCHED_AT),
+                listOf(MySpot(saltLagoon, 90.minutes, favorite = false)),
+                RIDER,
+                30.minutes,
+            )
+        val state = reduce(SpotMapState(), SpotMapResult.DataChanged(snapshot), SpotMapResult.Choosing.Selected(saltLagoon.id))
+
+        assertEquals(90, state.inputs.driveMinutes)
     }
 
     @Test

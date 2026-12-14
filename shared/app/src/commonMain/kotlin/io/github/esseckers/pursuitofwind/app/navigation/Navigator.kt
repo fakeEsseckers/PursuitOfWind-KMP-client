@@ -1,6 +1,7 @@
 package io.github.esseckers.pursuitofwind.app.navigation
 
 import androidx.navigation3.runtime.NavKey
+import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.link.AppLink
 import io.github.esseckers.pursuitofwind.data.model.Profile
 
@@ -9,10 +10,11 @@ import io.github.esseckers.pursuitofwind.data.model.Profile
  * call this. A destination that is already on top is not opened twice, so a double tap opens one screen.
  *
  * There is one back stack. Today is its root once the rider is set up, and every other tab sits on top of Today, so
- * back from a tab returns to Today and back from Today leaves the app.
+ * back from a tab returns to Today and back from Today leaves the app. [features] says which tabs and links exist.
  */
 internal class Navigator(
     private val backStack: MutableList<NavKey>,
+    private val features: AppFeatures = AppFeatures(),
 ) {
     fun open(destination: Destination) {
         if (backStack.lastOrNull() != destination) backStack.add(destination)
@@ -45,25 +47,47 @@ internal class Navigator(
         if (backStack.lastOrNull() == from) back()
     }
 
-    /** Shows the tab [tab]: Today alone, or [tab] on top of Today. Screens opened on top of the old tab close. */
+    /**
+     * Shows the tab [tab]: Today alone, or [tab] on top of Today. Screens opened on top of the old tab close. A tab that
+     * is switched off is not shown.
+     */
     fun selectTab(tab: AppTab) {
+        if (tab !in features.tabs()) return
         show(if (tab == AppTab.TODAY) listOf(Destination.Today) else listOf(Destination.Today, tab.destination))
     }
 
     /**
      * Opens what [link] asks for, for a rider who is set up: the Crew tab for an invitation, where the join dialog
      * takes its code, or a spot's forecast on top of Today. Whatever was open on top of Today closes, as with a tab.
+     * While the crew is switched off an invitation opens nothing.
+     *
+     * Returns true when nothing more waits for [link] and it can be marked as opened: a spot, or an invitation that is
+     * dropped. An invitation that opened the Crew tab stays until the tab takes its code.
      */
-    fun open(link: AppLink) {
+    fun open(link: AppLink): Boolean =
         when (link) {
-            is AppLink.Invite -> selectTab(AppTab.CREW)
-            is AppLink.Spot -> show(listOf(Destination.Today, Destination.SpotDetail(link.spotId, link.date)))
+            is AppLink.Invite -> {
+                if (features.crew) selectTab(AppTab.CREW)
+                !features.crew
+            }
+
+            is AppLink.Spot -> {
+                show(listOf(Destination.Today, Destination.SpotDetail(link.spotId, link.date)))
+                true
+            }
         }
-    }
 
     /** Ends onboarding: Today becomes the only screen. */
     fun finishSetup() {
         show(listOf(Destination.Today))
+    }
+
+    /**
+     * Back to the first screen, as on a fresh install: Welcome is the only entry. The rider's account is gone, so every
+     * other screen leaves with its ViewModel; the stack is never empty in between ([show]).
+     */
+    fun startOver() {
+        show(listOf(Destination.Welcome))
     }
 
     /**
@@ -88,5 +112,17 @@ internal class Navigator(
     }
 }
 
-/** Where the app starts on a fresh launch: Welcome for a rider without a profile, Today for everyone else. */
-internal fun startDestination(profile: Profile?): Destination = if (profile == null) Destination.Welcome else Destination.Today
+/**
+ * Where the app starts on a fresh launch: Welcome for a rider without a profile; the spot picker, as the last step of
+ * onboarding, for a rider with a profile who follows no spot yet (there is no way on without a spot); Today for everyone
+ * else. [followsSpots] is whether the cached list of followed spots is not empty.
+ */
+internal fun startDestination(
+    profile: Profile?,
+    followsSpots: Boolean,
+): Destination =
+    when {
+        profile == null -> Destination.Welcome
+        !followsSpots -> Destination.PickSpots
+        else -> Destination.Today
+    }

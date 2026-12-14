@@ -3,6 +3,7 @@ package io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.previe
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
+import io.github.esseckers.pursuitofwind.core.map.MapLibreSpotMap
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.view.SpotDetailScreen
 
@@ -13,7 +14,9 @@ private fun SpotDetailPreview(
     state: SpotDetailState,
     darkTheme: Boolean = false,
 ) {
-    PursuitOfWindTheme(darkTheme = darkTheme) { SpotDetailScreen(state = state, onIntent = {}, onBack = {}) }
+    PursuitOfWindTheme(darkTheme = darkTheme) {
+        SpotDetailScreen(state = state, map = MapLibreSpotMap(), onIntent = {}, onBack = {}, onOpenMap = {})
+    }
 }
 
 @Preview
@@ -26,7 +29,35 @@ private fun SpotDetailReadyDarkPreview() = SpotDetailPreview(SpotDetailPreviewDa
 
 @Preview
 @Composable
+private fun SpotDetailTomorrowPreview() = SpotDetailPreview(SpotDetailPreviewData.tomorrow)
+
+@Preview
+@Composable
 private fun SpotDetailOfflinePreview() = SpotDetailPreview(SpotDetailPreviewData.offline)
+
+@Preview
+@Composable
+private fun SpotDetailMapOfflinePreview() = SpotDetailPreview(SpotDetailPreviewData.mapOffline)
+
+@Preview
+@Composable
+private fun SpotDetailCatalogSpotPreview() = SpotDetailPreview(SpotDetailPreviewData.catalogSpot)
+
+@Preview
+@Composable
+private fun SpotDetailCatalogSpotDarkPreview() = SpotDetailPreview(SpotDetailPreviewData.catalogSpot, darkTheme = true)
+
+@Preview
+@Composable
+private fun SpotDetailAddingPreview() = SpotDetailPreview(SpotDetailPreviewData.adding)
+
+@Preview
+@Composable
+private fun SpotDetailAddFailedPreview() = SpotDetailPreview(SpotDetailPreviewData.addFailed)
+
+@Preview
+@Composable
+private fun SpotDetailNotFoundPreview() = SpotDetailPreview(SpotDetailPreviewData.notFound)
 
 @Preview
 @Composable

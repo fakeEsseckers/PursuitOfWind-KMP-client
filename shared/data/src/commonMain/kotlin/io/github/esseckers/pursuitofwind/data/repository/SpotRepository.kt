@@ -28,6 +28,7 @@ import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.model.Bearing
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -90,6 +91,16 @@ public class SpotRepository internal constructor(
                 }
             }
         }
+
+    /**
+     * [refreshCatalog] unless the catalog was fetched less than [maxAge] ago: the rule for a screen that shows the
+     * catalog on opening, so moving between screens does not fetch every page again. A rider who asks for a refresh
+     * calls [refreshCatalog].
+     */
+    public suspend fun refreshCatalogIfStale(maxAge: Duration = CATALOG_FRESH_FOR): Outcome<Unit> {
+        val fetchedAt = catalog.first().updatedAt
+        return if (fetchedAt != null && clock.now() - fetchedAt < maxAge) Outcome.Success(Unit) else refreshCatalog()
+    }
 
     /**
      * Adds a spot at [location] whose open water lies towards [water] to the catalog, for every rider, and caches it.
@@ -186,5 +197,8 @@ public class SpotRepository internal constructor(
     private companion object {
         /** The longest page the API gives. */
         const val CATALOG_PAGE_SIZE = ApiLimits.Paging.LIMIT_MAX
+
+        /** How long a fetched catalog counts as current for a screen that only opens. */
+        val CATALOG_FRESH_FOR: Duration = 10.minutes
     }
 }

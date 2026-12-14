@@ -18,6 +18,8 @@ class ApiRouteTest {
         assertEquals(listOf("rideId"), ApiRoute.TAKE_SEAT.pathParameters)
         assertEquals("/v1/rides/rid_7f3c/seats", ApiRoute.TAKE_SEAT.pathWith("rid_7f3c"))
         assertEquals("/v1/me/profile", ApiRoute.GET_PROFILE.pathWith())
+        assertEquals("/v1/me", ApiRoute.DELETE_ACCOUNT.pathWith())
+        assertEquals("deleteAccount", ApiRoute.DELETE_ACCOUNT.operationId)
         assertFailsWith<IllegalArgumentException> { ApiRoute.TAKE_SEAT.pathWith() }
     }
 

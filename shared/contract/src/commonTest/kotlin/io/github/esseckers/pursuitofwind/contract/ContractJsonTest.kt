@@ -92,8 +92,8 @@ class ContractJsonTest {
         val body =
             """
             {"items":[
-              {"id":"evt_9","type":"MEMBER_LEFT","crewId":"crw_weekend","occurredAt":"2026-07-17T10:00:00Z",
-               "actor":{"userId":"usr_jonas","displayName":"Jonas"},"member":{"userId":"usr_jonas"}}
+              {"id":"evt_9","type":"CREW_RENAMED","crewId":"crw_weekend","occurredAt":"2026-07-17T10:00:00Z",
+               "actor":{"userId":"usr_jonas","displayName":"Jonas"},"name":"Kite Crew"}
             ],"hasMore":false,"lastEventId":"evt_9"}
             """.trimIndent()
 
@@ -102,5 +102,31 @@ class ContractJsonTest {
         val unknown = assertIs<UnknownCrewEventDto>(feed.items.single())
         assertEquals("evt_9", unknown.id)
         assertEquals("evt_9", feed.lastEventId)
+    }
+
+    @Test
+    fun `a member leaving decodes with and without the new owner`() {
+        val actor = """"actor":{"userId":"usr_andrei","displayName":"Andrei"}"""
+        val body =
+            """
+            {"items":[
+              {"id":"evt_1","type":"MEMBER_LEFT","crewId":"crw_1","occurredAt":"2026-07-17T10:00:00Z",$actor,"newOwnerId":"usr_mira"},
+              {"id":"evt_2","type":"MEMBER_LEFT","crewId":"crw_1","occurredAt":"2026-07-17T10:01:00Z",$actor}
+            ],"hasMore":false,"lastEventId":"evt_2"}
+            """.trimIndent()
+
+        val feed = ContractJson.decodeFromString(CrewFeedDto.serializer(), body)
+
+        assertEquals("usr_mira", assertIs<MemberLeftEventDto>(feed.items[0]).newOwnerId)
+        assertEquals(null, assertIs<MemberLeftEventDto>(feed.items[1]).newOwnerId)
+        val sent =
+            ContractJson
+                .encodeToJsonElement(CrewFeedDto.serializer(), feed)
+                .jsonObject
+                .getValue("items")
+                .jsonArray[1]
+                .jsonObject
+        assertFalse("newOwnerId" in sent)
+        assertEquals("MEMBER_LEFT", sent.getValue("type").jsonPrimitive.content)
     }
 }

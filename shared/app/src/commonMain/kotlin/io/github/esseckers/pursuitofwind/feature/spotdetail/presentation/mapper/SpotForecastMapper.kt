@@ -1,8 +1,7 @@
 package io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.mapper
 
 import io.github.esseckers.pursuitofwind.core.ui.Compass
-import io.github.esseckers.pursuitofwind.core.ui.TimeRange
-import io.github.esseckers.pursuitofwind.core.ui.clockTime
+import io.github.esseckers.pursuitofwind.core.ui.DayLabel
 import io.github.esseckers.pursuitofwind.core.ui.dayLabelOf
 import io.github.esseckers.pursuitofwind.core.ui.rounded
 import io.github.esseckers.pursuitofwind.data.model.Profile
@@ -13,16 +12,12 @@ import io.github.esseckers.pursuitofwind.engine.model.Reason
 import io.github.esseckers.pursuitofwind.engine.model.SessionWindow
 import io.github.esseckers.pursuitofwind.feature.spotdetail.domain.entity.SpotEvaluationEntity
 import io.github.esseckers.pursuitofwind.feature.spotdetail.domain.mapper.SpotEvaluationMapper
-import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.ChartDayUi
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.ChartHourUi
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.ChartWindowUi
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.HourDetailsUi
-import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.ModelWindUi
+import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.HourWindow
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.Selection
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.WindChartUi
-import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.WindowUi
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.hours
@@ -32,59 +27,63 @@ import kotlin.time.Instant
 private const val LABEL_EVERY_HOURS = 3
 
 /**
- * Formats the engine's answer for one spot ([evaluation], from `SpotEvaluationMapper`) for the chart, the window list and
- * the details of an hour. Hours and windows are shown in the spot's time zone, departures and day names as the rider in
- * [riderZone] sees them.
+ * Formats the engine's answer for one day at one spot ([evaluation], from `SpotEvaluationMapper`) for the chart and the
+ * details of an hour. Hours and windows are shown in the spot's time zone, the day's name too: "today" is the spot's own today, as its
+ * clock says, which can be another date than the rider's. [evaluation] has at least one hour.
  */
 internal class SpotForecastMapper(
     private val profile: Profile,
     private val evaluation: SpotEvaluationEntity,
     private val now: Instant,
-    private val riderZone: TimeZone,
 ) {
     private val zone = evaluation.zone
-    private val riderToday = now.toLocalDateTime(riderZone).date
+    private val spotToday = now.toLocalDateTime(zone).date
 
     private val forecast: List<ForecastHour> = evaluation.hours
     private val verdicts: List<HourVerdict> = evaluation.verdicts
-    private val dates: List<LocalDate> = forecast.map { it.start.toLocalDateTime(zone).date }
-    private val sessions: List<SessionWindow> = evaluation.windows
 
     /** True when no hour is left to show. */
     val isEmpty: Boolean get() = forecast.isEmpty()
 
-    /** How far into the first hour the current time is, from 0 to 1. Apart from the chart, so a tick does not redraw it. */
-    val nowOffset: Float get() = ((now - forecast.first().start) / 1.hours).toFloat().coerceIn(0f, 1f)
+    /** The day shown, named against the spot's own today. */
+    val day: DayLabel get() =
+        dayLabelOf(
+            forecast
+                .first()
+                .start
+                .toLocalDateTime(zone)
+                .date,
+            spotToday,
+        )
+
+    /** True when the day shown is today: its first hour has begun. */
+    private val startsNow: Boolean get() = forecast.first().start <= now
+
+    /**
+     * How far into the first hour the current time is, from 0 to 1; null when the day is not today, so no line is
+     * drawn. Apart from the chart, so a tick does not redraw it.
+     */
+    val nowOffset: Float? get() = if (startsNow) ((now - forecast.first().start) / 1.hours).toFloat().coerceIn(0f, 1f) else null
 
     fun chart(): WindChartUi {
         val highest = forecast.indices.maxOf { i -> maxOf(verdicts[i].wind.gust.metersPerSecond, forecast[i].modelRange()?.second ?: 0.0) }
         val scale = chartScale(highest, profile.windUnit)
+        val windows = evaluation.windows.map { window -> ChartWindowUi(firstHourOf(window), lastHourOf(window), window.qualifies) }
         return WindChartUi(
-            hours = forecast.indices.map(::chartHour),
-            windows =
-                sessions.map { window ->
-                    ChartWindowUi(firstHourOf(window), forecast.indexOfLast { it.start < window.end }, window.qualifies)
-                },
+            hours = forecast.indices.map { chartHour(it, windows) },
+            windows = windows,
             grid = scale.grid,
             scaleMaxMs = scale.maxMs,
             unit = profile.windUnit,
+            startsNow = startsNow,
         )
     }
 
-    fun days(): List<ChartDayUi> =
-        dates.indices
-            .filter { it == 0 || dates[it] != dates[it - 1] }
-            .map { ChartDayUi(dates[it], dayLabelOf(dates[it], riderToday), firstHour = it) }
-
-    /** The windows the rider can still reach. */
-    fun windows(): List<WindowUi> = SpotEvaluationMapper.reachableWindows(evaluation).map(::windowUi)
-
-    /** The index of the hour [selection] points to. */
+    /** The index of the hour [selection] points to; the first window worth riding or the first hour when it is not on the chart. */
     fun indexOf(selection: Selection): Int =
         when (selection) {
-            Selection.First -> firstWindowHour() ?: 0
-            is Selection.Day -> dayHour(selection.date) ?: firstWindowHour() ?: 0
-            is Selection.Hour -> forecast.indexOfFirst { it.start == selection.start }.takeIf { it >= 0 } ?: 0
+            Selection.First -> defaultHour()
+            is Selection.Hour -> forecast.indexOfFirst { it.start == selection.start }.takeIf { it >= 0 } ?: defaultHour()
         }
 
     fun details(index: Int): HourDetailsUi {
@@ -94,39 +93,38 @@ internal class SpotForecastMapper(
         return HourDetailsUi(
             index = index,
             start = hour.start,
-            day = dayLabelOf(dates[index], riderToday),
             time = localHourLabel(hour.start, zone),
             verdict = verdict.verdict,
-            reasons = verdict.reasons,
+            reason = verdict.reasons.firstOrNull(),
             mean = verdict.wind.mean.rounded(unit),
             gust = verdict.wind.gust.rounded(unit),
             unit = unit,
-            bearingDeg =
-                verdict.wind.bearing.degrees
-                    .roundToInt(),
             compass = Compass.of(verdict.wind.bearing.degrees),
-            models =
-                hour.byModel.entries
-                    .sortedBy { it.key.value }
-                    .map { (model, wind) -> ModelWindUi(model.value.uppercase(), wind.mean.rounded(unit)) },
             kiteM2 = verdict.recommendedKiteM2,
             tempC = hour.tempC.roundToInt(),
-            daylight = hour.isDaylight,
         )
     }
 
-    private fun chartHour(index: Int): ChartHourUi {
+    private fun chartHour(
+        index: Int,
+        windows: List<ChartWindowUi>,
+    ): ChartHourUi {
         val hour = forecast[index]
         val wind = verdicts[index].wind
         val spread = hour.modelRange()
+        val window = windows.firstOrNull { index in it.first..it.last }
         return ChartHourUi(
             start = hour.start,
-            date = dates[index],
-            day = dayLabelOf(dates[index], riderToday),
+            day = dayLabelOf(hour.start.toLocalDateTime(zone).date, spotToday),
             label = localHourLabel(hour.start, zone),
             showLabel = hour.start.toLocalDateTime(zone).hour % LABEL_EVERY_HOURS == 0,
-            firstOfDay = index == 0 || dates[index] != dates[index - 1],
             verdict = verdicts[index].verdict,
+            window =
+                when {
+                    window == null -> HourWindow.NONE
+                    window.qualifies -> HourWindow.SESSION
+                    else -> HourWindow.TOO_SHORT
+                },
             meanMs = wind.mean.metersPerSecond,
             gustMs = wind.gust.metersPerSecond,
             spreadLowMs = spread?.first,
@@ -138,43 +136,31 @@ internal class SpotForecastMapper(
         )
     }
 
-    private fun windowUi(window: SessionWindow): WindowUi {
-        val first = firstHourOf(window)
-        val riding = forecast.indices.filter { window.hasRidingIn(forecast[it].start) }
-        val speeds = riding.map { verdicts[it].wind.mean }.ifEmpty { listOf(verdicts[first].wind.mean) }
-        return WindowUi(
-            start = window.start,
-            firstHour = first,
-            date = window.start.toLocalDateTime(zone).date,
-            day = dayLabelOf(window.start.toLocalDateTime(zone).date, riderToday),
-            time = TimeRange(window.usableStart.clockTime(zone), window.end.clockTime(zone)),
-            windLow = speeds.min().rounded(profile.windUnit),
-            windHigh = speeds.max().rounded(profile.windUnit),
-            unit = profile.windUnit,
-            kiteM2 = window.recommendedKiteM2,
-            leaveBy = window.leaveBy.clockTime(riderZone),
-            leaveNow = window.mustLeaveNow(now),
-            confidence = window.confidence,
-            qualifies = window.qualifies,
-        )
-    }
-
-    /** The first hour of [window] still on the chart: a window under way starts at the current hour. */
+    /** The first hour of [window] on the chart: a window under way starts at the current hour. */
     private fun firstHourOf(window: SessionWindow): Int = forecast.indexOfFirst { it.start + 1.hours > window.start }.coerceAtLeast(0)
 
-    private fun firstWindowHour(): Int? = SpotEvaluationMapper.firstWorthRiding(evaluation)?.let(::firstHourOf)
+    /** The last hour of [window] on the chart. */
+    private fun lastHourOf(window: SessionWindow): Int = forecast.indexOfLast { it.start < window.end }.coerceAtLeast(0)
 
     /**
-     * The best window worth riding on [date]; else that day's first daylight hour within the riding hours, its first
-     * daylight hour, or its first hour.
+     * The start of the first window worth riding. Without one, today's first hour (the current one); another day's first
+     * hour inside the riding hours, else its first daylight hour, else its first hour, so a later day does not open at
+     * midnight.
      */
-    private fun dayHour(date: LocalDate): Int? {
-        val day = dates.indices.filter { dates[it] == date }
-        return SpotEvaluationMapper.bestWindowOn(evaluation, date)?.let(::firstHourOf)
-            ?: day.firstOrNull { verdicts[it].reasons.none { reason -> reason == Reason.DARK || reason == Reason.OUTSIDE_RIDING_HOURS } }
-            ?: day.firstOrNull { forecast[it].isDaylight }
-            ?: day.firstOrNull()
-    }
+    private fun defaultHour(): Int =
+        SpotEvaluationMapper.firstWorthRiding(evaluation)?.let(::firstHourOf)
+            ?: if (startsNow) {
+                0
+            } else {
+                forecast.indices.firstOrNull {
+                    verdicts[it].reasons.none { reason ->
+                        reason == Reason.DARK ||
+                            reason == Reason.OUTSIDE_RIDING_HOURS
+                    }
+                }
+                    ?: forecast.indexOfFirst { it.isDaylight }.takeIf { it >= 0 }
+                    ?: 0
+            }
 }
 
 /** The lowest and highest model mean wind of the hour, in m/s; null with one model. */

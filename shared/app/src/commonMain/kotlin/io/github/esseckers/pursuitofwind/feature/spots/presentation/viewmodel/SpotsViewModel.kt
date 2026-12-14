@@ -2,12 +2,15 @@ package io.github.esseckers.pursuitofwind.feature.spots.presentation.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import io.github.esseckers.pursuitofwind.core.launchFinishing
+import io.github.esseckers.pursuitofwind.core.location.MyLocation
+import io.github.esseckers.pursuitofwind.core.location.MyLocationDriver
 import io.github.esseckers.pursuitofwind.core.mvi.MviViewModel
 import io.github.esseckers.pursuitofwind.core.ui.SPOT_DRIVE_STEPS
 import io.github.esseckers.pursuitofwind.core.ui.message
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Outcome
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
+import io.github.esseckers.pursuitofwind.feature.spots.domain.entity.RefreshResultEntity
 import io.github.esseckers.pursuitofwind.feature.spots.domain.entity.SpotSettingsEntity
 import io.github.esseckers.pursuitofwind.feature.spots.domain.repository.SpotsRepository
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.RemovedSpot
@@ -17,13 +20,16 @@ import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsI
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsIntent
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.transform
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * The Spots tab in MVI. While it is shown, the cached spots come in as results; the first time it shows, it fetches
- * them. Changes are saved as the rider makes them and show at once:
+ * The Spots tab in MVI. While it is shown, the cached spots and the catalog come in as results; the first time it
+ * shows, it fetches them. Changes are saved as the rider makes them and show at once:
  *
  * - One save at a time per spot. Taps while it runs only change the edit in the state, and the running save sends the
  *   latest one when it is done, so quick taps cost a request or two, not one each.
@@ -32,14 +38,29 @@ import kotlin.time.Duration.Companion.minutes
  *   one at a time, so a refresh never brings back the spots from before a write.
  * - A failed save puts the spot back as cached and says why ([SpotsEffect.SaveFailed]); a removal offers to undo
  *   ([SpotsEffect.Removed]).
+ * - The "My location" button on the map, and the camera going to the rider when the tab first shows, follow the rules of
+ *   [MyLocation].
  */
 internal class SpotsViewModel(
     private val repository: SpotsRepository,
+    myLocation: MyLocation,
 ) : MviViewModel<SpotsState, SpotsIntent, SpotsResult, SpotsEffect>(SpotsState(), SpotsReducer) {
+    private val location =
+        MyLocationDriver(
+            myLocation,
+            viewModelScope,
+            current = { currentState.inputs.location },
+        ) { dispatchResult(SpotsResult.Location(it)) }
+
     override fun onIntent(intent: SpotsIntent) {
         when (intent) {
+            is SpotsIntent.Location -> {
+                location.handle(intent.intent)
+            }
+
             SpotsIntent.Refresh -> {
-                refresh()
+                dispatchResult(SpotsResult.MapChange.BaseMapRetried)
+                refresh(asked = true)
             }
 
             is SpotsIntent.ToggleFavorite -> {
@@ -72,22 +93,41 @@ internal class SpotsViewModel(
             is SpotsIntent.ChangeOnMap -> {
                 postEffect(SpotsEffect.ChangeOnMap(intent.spotId))
             }
+
+            is SpotsIntent.Show -> {
+                dispatchResult(SpotsResult.MapChange.ViewChosen(intent.view))
+            }
+
+            is SpotsIntent.BaseMap -> {
+                dispatchResult(SpotsResult.MapChange.BaseMapLoaded(intent.loaded))
+            }
+
+            SpotsIntent.RetryBaseMap -> {
+                dispatchResult(SpotsResult.MapChange.BaseMapRetried)
+            }
         }
     }
 
     override fun bind(): Flow<SpotsResult> =
-        repository.snapshot
-            .map<_, SpotsResult> { SpotsResult.DataChanged(it.spots, it.riderId) }
-            .onStart { if (!currentState.inputs.refresh.finished) refresh() }
+        merge(
+            repository.snapshot
+                .map<_, SpotsResult> { SpotsResult.DataChanged(it.spots, it.riderId, it.catalog.value) }
+                .onStart { if (!currentState.inputs.refresh.finished) refresh(asked = false) },
+            // The one-time question comes up when the map does (also when the rider switches to it, or it recovers), not over a list.
+            select { it.showsMap }.filter { it }.transform<Boolean, SpotsResult> { location.opened() },
+        )
 
-    /** One refresh at a time; a second pull while one runs does nothing. */
-    private fun refresh() {
+    /**
+     * One refresh at a time; a second pull while one runs does nothing. The catalog is fetched again only when the rider
+     * [asked] for the refresh or it is old.
+     */
+    private fun refresh(asked: Boolean) {
         if (currentState.inputs.refresh.refreshing) return
         dispatchResult(SpotsResult.RefreshStarted)
         viewModelScope.launchFinishing(
-            unfinished = AppError.Unknown("Refresh did not finish"),
-            work = { repository.refresh() },
-        ) { error -> dispatchResult(SpotsResult.RefreshFinished(error)) }
+            unfinished = RefreshResultEntity(spots = AppError.Unknown("Refresh did not finish"), catalog = null),
+            work = { repository.refresh(asked) },
+        ) { ended -> dispatchResult(SpotsResult.RefreshFinished(ended.spots, ended.catalog)) }
     }
 
     private fun edit(

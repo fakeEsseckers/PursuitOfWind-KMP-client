@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.domain.entity.RideRoleEntity
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.resources.Res
@@ -64,7 +65,9 @@ import kotlin.time.Duration.Companion.seconds
 class TodayViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val clock = ControllableClock(THURSDAY_8AM)
-    private val koin: Koin = testGraph(clock).koin
+    private var crew = false
+    private val lazyKoin = lazy { testGraph(clock, features = AppFeatures(crew = crew)).koin }
+    private val koin: Koin by lazyKoin
     private val server get() = koin.get<FakePursuitOfWindServer>()
 
     /** Owns the view models, so each test can clear its own before the database closes. */
@@ -78,7 +81,7 @@ class TodayViewModelTest {
     @AfterTest
     fun tearDown() {
         viewModels.clear()
-        koin.close()
+        if (lazyKoin.isInitialized()) koin.close()
         releaseMainDispatcher()
     }
 
@@ -133,6 +136,7 @@ class TodayViewModelTest {
     @Test
     fun `a favorite spot with wind gives three GO days and the ride of the crew on Saturday`() =
         runTest(dispatcher) {
+            crew = true
             riderWithFavorite()
             koin.get<CrewRepository>().join("WIND-4KQ7").value()
 

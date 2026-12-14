@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spotmap.presentation.viewmodel
 
+import io.github.esseckers.pursuitofwind.core.location.MyLocationResult
 import io.github.esseckers.pursuitofwind.core.ui.Step
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
@@ -16,6 +17,11 @@ internal sealed interface SpotMapResult {
 
     data class RefreshFinished(
         val error: AppError?,
+    ) : SpotMapResult
+
+    /** The rider's own position on the map: asked for, answered, centered on. */
+    data class Location(
+        val result: MyLocationResult,
     ) : SpotMapResult
 
     /** The base map under the spots: whether it loaded, and another attempt to load it. */

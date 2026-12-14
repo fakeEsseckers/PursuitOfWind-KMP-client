@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview
 
+import io.github.esseckers.pursuitofwind.core.location.MyLocationResult
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
@@ -86,6 +87,29 @@ internal object SpotMapPreviewData {
 
     /** Dune Point opened to be changed. */
     val editing = reduceFrom(SpotMapState(inputs = SpotMapInputs(editing = dune.id, editOnly = true)), loaded, refreshed())
+
+    /** Salt Lagoon shown from its own screen: the camera on it, and chosen as if its marker had been tapped. */
+    val showing =
+        reduceFrom(
+            SpotMapState(inputs = SpotMapInputs(showing = saltLagoon.id, selected = saltLagoon.id)),
+            loaded,
+            refreshed(),
+        )
+
+    /** The rider tapped "My location" and the position is allowed: the dot shows and the camera goes to it. */
+    val locating = reduce(loaded, refreshed(), SpotMapResult.Location(MyLocationResult.Answered(granted = true)))
+
+    /** The rider tapped "My location" and the position is off for the app. */
+    val locationOff = reduce(loaded, refreshed(), SpotMapResult.Location(MyLocationResult.Answered(granted = false)))
+
+    /** The position is allowed but the phone has none. */
+    val noPosition =
+        reduce(
+            loaded,
+            refreshed(),
+            SpotMapResult.Location(MyLocationResult.Answered(granted = true)),
+            SpotMapResult.Location(MyLocationResult.Centered(found = false)),
+        )
 
     private fun refreshed(error: AppError? = null) = SpotMapResult.RefreshFinished(error)
 

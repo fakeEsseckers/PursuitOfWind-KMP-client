@@ -3,11 +3,11 @@ name: Release
 # A tag vX.Y.Z publishes the engine and the contract for the server (docs/adr/0012) and attaches the Android build
 # and the API contract to a GitHub Release.
 #
-# Repository settings this reads, all optional:
-#   secrets RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD
+# Repository settings this reads:
+#   variable API_BASE_URL (required)
+#     the server's origin; the app has no fake backend, so a release without it fails before anything is published
+#   secrets RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD (optional)
 #     the release key; without them the APK is built unsigned
-#   variable API_BASE_URL
-#     the server's origin; without it the app runs on its in-app fake backend, and no App Bundle is built
 on:
   push:
     tags: ['v*']
@@ -38,10 +38,22 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      - name: Require the server address
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+        run: |
+          if [ -z "$API_BASE_URL" ]; then
+            echo "::error::The repository variable API_BASE_URL is not set. A release talks to a server."
+            exit 1
+          fi
+
       - name: Version from the tag
         run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
 
+      # With the release's own address: an address that is not an origin stops here, before anything is published.
       - name: Check
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
         run: ./scripts/check.sh
 
       - name: Publish the engine and the contract

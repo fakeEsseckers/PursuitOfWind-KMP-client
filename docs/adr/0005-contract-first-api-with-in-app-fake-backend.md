@@ -1,6 +1,6 @@
 # 0005. Contract-first API with an in-app fake backend at the HTTP layer
 
-- Status: Accepted; the rule that forecasts are a pure function of seed, spot, hour and model is superseded by [0010](0010-live-fake-backend-instead-of-demo-mode.md)
+- Status: Accepted; the rule that forecasts are a pure function of seed, spot, hour and model is superseded by [0010](0010-live-fake-backend-instead-of-demo-mode.md); since 2026-12-13 the app no longer runs on the fake, which is kept for tests ([0018](0018-every-build-talks-to-a-server.md))
 - Date: 2026-10-22
 
 ## Context

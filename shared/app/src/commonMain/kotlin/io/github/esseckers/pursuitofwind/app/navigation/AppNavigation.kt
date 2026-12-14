@@ -1,10 +1,8 @@
 package io.github.esseckers.pursuitofwind.app.navigation
 
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -47,11 +45,11 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.metadata
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.esseckers.pursuitofwind.app.language.AppLanguageScope
+import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.link.AppLink
@@ -80,8 +78,10 @@ import kotlin.time.Instant
 
 /**
  * The app's screens and how they connect (Navigation 3). A rider without a profile starts at Welcome and goes through
- * onboarding (profile, then spots) to Today; everyone else starts at Today. Today, Spots, Crew and Profile are tabs
- * ([AppTab]): each tab's screen carries the tabs (a bar, or a rail on a wide window), and moving between tabs fades.
+ * onboarding (profile, then spots) to Today; a rider with a profile but no spot starts at the spot picker; everyone else
+ * starts at Today. Today, Spots and Profile are tabs, and Crew
+ * too while the crew is switched on ([AppTab], `AppFeatures.crew`): each tab's screen carries the tabs (a bar, or a rail
+ * on a wide window). A screen takes the place of another at once, tabs included: nothing slides or fades ([noTransition]).
  * Everything shows in the rider's language (`AppLanguage`).
  *
  * The back stack is a list of [Destination]s in saved state; every entry gets its own ViewModel store, so a screen's
@@ -113,7 +113,8 @@ internal fun AppNavigation(
     modifier: Modifier = Modifier,
 ) {
     val backStack = rememberNavBackStack(navigationConfiguration, start)
-    val navigator = remember(backStack) { Navigator(backStack) }
+    val features: AppFeatures = koinInject()
+    val navigator = remember(backStack, features) { Navigator(backStack, features) }
     val links: PendingLinks = koinInject()
     OpenLinks(links, navigator, riderIsSetUp = backStack.firstOrNull() == Destination.Today)
     // Outside the language scope, so a new language keeps the back stack and every screen's ViewModel. Saved state of
@@ -135,34 +136,12 @@ internal fun AppNavigation(
             onBack = navigator::back,
             entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), viewModels),
             sceneStrategies = listOf(listDetail),
+            transitionSpec = { noTransition() },
+            popTransitionSpec = { noTransition() },
+            // Under the back gesture the screen on top stays until the gesture is through, then the one below is there.
+            predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished },
             entryProvider = entries(navigator, links),
         )
-    }
-}
-
-/**
- * Opens the link that waits, if any, once the rider is set up: during onboarding it keeps waiting, and Today becoming
- * the root is what lets it through. A spot's forecast is opened here. An invitation only gets the Crew tab here; the
- * tab takes the code, so the link waits until the tab is on screen.
- */
-@Composable
-private fun OpenLinks(
-    links: PendingLinks,
-    navigator: Navigator,
-    riderIsSetUp: Boolean,
-) {
-    val link by links.link.collectAsStateWithLifecycle()
-    // The link that waits is saved with the screen: a new rider may leave the app during onboarding, and the system
-    // may end the process meanwhile. Restored, it waits again, unless a newer link came in with the restart.
-    var saved by rememberSaveable { mutableStateOf<String?>(null) }
-    remember { saved?.takeIf { links.link.value == null }?.let(links::open) }
-    SideEffect { saved = links.link.value?.uri }
-    LaunchedEffect(link, riderIsSetUp) {
-        val waiting = link
-        if (waiting != null && riderIsSetUp) {
-            navigator.open(waiting)
-            if (waiting is AppLink.Spot) links.opened(waiting)
-        }
     }
 }
 
@@ -182,7 +161,9 @@ private fun entries(
  * to add a spot that is not in the catalog.
  */
 private fun EntryProviderScope<NavKey>.onboarding(navigator: Navigator) {
-    entry<Destination.Welcome> { WelcomeScreen(onGetStarted = { navigator.open(Destination.SetUpProfile) }) }
+    entry<Destination.Welcome> {
+        WelcomeScreen(onGetStarted = { navigator.open(Destination.SetUpProfile) }, showCrew = koinInject<AppFeatures>().crew)
+    }
     entry<Destination.SetUpProfile> { key ->
         ProfileRoute(
             mode = ProfileMode.SET_UP,
@@ -199,16 +180,17 @@ private fun EntryProviderScope<NavKey>.onboarding(navigator: Navigator) {
     }
     entry<Destination.SpotMap> { key ->
         val leave = { navigator.back(from = key) }
-        SpotMapRoute(editing = key.editing?.let(::SpotId), onFinished = leave, onBack = leave)
+        SpotMapRoute(editing = key.editing?.let(::SpotId), showing = key.showing?.let(::SpotId), onFinished = leave, onBack = leave)
     }
 }
 
-/** The tabs, each with the tab bar or rail beside it. The Crew tab takes the invitation that waits in [links]. */
+/** The tabs, each with the tab bar or rail beside it. The Crew tab, when the crew is switched on, takes the invitation that waits
+ * in [links]. */
 private fun EntryProviderScope<NavKey>.tabs(
     navigator: Navigator,
     links: PendingLinks,
 ) {
-    entry<Destination.Today>(metadata = tabTransitions) {
+    entry<Destination.Today> {
         TabScreen(AppTab.TODAY, navigator) {
             TodayRoute(
                 onOpenSpot = { spotId, date -> navigator.open(Destination.SpotDetail(spotId.value, date)) },
@@ -227,7 +209,7 @@ private fun EntryProviderScope<NavKey>.tabs(
             )
         }
     }
-    entry<Destination.Spots>(metadata = tabTransitions + spotListPane) {
+    entry<Destination.Spots>(metadata = spotListPane) {
         PaneInsets(away = WindowInsetsSides.End) {
             TabScreen(AppTab.SPOTS, navigator) {
                 SpotsRoute(
@@ -238,7 +220,7 @@ private fun EntryProviderScope<NavKey>.tabs(
             }
         }
     }
-    entry<Destination.Crew>(metadata = tabTransitions) {
+    entry<Destination.Crew> {
         TabScreen(AppTab.CREW, navigator) {
             val invite = links.link.collectAsStateWithLifecycle().value as? AppLink.Invite
             CrewRoute(
@@ -248,8 +230,10 @@ private fun EntryProviderScope<NavKey>.tabs(
             )
         }
     }
-    entry<Destination.Profile>(metadata = tabTransitions) {
-        TabScreen(AppTab.PROFILE, navigator) { ProfileRoute(mode = ProfileMode.TAB) }
+    entry<Destination.Profile> {
+        TabScreen(AppTab.PROFILE, navigator) {
+            ProfileRoute(mode = ProfileMode.TAB, onAccountDeleted = navigator::startOver)
+        }
     }
 }
 
@@ -267,23 +251,21 @@ private fun EntryProviderScope<NavKey>.screensOnTop(navigator: Navigator) {
     }
     entry<Destination.SpotDetail>(metadata = { key -> if (key.besideList) spotDetailPane else emptyMap() }) { key ->
         PaneInsets(away = WindowInsetsSides.Start) {
-            SpotDetailRoute(spotId = SpotId(key.spotId), date = key.date, onBack = { navigator.back(from = key) })
+            SpotDetailRoute(
+                spotId = SpotId(key.spotId),
+                date = key.date,
+                onBack = { navigator.back(from = key) },
+                onOpenMap = { navigator.open(Destination.SpotMap(showing = key.spotId)) },
+            )
         }
     }
 }
 
 /**
- * Moving between tabs fades, and the background of the tabs each tab carries stays solid: a tab that opens fades in
- * over the one before (a forward move takes the entering scene's transition), and on back the tab on top fades out over
- * the one below (a pop takes the leaving one's). Today fades in at the end of onboarding too, which replaces the stack.
- * Screens opened from a tab keep the platform's transitions.
+ * No transition: the screen that opens is there at once and the one before is gone, forward and back, between tabs and
+ * between screens. The interface stays still; what changes is what the rider asked for.
  */
-private val tabTransitions: Map<String, Any> =
-    metadata {
-        put(NavDisplay.TransitionKey) { fadeIn(tween(TAB_FADE_MILLIS)) togetherWith ExitTransition.KeepUntilTransitionsFinished }
-        put(NavDisplay.PopTransitionKey) { EnterTransition.None togetherWith fadeOut(tween(TAB_FADE_MILLIS)) }
-        put(NavDisplay.PredictivePopTransitionKey) { _ -> EnterTransition.None togetherWith fadeOut(tween(TAB_FADE_MILLIS)) }
-    }
+private fun noTransition(): ContentTransform = EnterTransition.None togetherWith ExitTransition.None
 
 /**
  * [tab]'s screen with the tabs: a bar under it on a phone, a rail at its start on a wider window (a tablet, a foldable
@@ -304,10 +286,11 @@ private fun TabScreen(
     content: @Composable () -> Unit,
 ) {
     val layout = tabsLayout()
+    val features: AppFeatures = koinInject()
     var scaffoldHeight by remember { mutableIntStateOf(0) }
     NavigationSuiteScaffold(
         navigationItems = {
-            AppTab.entries.forEach { item ->
+            features.tabs().forEach { item ->
                 val (icon, label) = tabLook(item)
                 NavigationSuiteItem(
                     selected = item == tab,
@@ -355,6 +338,3 @@ private fun tabLook(tab: AppTab): Pair<ImageVector, StringResource> =
         AppTab.CREW -> AppIcons.Group to Res.string.tab_crew
         AppTab.PROFILE -> AppIcons.Person to Res.string.tab_profile
     }
-
-/** As long as Material's medium fade. */
-private const val TAB_FADE_MILLIS = 250

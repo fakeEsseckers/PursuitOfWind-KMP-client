@@ -2,6 +2,7 @@ package io.github.esseckers.pursuitofwind.app.navigation
 
 import androidx.navigation3.runtime.NavKey
 import androidx.savedstate.serialization.SavedStateConfiguration
+import io.github.esseckers.pursuitofwind.core.AppFeatures
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.SerializersModule
@@ -27,11 +28,13 @@ internal sealed interface Destination : NavKey {
 
     /**
      * The map of spots: add a spot by pointing at its beach and water, or follow one; opened from the spot picker. With
-     * [editing], it changes that spot, which the rider added; opened so from the Spots tab.
+     * [editing], it changes that spot, which the rider added; opened so from the Spots tab. With [showing], it opens on
+     * that spot, chosen as if its marker had been tapped; opened so from the spot's own screen.
      */
     @Serializable
     data class SpotMap(
         val editing: String? = null,
+        val showing: String? = null,
     ) : Destination
 
     /** Tab: the answer for today and the next days. The root of the app once the rider is set up. */
@@ -75,7 +78,10 @@ internal sealed interface Destination : NavKey {
     ) : Destination
 }
 
-/** The app's tabs, in the order they show, and the screen each one shows. Every tab's screen carries the tabs. */
+/**
+ * The app's tabs, in the order they show, and the screen each one shows. Every tab's screen carries the tabs; [tabs]
+ * leaves out the ones that are switched off.
+ */
 internal enum class AppTab(
     val destination: Destination,
 ) {
@@ -84,6 +90,9 @@ internal enum class AppTab(
     CREW(Destination.Crew),
     PROFILE(Destination.Profile),
 }
+
+/** The tabs the rider sees: all of [AppTab], without Crew while the crew is switched off. */
+internal fun AppFeatures.tabs(): List<AppTab> = AppTab.entries.filter { crew || it != AppTab.CREW }
 
 /**
  * How the back stack is saved. On iOS there is no reflection, so every [Destination] is registered here by hand; a new

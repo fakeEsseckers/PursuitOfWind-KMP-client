@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model
 
+import io.github.esseckers.pursuitofwind.core.location.MyLocationNotice
 import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.ui.Compass
@@ -13,6 +14,7 @@ import org.jetbrains.compose.resources.StringResource
  * @property map null until the spots arrive, so the map opens where it should.
  * @property notice why the spots on the map may not be current.
  * @property baseMapFailed the map could not load, most likely without a connection; it says so, with a retry.
+ * @property locationNotice what the rider has to know about their position: it is off for the app, or not available.
  * @property inputs what the reducer computes the rest from. The view does not read it.
  */
 internal data class SpotMapState(
@@ -20,6 +22,7 @@ internal data class SpotMapState(
     val panel: SpotMapPanel = SpotMapPanel.Hint,
     val notice: RefreshNotice? = null,
     val baseMapFailed: Boolean = false,
+    val locationNotice: MyLocationNotice? = null,
     val inputs: SpotMapInputs = SpotMapInputs(),
 )
 

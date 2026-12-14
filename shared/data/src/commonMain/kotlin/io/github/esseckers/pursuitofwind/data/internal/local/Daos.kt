@@ -41,6 +41,7 @@ internal interface ForecastDao {
     suspend fun deleteSpot(spotId: String)
 }
 
+@Suppress("TooManyFunctions") // The crew's queries: crews, members, and the member changes a feed event or a refresh makes.
 @Dao
 internal interface CrewDao {
     @Query("SELECT * FROM crews ORDER BY createdAt")
@@ -68,6 +69,25 @@ internal interface CrewDao {
     suspend fun setMemberCount(
         crewId: String,
         count: Int,
+    )
+
+    @Query("DELETE FROM members WHERE crewId = :crewId AND userId = :userId")
+    suspend fun deleteMember(
+        crewId: String,
+        userId: String,
+    )
+
+    @Query("DELETE FROM members WHERE crewId = :crewId AND userId NOT IN (:keep)")
+    suspend fun deleteMembersExcept(
+        crewId: String,
+        keep: List<String>,
+    )
+
+    @Query("UPDATE members SET role = :role WHERE crewId = :crewId AND userId = :userId")
+    suspend fun setRole(
+        crewId: String,
+        userId: String,
+        role: String,
     )
 
     @Query("DELETE FROM members")

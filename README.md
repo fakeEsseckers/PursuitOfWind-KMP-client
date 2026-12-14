@@ -4,17 +4,17 @@
 
 Kitesurfers who live hours from the water lose whole days to forecasts that looked fine on paper. Pursuit Of Wind turns the raw forecast into one answer — *go or no-go, when, where, with which kite and when to leave* — and shows who from your crew is driving with free seats.
 
-> **Status:** client phase. The decision engine, the API contract, the in-app fake backend, the data layer, onboarding with the profile and the spot picker, the app language, the Today screen, the Spots and Crew tabs, the spot's hourly wind chart and Android notifications about new session windows are done; iOS notifications are next. See the [roadmap](#roadmap).
+> **Status:** client phase. The decision engine, the API contract, the data layer, a server that implements it (separate repository), onboarding with the profile and the spot picker, the app language, the Today screen, the Spots tab and the Crew tab (hidden for now), the spot's hourly wind chart and Android notifications about new session windows are done; iOS notifications are next. See the [roadmap](#roadmap).
 
 ## What is in this repository
 
-A Kotlin Multiplatform client for Android and iOS with a shared Compose Multiplatform UI. The backend is a separate project; until it exists, the app runs against an in-app fake backend that implements the same API contract.
+A Kotlin Multiplatform client for Android and iOS with a shared Compose Multiplatform UI. The backend is a separate project, [`PursuitOfWind-backend`](https://github.com/fakeEsseckers/PursuitOfWind-backend) (Ktor on PostgreSQL), which implements the same API contract and uses the engine and the contract from here as Maven artifacts. Every build of the app talks to a server; the address is given to the build and is not in this repository ([ADR 0018](docs/adr/0018-every-build-talks-to-a-server.md)). An in-app fake backend remains for automated tests.
 
 ```mermaid
 graph LR
     androidApp --> app[":shared:app<br/>UI, presentation, DI"]
     iosApp["iosApp (Xcode)"] --> app
-    app --> data[":shared:data<br/>network, fake backend, storage"]
+    app --> data[":shared:data<br/>network, storage, test fake"]
     data --> engine[":shared:windengine<br/>decision engine"]
     data --> contract[":shared:contract<br/>API DTOs"]
 ```
@@ -23,7 +23,7 @@ graph LR
 | --- | --- | --- |
 | `:shared:windengine` | Android, iOS, JVM | Pure-Kotlin decision engine: verdicts, session windows, kite size, day decisions. Reused by the server. |
 | `:shared:contract` | Android, iOS, JVM | DTOs mirroring [`api/openapi.yaml`](api/openapi.yaml). Reused by the server. |
-| `:shared:data` | Android, iOS, JVM | Ktor client, offline cache (Room 3, DataStore), repositories, secure token storage, in-app fake backend. |
+| `:shared:data` | Android, iOS, JVM | Ktor client, offline cache (Room 3, DataStore), repositories, secure token storage. Also holds the fake backend that the tests use. |
 | `:testing:openapi` | JVM, tests only | Validates requests and responses against [`api/openapi.yaml`](api/openapi.yaml). |
 | `:shared:app` | Android, iOS (JVM for tests) | Compose Multiplatform UI in feature packages with MVI, the design system, navigation, DI. Exported to iOS as `PursuitOfWindKit`. |
 | `:androidApp` | Android | Android entry point and manifest. |
@@ -39,15 +39,17 @@ The rules, thresholds and formulas are in [`docs/domain-rules.md`](docs/domain-r
 
 ## API contract
 
-[`api/openapi.yaml`](api/openapi.yaml) (OpenAPI 3.1) is the single source of truth for the client, the in-app fake server and the future backend: anonymous auth, rider profile, spots, hourly forecasts per weather model, crews, rides with seats, and a crew event feed. Errors are `application/problem+json` with a machine-readable code; mutations accept an `Idempotency-Key`.
+[`api/openapi.yaml`](api/openapi.yaml) (OpenAPI 3.1) is the single source of truth for the client, the server and the fake backend the tests use: anonymous auth, rider profile and deleting the account, spots, hourly forecasts per weather model, crews, rides with seats, and a crew event feed. Errors are `application/problem+json` with a machine-readable code; mutations accept an `Idempotency-Key`.
 
 Contract tests in `:shared:contract` parse the spec, check its conventions (operation ids, `401` on authenticated calls, `Idempotency-Key` on mutations, problem bodies for every error), validate every example against its schema, and require each schema and its DTO to have exactly the same fields, required fields and types. The shared route table `ApiRoute` is checked against the spec too. Changes are logged in [`api/CHANGELOG.md`](api/CHANGELOG.md).
 
-## Fake backend
+## Fake backend (tests only)
 
-Until the server exists, the app talks to `FakePursuitOfWindServer`: an in-process Ktor engine that implements every operation of the contract with in-memory state — anonymous sign-in with rotating refresh tokens, profiles, a spot catalog with cursor paging that riders add spots to, generated forecasts for three weather models at any place, crews with invite codes, rides with seat counting and versions, a crew feed with paging and `410 FEED_RESET`, and `Idempotency-Key` replay. The app's real HTTP client runs against it, so moving to the real backend means a different engine and base URL ([ADR 0005](docs/adr/0005-contract-first-api-with-in-app-fake-backend.md)).
+The app never runs on it: `Environment.of(baseUrl)` throws on a missing address, and no entry point can choose `Environment.Fake` ([ADR 0018](docs/adr/0018-every-build-talks-to-a-server.md)). Its code is still compiled into the app, but nothing turns it on. About 1,700 tests stand on it (the data layer, the ViewModels and screens through `testGraph(...)`, the contract tests), with no fake repositories.
 
-It behaves like a live server: every forecast request is a new model run that moves the wind a little — less for the next hours, more three days out — so pulling to refresh always brings a slightly different forecast. There is no separate demo mode ([ADR 0010](docs/adr/0010-live-fake-backend-instead-of-demo-mode.md)).
+`FakePursuitOfWindServer` is an in-process Ktor engine that implements every operation of the contract with in-memory state — anonymous sign-in with rotating refresh tokens, profiles, a spot catalog with cursor paging that riders add spots to, generated forecasts for three weather models at any place, crews with invite codes, rides with seat counting and versions, a crew feed with paging and `410 FEED_RESET`, and `Idempotency-Key` replay. The app's real HTTP client runs against it in tests, so the real backend is a different engine and base URL ([ADR 0005](docs/adr/0005-contract-first-api-with-in-app-fake-backend.md)).
+
+It behaves like a live server: every forecast request is a new model run that moves the wind a little — less for the next hours, more three days out — so tests meet data that changes under them. There is no demo mode ([ADR 0010](docs/adr/0010-live-fake-backend-instead-of-demo-mode.md)).
 
 The Weekend Crew's members act on their own, as people in a crew do. Every one to three minutes of the server's clock one of them may take a free seat, offer a ride to a spot where the decision engine finds a GO window for them, or now and then give up a seat (`MemberActivity`). When a rider goes for the last free seat of a car, a member sometimes gets it first, so the app meets the `409 SEATS_FULL` race it is built to handle.
 
@@ -57,14 +59,14 @@ Everything is still deterministic for a seed, a clock and a sequence of requests
 
 Screens read from a local cache and never wait for the network: repositories expose Room `Flow`s together with the time of the last fetch ("updated 2 h ago"), and `refresh` calls update the cache in the background. Forecasts, spots and the profile come out as the decision engine's own types, so screens and background checks pass them to `DecisionEngine` unchanged.
 
-- **Session:** the app signs in anonymously with an installation id on first use, refreshes the access token on `401` (one refresh for all parallel requests), and signs in again with the same installation id if a refresh is refused. Tokens are encrypted with an AES-GCM key from the Android Keystore, or kept in the iOS Keychain.
+- **Session:** the app signs in anonymously with an installation id on first use, refreshes the access token on `401` (one refresh for all parallel requests), and signs in again with the same installation id if a refresh is refused. The installation id is made once and kept with the tokens, which are encrypted with an AES-GCM key from the Android Keystore, or kept in the iOS Keychain. On Android the id is derived from the phone's app-scoped `ANDROID_ID` by a one-way hash (the raw value is never stored or sent), so after a reinstall on the same phone the profile comes back; on iOS it is random, and the Keychain outlives a reinstall. A factory reset is a new user. See [ADR 0017](docs/adr/0017-the-profile-belongs-to-the-device.md).
 - **Errors:** every failure reaches the UI as one `AppError` (`Network`, `Unauthorized`, `Conflict(code)`, `Rejected(status, code)`, `Server(status)`, `Storage`, `Unknown`); exceptions are mapped in one place, and a failure of the device's own storage is never mistaken for the network.
 - **Retries:** reads, and writes that carry an `Idempotency-Key`, are retried with exponential back-off that honors `Retry-After`; every user action gets its own key, so a retry is never applied twice.
 - **Crew updates:** rides carry a server `version`, and the cache only moves a ride forward. The crew feed is replayed from the last applied event; when the server resets it (`410 FEED_RESET`) the crew is loaded again.
 - **Optimistic seats:** taking or releasing a seat shows the result at once and is rolled back, with the server's state, if the server says no (for example `409 SEATS_FULL`).
-- **Isolation:** each environment (fake backend, real server) has its own database, settings and secure store. With the fake backend no data leaves the device.
+- **Isolation:** each environment (real server, and the fake backend in tests) has its own database, settings and secure store. A build made before ADR 0018 on the fake backend kept its data under another name; it stays unused, so remove that app once before installing a new build.
 
-Platform services (notifications, the background check, share sheet, clipboard) are interfaces in `:shared:app`; the Android implementations sit in its `androidMain` and are bound in Koin. Links into the app (`pursuitofwind://invite/…`, `pursuitofwind://spot/…`) are read by common code; `:androidApp` only hands them over from its activity.
+Platform services (notifications, the location permission, the background check, share sheet, clipboard) are interfaces in `:shared:app`; the Android implementations sit in its `androidMain` and are bound in Koin. Links into the app (`pursuitofwind://invite/…`, `pursuitofwind://spot/…`) are read by common code; `:androidApp` only hands them over from its activity.
 
 Choices and trade-offs: [ADR 0006](docs/adr/0006-room-3-as-the-offline-cache.md) (Room 3) and [ADR 0007](docs/adr/0007-koin-for-dependency-injection.md) (Koin).
 
@@ -73,26 +75,39 @@ Choices and trade-offs: [ADR 0006](docs/adr/0006-room-3-as-the-offline-cache.md)
 A new rider starts at a welcome screen that says what the app answers, then sets it up in two steps:
 
 - **About you:** name, weight, level, the kites they own (chips, up to ten) and the unit for wind. "More settings" holds the riding hours (9:00 to 21:00 unless the rider changes them), the shortest session worth the drive, the longest drive and a personal wind range; the defaults suit most riders. Fields are checked against the limits in the API contract, and errors appear under their fields once the rider tries to continue.
-- **Your spots:** the spot catalog, each spot with a checkbox, its coordinates with a button that copies them (to work out the drive to an unfamiliar spot in a navigation app) and, once chosen, the drive from home in 15-minute steps. "List | Map" shows the same catalog on a map, opened where every spot is in sight, the chosen ones standing out; a tap on a spot brings up its row under the map, as in the list. "Done" follows the chosen spots as favorites; with nothing chosen, the button reads "Skip for now".
+- **Your spots:** the spot catalog, each spot with a checkbox, its coordinates with a button that copies them (to work out the drive to an unfamiliar spot in a navigation app) and, once chosen, the drive from home in 15-minute steps (a newly chosen spot starts at one hour, never more than the longest drive in the profile; the same on the map where a spot is added). "Map | List" shows the catalog on a map first, opened where every spot is in sight, the chosen ones standing out, or as the list; a tap on a spot brings up its row under the map, as in the list. "Done" floats at the bottom centre over the list and the map, and appears once a spot is chosen; it follows the chosen spots as favorites. There is no way on without a spot: a rider who has a profile but follows no spot starts the app on the picker, also on a first launch without a connection, where it stays with its "Retry" until the catalog arrives (system back still returns to the previous step).
 
 The app speaks English and Russian. It follows the phone, and the profile has a language choice (each language by its own name) that applies at once and stays on the device. Strings come from Compose Multiplatform resources, which read the platform's locale, so a new language composes the screens again; the back stack and every screen's ViewModel live above that, and the rider stays where they were, with what they typed.
 
-After that the app opens on Today, with Today, Spots, Crew and Profile as tabs. The Profile tab is the same form, saved in place: "Save" is on only when something changed, and a failed save says why and keeps what was typed. Today's empty states lead to the profile or the spot picker.
+After that the app opens on Today, with Today, Spots and Profile as tabs (the Crew tab is hidden for now, see [Crew](#crew)). The Profile tab is the same form, saved in place: "Save" is on only when something changed, and a failed save says why and keeps what was typed. Today's empty states lead to the profile or the spot picker.
 
 The profile also has the switch for [notifications](#notifications), off until the rider turns it on. There is no separate Settings screen: units, language and the alerts switch are in the profile.
+
+At the bottom of the Profile tab a quiet "Delete account" button removes the account for good. A dialog says what goes (the profile, the list of the rider's spots and the notification settings) and that the spots the rider added to the catalog stay. The request runs in the dialog; when it succeeds the phone forgets the user (tokens, installation id, settings, cached data; the language and the position question stay) and the app starts over at the welcome screen. The next sign-in from the same phone is a new, empty user. The server implements its half after the next client release. Until then the button is switched off in the app (`AppFeatures.accountDeletion`), so no build offers an action that can only fail; the code and its tests stay ([ADR 0019](docs/adr/0019-deleting-an-account.md)).
 
 Text fields keep their own text and cursor while the form lives in the ViewModel's state, so typing never waits for the state to come back; a form filled or rewritten from outside (the saved profile arriving, wind limits converted to a new unit) resets them.
 
 ## Spots
 
-The Spots tab lists the spots the rider follows. Each card says whether its wind sectors are checked, and has a favorite switch (favorites get an answer on Today every day), the drive from home in 15-minute steps, a link to the hourly forecast and "Remove". "Add spots" opens the spot picker, which returns to the tab.
+The Spots tab opens on a map of the whole catalog, the spots the rider follows in another colour; a tap on any spot opens its screen. A rider who follows no spot gets the same map (every spot a tap away, where "Add to mine" is) and a list that says so. "Map | List" switches to the list of the followed spots, which is what shows by itself when the base map cannot load (no connection). Each card says whether its wind sectors are checked, and has a favorite switch (favorites get an answer on Today every day), the drive from home in 15-minute steps, a link to the hourly forecast and "Remove". "Add spots" opens the spot picker, which returns to the tab. In the picker, a small button at the bottom right ("Add a spot") opens the map where a missing spot is added.
 
 - **Saved as you go:** there is no "Save" button. A change shows at once with "Saving…" until its save ends, so the card never jumps back to an older value; the save ends with the cache read after it, so nothing stays behind when the tab was hidden meanwhile. A spot gets one request at a time: taps made while one runs are sent together when it is done.
 - **Writes finish:** a write the rider asked for completes even if they leave the tab meanwhile. The writes of one spot (saves, a removal, its undo) run in the order they were made. "Undo" leaves a spot alone that was followed again meanwhile, from the picker for example.
 - **Failures:** a write that fails puts the spot back as it was and says why in a snackbar. "Remove" hides the spot at once, with "Undo" in the snackbar to follow it again with the same drive and favorite flag.
 - **Refresh:** the tab refreshes when it opens and on pull-to-refresh. `SpotRepository` runs refreshes and writes of the followed spots one at a time, from any screen, so a refresh never brings back the list from before a change.
 
+## Map and location
+
+Every map of spots has a "My location" button at its top end, under the map's own controls: on the map where a spot is added or changed, on the spot picker's map and on the Spots tab's map. Tapping it asks the system for the position where the app may not read it yet, shows the rider's position on the map and moves the camera there. If the rider refuses, a short notice says that location is turned off for the app, with a button to the app's settings; if the phone has no position (location services off, no fix), the notice says so and nothing moves.
+
+- **When a map opens:** a map that was not opened for a particular spot goes to the rider once their position is known when the permission is granted. A rider who was never asked is asked once, ever (the app remembers that it asked, as a device setting); after a refusal the map opens as it did before, on the rider's spots or the world. A map opened on a spot opens on that spot and asks nothing.
+- **Privacy:** the position is read on the phone, drawn on the map and used to move the camera. It is not sent to the server, not stored and not logged ([ADR 0016](docs/adr/0016-the-riders-position-on-the-map.md)).
+- **Privacy, identifier:** on Android the account is named by an id derived from the phone's `ANDROID_ID` with a one-way hash; the raw value is not stored, logged or sent, and the server keeps only a hash of the derived id ([ADR 0017](docs/adr/0017-the-profile-belongs-to-the-device.md)).
+- **Permissions:** Android asks for the approximate and the precise location together and either is enough (`ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`); iOS asks "when in use" (`NSLocationWhenInUseUsageDescription`). The rules are plain Kotlin in `core/location`, tested without a device with a scripted permission; the map's drawing of the position and the system dialogs are checked on a device.
+
 ## Crew
+
+> **Hidden for now.** The crew features are switched off (`AppFeatures.crew`, bound in Koin, off in the app): no Crew tab, an invitation link opens nothing, Today shows no "I'm going" and no rides and does not fetch them, and Welcome does not mention the crew. The code and its tests stay, and the text below describes what comes back with the switch.
 
 The Crew tab shows one of the rider's crews, with chips to switch when there are several: its invite code with "Invite friends" (the system share sheet), its rides by day, and its members. A rider without a crew creates one or joins with a code. The shared invitation carries the code and a link, `pursuitofwind://invite/CODE`: opened on a phone with the app, it shows the Crew tab with the code already in the join dialog, and the rider confirms; a new rider sets up first and meets the dialog right after ([ADR 0015](docs/adr/0015-links-into-the-app-with-a-custom-scheme.md)). To see a live crew in this build, join the Weekend Crew with the code `WIND-4KQ7`.
 
@@ -113,32 +128,35 @@ The first screen answers "go?" for today and the next two days, across the rider
 
 Each screen is a feature package with `domain`, `data`, `presentation` and `di` layers, and its ViewModel follows MVI: intents and incoming data become results, a pure reducer folds them into the state the view renders ([ADR 0008](docs/adr/0008-mvi-presentation-in-feature-packages.md)).
 
-The screen is tested on the desktop JVM without an emulator: its ViewModel against the real data layer (fake backend, Room, DataStore), and the UI with Compose UI tests.
+The screen is tested on the desktop JVM without an emulator: its ViewModel against the real data layer (the fake backend, Room, DataStore), and the UI with Compose UI tests.
 
 ## Spot detail
 
-Tapping a day on Today opens that spot's forecast for today and the next two days, hour by hour, scrolled to the window of that day.
+A spot's screen shows one day: the day that was opened (a tap on tomorrow's card on Today opens tomorrow), otherwise today from the current hour on, with no past hours. A day in the past or one the forecast does not cover shows today; nothing on the screen switches days, and the way to another day is back to Today.
 
-- The wind chart is drawn on a canvas, without a chart library. Each hour gets a bar of mean wind in the color of its verdict, a tick at the gusts, and an arrow for the direction. A band shows how far apart the weather models are. Session windows and night are tinted, and the time axis uses the spot's time zone; both hours of a clock change keep their own label. The chart scrolls sideways, and chips jump to a day.
-- Tapping an hour shows it in words: wind, gusts, direction, each model, the kite, and every reason it is not a GO. Below the chart, the windows are listed with the riding time, the kite and when to leave.
-- The drawing is for the eye only. On top of it, one invisible cell per hour is read by screen readers ("Saturday 13:00: 20 kn, gusts 25 kn, wind from the west, GO") and takes taps, so the chart works without seeing it. Back and refresh are buttons in the top bar, not only gestures. Time runs left to right in right-to-left languages too.
-- The states are the same as on Today: loading, an error with retry, cached data with a notice, and a message when the rider no longer follows the spot.
+- **A map above the chart**, as tall as the chart: the base map with the spot's pin and an arrow towards its water. It takes no gestures and has no buttons; the whole picture is one tap that opens the app's map on this spot, chosen, with the camera on it and no question about the rider's location ([ADR 0016](docs/adr/0016-the-riders-position-on-the-map.md)); back returns to the spot's screen. Without a base map (no connection) a quiet placeholder of the same height takes its place and nothing else changes.
+- The wind chart is drawn on a canvas, without a chart library. Each hour gets a bar of mean wind in the color of its verdict, a tick at the gusts, and an arrow for the direction. A band shows how far apart the weather models are, and night is tinted. **A session window is highlighted on the chart itself**: a stronger tint in the GO color with a stripe along its top, muted when the window is too short for the rider after the drive; there is no list of windows. The time axis uses the spot's time zone; the day of a clock change keeps both hours apart. The chart scrolls sideways only when the day does not fit, and the first hour chosen is the start of the first window worth riding, otherwise the first hour.
+- **The chosen hour is one line under the chart**: its time, the verdict, the wind with its gusts and direction, the kite size when there is one, the temperature and, for an hour that is not a GO, its most severe reason in words. It wraps at a large font.
+- The drawing is for the eye only. On top of it, one invisible cell per hour is read by screen readers ("Saturday 13:00: 20 kn, gusts 25 kn, wind from the west, GO, in your session") and takes taps, so the chart works without seeing it. Back and refresh are buttons in the top bar, not only gestures. Time runs left to right in right-to-left languages too.
+- **A spot that is not one of the rider's** (any spot of the catalog, for instance from the Spots tab's map) shows its forecast all the same, judged with the usual one-hour drive (never more than the rider's longest drive) and without a drive time in the header, plus **"Add to mine"**, floating at the bottom centre. It follows the spot as a favorite with that same drive; while it runs the button is busy, and on success the button goes and the header shows the drive. A failure says why above the button, which stays. A spot that is in neither list shows "Spot not found" after one look at the catalog.
+- The map's tap target is a transparent box over the map, because on a device the map is a platform view that takes the touches that reach it; the map beneath gets none, its credits stay visible. On Android the preview's map is drawn into a texture, not a surface, so that rounded corners and scrolling work. How the preview takes touches, clips and scrolls was not run here: it is for the owner's emulator and simulator.
+- The states are the same as on Today: loading, an error with retry, cached data with a notice, and a message when the spot is not known.
 
-Screens are connected with Navigation 3 in one place, `app.navigation`. The back stack is a list of serializable destinations, each with its own ViewModel; Today asks for a spot through an MVI effect and does not know the spot screen ([ADR 0009](docs/adr/0009-navigation-3.md)). There is one back stack: Today is its root once the rider is set up, other tabs sit on top of it, so back from a tab returns to Today, and the tabs show only while a tab is on top: a bar on a phone, a rail along the side on a tablet or a wide window. On a tablet a spot opened from Spots shows beside the list, and Today shows its days side by side. Where the app starts depends on whether a profile is cached.
+Screens are connected with Navigation 3 in one place, `app.navigation`. The back stack is a list of serializable destinations, each with its own ViewModel; Today asks for a spot through an MVI effect and does not know the spot screen ([ADR 0009](docs/adr/0009-navigation-3.md)); the spot's screen opens the map on that spot with `SpotMap(showing = …)`. There is one back stack: Today is its root once the rider is set up, other tabs sit on top of it, so back from a tab returns to Today, and the tabs show only while a tab is on top: a bar on a phone, a rail along the side on a tablet or a wide window. On a tablet a spot opened from Spots shows beside the list, and Today shows its days side by side. Where the app starts depends on whether a profile is cached.
 
 ## Notifications
 
-The app can tell the rider about a new session window while it is closed. There is no server yet, so the phone checks by itself.
+The app can tell the rider about a new session window while it is closed. The server does not send pushes yet, so the phone checks by itself.
 
 - **What the rider sees:** one notification per GO day. The title names the day and the spot. The text gives the riding time in the spot's local time, the kite, and the time to leave in the rider's time zone, as the Today card does. It is in the language picked for the app. Tapping it opens that spot's forecast at that day.
 - **Switch:** in the profile, off by default. The system asks for notification permission only when the rider turns the switch on. The switch shows what the rider wants and can always be turned off again; if the system does not show the app's notifications, the profile says so and offers the system's settings, and the choice is stored once notifications are allowed.
 - **How it works:** the check is common code. It fetches the forecasts of the favorite spots, decides today and the next two days with the same rule as Today, and announces each GO day that is news. A window counts as the announced one when spot, local date and time overlap, and a day is news only when none of its windows was announced, so a forecast that moves the start by an hour, or ranks another favorite first, announces nothing again. A favorite whose forecast cannot be fetched is left out of that check; for a lost connection or a 5xx the check also asks the scheduler to try again.
 - **Android:** WorkManager runs the check once an hour, only with a network connection, with exponential backoff. The schedule follows the stored choice and is put right every time the app's process starts. Turning off the app's notifications, or just their category, in the system's settings shows in the profile as blocked.
-- **Limits:** local notifications only. A check runs at best once an hour; Doze and battery optimisation decide when it really runs. A notification is not withdrawn when a later forecast changes its mind. Nothing is announced while notifications are blocked. In this phase the fake backend lives in the app's process and forgets the rider when the process ends, so hourly alerts last only while the process lives; a real server does not have this limit. On iOS the profile does not offer the switch yet: the real implementation (`BGTaskScheduler`, `UNUserNotificationCenter`) is the next change, and iOS background refresh will be best effort. When the server exists it will send pushes; whether the local check stays as a fallback is undecided ([ADR 0011](docs/adr/0011-local-notifications-until-the-server-exists.md)).
+- **Limits:** local notifications only. A check runs at best once an hour; Doze and battery optimisation decide when it really runs. A notification is not withdrawn when a later forecast changes its mind. Nothing is announced while notifications are blocked. On iOS the profile does not offer the switch yet: the real implementation (`BGTaskScheduler`, `UNUserNotificationCenter`) is the next change, and iOS background refresh will be best effort. When the server sends pushes, whether the local check stays as a fallback is undecided ([ADR 0011](docs/adr/0011-local-notifications-until-the-server-exists.md)).
 
 Like the verdicts they repeat, notifications support a decision and are not safety advice.
 
-The rule and the check are tested without a device: the rule as plain unit tests, the check on the real data layer and the fake backend with recording doubles for the notifier, permission and scheduler.
+The rule and the check are tested without a device: the rule as plain unit tests, the check on the real data layer and the test fake backend with recording doubles for the notifier, permission and scheduler.
 
 ## Build and run
 
@@ -147,26 +165,33 @@ Requirements: JDK 21, Android Studio with the Android SDK (API 37), and Xcode 26
 Xcode builds the shared framework by running Gradle from a build phase with a minimal environment. If Xcode cannot find Java, set `JAVA_HOME` or install a JDK that `/usr/libexec/java_home` can see; the build phase also looks for SDKMAN's current JDK and Android Studio's bundled runtime.
 
 ```bash
-./scripts/setup.sh                      # checks the toolchain, writes local.properties
+./scripts/setup.sh                      # checks the toolchain, asks for the server address, writes local.properties
 ./scripts/check.sh                      # what CI runs: ktlint, detekt, Lint, tests, module rules, coverage, debug APK
-./gradlew :androidApp:installDebug      # run on a connected device or emulator
+./gradlew :androidApp:installDebug      # run on a connected device or emulator, against that address
 open iosApp/iosApp.xcodeproj            # then Run on an iOS simulator
 ```
 
-### Against a server
+### The server address
 
-A build runs on the in-app fake backend unless it is given the origin of a server that implements [`api/openapi.yaml`](api/openapi.yaml):
+Every build of the app needs the origin of a server that implements [`api/openapi.yaml`](api/openapi.yaml). It is an origin (`https://api.example.com`), without a path, and it is not kept in the repository. On Android the build takes the first of these:
+
+1. `-Ppursuitofwind.apiBaseUrl=<origin>` on the Gradle command line;
+2. the key `pursuitofwind.apiBaseUrl` in the git-ignored `local.properties`, which `./scripts/setup.sh` writes once (it asks, or takes `$API_BASE_URL`, and never overwrites a value);
+3. the environment variable `API_BASE_URL`.
 
 ```bash
+./scripts/setup.sh                                                                      # once; then installDebug needs no parameter
 ./gradlew :androidApp:installDebug -Ppursuitofwind.apiBaseUrl=http://10.0.2.2:8080    # a server on this machine, from an emulator
 ./gradlew :androidApp:installDebug -Ppursuitofwind.apiBaseUrl=https://api.example.com
 ```
 
-The address is an origin, without a path. Debug builds alone allow plain HTTP, and only to the developer's machine (`10.0.2.2`, `localhost`); everything else is HTTPS. A server build keeps its data apart from the fake backend's, so switching back and forth mixes nothing. On iOS the same address goes into `API_BASE_URL` in `iosApp/Configuration/Config.xcconfig` (written as `https:/$()/api.example.com`, because `//` starts a comment there); the app reads it from `Info.plist`. The server will send pushes; the app's seam for the device's token is `PushTokenSource`, which no platform fills yet.
+The address is resolved when the app's `BuildConfig` is generated, so tasks that do not build the app (`./gradlew :shared:data:jvmTest`, publishing the artifacts) need none. A build of the app without one fails with a message that names the three ways, and an address that is not an origin fails the build. `./scripts/check.sh` builds the debug APK with the placeholder `https://api.example.invalid` when it finds no address, and says so; that APK is not for installing.
+
+Debug builds alone allow plain HTTP, and only to the developer's machine (`10.0.2.2`, `localhost`); everything else is HTTPS. On iOS the address is `API_BASE_URL` in the git-ignored `iosApp/Configuration/Config.local.xcconfig` (written as `https:/$()/api.example.com`, because `//` starts a comment there); `setup.sh` copies it there from `local.properties`, and the app reads it from `Info.plist`. A first Run Script phase in the Xcode project stops the build with an error while it is empty, and the app's start fails the same way as a backstop. That half was written without Xcode and has not been built or run yet. The server will send pushes; the app's seam for the device's token is `PushTokenSource`, which no platform fills yet.
 
 ### Releases
 
-A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full check, then the engine and the contract are published as Maven artifacts for the server ([ADR 0012](docs/adr/0012-sharing-the-engine-and-the-contract-with-the-server.md)), and a GitHub Release gets the Android APK and the `openapi.yaml` of that tag. Release builds shrink with R8. The key comes from repository secrets; without them the APK is built unsigned. With the repository variable `API_BASE_URL` set, the build talks to that server and an App Bundle for Google Play is built too. The same build runs locally with [`scripts/build-release-apk.sh`](scripts/build-release-apk.sh).
+A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full check, then the engine and the contract are published as Maven artifacts for the server ([ADR 0012](docs/adr/0012-sharing-the-engine-and-the-contract-with-the-server.md)), and a GitHub Release gets the Android APK and the `openapi.yaml` of that tag. Release builds shrink with R8. The key comes from repository secrets; without them the APK is built unsigned. The repository variable `API_BASE_URL` is required: without it the release does not build. The App Bundle for Google Play is always built too. The same build runs locally with [`scripts/build-release-apk.sh`](scripts/build-release-apk.sh).
 
 ## Engineering decisions
 
@@ -181,25 +206,31 @@ A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full che
 | [0007](docs/adr/0007-koin-for-dependency-injection.md) | Koin for dependency injection |
 | [0008](docs/adr/0008-mvi-presentation-in-feature-packages.md) | MVI presentation in feature packages |
 | [0009](docs/adr/0009-navigation-3.md) | Navigation 3 for moving between screens |
-| [0010](docs/adr/0010-live-fake-backend-instead-of-demo-mode.md) | A live fake backend instead of a demo mode |
+| [0010](docs/adr/0010-live-fake-backend-instead-of-demo-mode.md) | A live fake backend instead of a demo mode (for tests since 0018) |
 | [0011](docs/adr/0011-local-notifications-until-the-server-exists.md) | Local notifications until the server exists |
 | [0012](docs/adr/0012-sharing-the-engine-and-the-contract-with-the-server.md) | Sharing the engine and the contract with the server |
 | [0013](docs/adr/0013-riders-add-spots-on-a-map.md) | Riders add spots on a map |
 | [0014](docs/adr/0014-riding-hours-and-the-longest-window-first.md) | Riding hours, and the longest window first |
 | [0015](docs/adr/0015-links-into-the-app-with-a-custom-scheme.md) | Links into the app with a custom scheme |
+| [0016](docs/adr/0016-the-riders-position-on-the-map.md) | The rider's position on the map |
+| [0017](docs/adr/0017-the-profile-belongs-to-the-device.md) | The profile belongs to the device |
+| [0018](docs/adr/0018-every-build-talks-to-a-server.md) | Every build talks to a server |
+| [0019](docs/adr/0019-deleting-an-account.md) | Deleting an account |
 
 ## Roadmap
 
 1. Bootstrap: build, modules, CI — done
 2. Decision engine: verdicts, windows, kite sizing — done
-3. API contract and in-app fake backend — done
+3. API contract and a fake backend for tests — done
 4. Data layer: network, cache, offline — done
 5. Design system and the Today screen — done
 6. Spot detail with the hourly wind chart, and navigation — done
 7. Screens: onboarding, Profile with the app language, Spots, Crew with "I'm going" — done (its former Settings contents live in the profile)
 8. Background evaluation, local notifications and links into the app — Android done, iOS next
 9. Ready for a server: a build takes its address, the engine and the contract are published for it, release builds with R8 — done; store listings and push are with the server phase
-10. Server phase (separate repository), with guided tours and spotlight hints
+10. Every build talks to a server; the fake backend is for tests only — done (the iOS half is not yet built on a Mac)
+11. Deleting an account: the contract (`DELETE /v1/me`, version 1.1.0), the data layer, the Profile action and the tests are done, and the action is switched off in the app until the server has its half, which is next, after a client release
+12. Server phase, in its [own repository](https://github.com/fakeEsseckers/PursuitOfWind-backend): the API and a staging are running; push, store listings, guided tours and spotlight hints are still to come
 
 ## Disclaimer
 

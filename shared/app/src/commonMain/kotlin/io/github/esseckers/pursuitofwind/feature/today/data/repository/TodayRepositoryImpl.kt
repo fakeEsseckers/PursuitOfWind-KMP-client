@@ -4,14 +4,11 @@ import co.touchlab.kermit.Logger
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.Outcome
-import io.github.esseckers.pursuitofwind.data.model.Ride
 import io.github.esseckers.pursuitofwind.data.model.errorOrNull
 import io.github.esseckers.pursuitofwind.data.model.outcomeOf
 import io.github.esseckers.pursuitofwind.data.repository.AccountRepository
-import io.github.esseckers.pursuitofwind.data.repository.CrewRepository
 import io.github.esseckers.pursuitofwind.data.repository.ForecastRepository
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
-import io.github.esseckers.pursuitofwind.data.repository.RideRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
 import io.github.esseckers.pursuitofwind.engine.model.ForecastHour
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
@@ -35,21 +32,21 @@ import kotlinx.coroutines.flow.map
 /**
  * [TodayRepository] over the app's shared repositories: their cached flows combined into one snapshot, and a refresh
  * that calls each of them. The shared repositories stay the single source of truth; this class only combines them.
+ * The crew's rides come from [CrewRidesSource], which reads and fetches nothing while the crew is switched off.
  */
 internal class TodayRepositoryImpl(
     private val account: AccountRepository,
     private val profiles: ProfileRepository,
     private val spots: SpotRepository,
     private val forecasts: ForecastRepository,
-    private val crews: CrewRepository,
-    private val rides: RideRepository,
+    private val crewRides: CrewRidesSource,
 ) : TodayRepository {
     override val snapshot: Flow<TodaySnapshotEntity> =
         combine(
             profiles.profile,
             spots.mySpots,
             favoriteForecasts(),
-            crewRides(),
+            crewRides.ofCrews,
             account.userId,
         ) { profile, spots, forecasts, rides, user ->
             TodaySnapshotEntity(profile, spots, forecasts, CrewRidesEntity(rides.rides, rides.hasCrew, user))
@@ -76,7 +73,7 @@ internal class TodayRepositoryImpl(
     private suspend fun refreshAll(): RefreshResultEntity =
         coroutineScope {
             val profile = async { profiles.refresh() }
-            val crew = async { refreshCrews() }
+            val crew = async { crewRides.refresh() }
             val followed = spots.refreshMySpots()
             val favorites =
                 spots.mySpots
@@ -91,19 +88,6 @@ internal class TodayRepositoryImpl(
             )
         }
 
-    /** The crew list, then each crew's feed, which brings its rides up to date. */
-    private suspend fun refreshCrews(): List<Outcome<Unit>> {
-        val list = crews.refreshCrews()
-        return if (list is Outcome.Failure) {
-            listOf(list)
-        } else {
-            crews.crews
-                .first()
-                .value
-                .map { crews.sync(it.id) }
-        }
-    }
-
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun favoriteForecasts(): Flow<Map<SpotId, Cached<List<ForecastHour>>>> =
         spots.mySpots
@@ -116,26 +100,4 @@ internal class TodayRepositoryImpl(
                     combine(ids.map { id -> forecasts.forecast(id).map { id to it } }) { pairs -> pairs.toMap() }
                 }
             }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun crewRides(): Flow<RidesOfCrews> =
-        crews.crews
-            .map { cached -> cached.value.map { it.id } }
-            .distinctUntilChanged()
-            .flatMapLatest { ids ->
-                if (ids.isEmpty()) {
-                    flowOf(RidesOfCrews(emptyList(), hasCrew = false))
-                } else {
-                    combine(
-                        ids.map { id ->
-                            rides.rides(id).map { it.value }
-                        },
-                    ) { lists -> RidesOfCrews(lists.flatMap { it }, hasCrew = true) }
-                }
-            }
-
-    private data class RidesOfCrews(
-        val rides: List<Ride>,
-        val hasCrew: Boolean,
-    )
 }

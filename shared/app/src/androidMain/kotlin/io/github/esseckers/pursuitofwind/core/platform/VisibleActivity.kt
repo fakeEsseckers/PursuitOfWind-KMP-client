@@ -3,7 +3,13 @@ package io.github.esseckers.pursuitofwind.core.platform
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.withTimeoutOrNull
 import java.lang.ref.WeakReference
+import kotlin.time.Duration
 
 /**
  * The app's visible activity. Visible means started, not only resumed: with the notification shade pulled down or a
@@ -17,11 +23,15 @@ internal class VisibleActivity(
 ) {
     private var visible = WeakReference<Activity>(null)
 
+    /** Each activity that started, held weakly, the latest one replayed to whoever waits. */
+    private val started = MutableSharedFlow<WeakReference<Activity>>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
     init {
         application.registerActivityLifecycleCallbacks(
             object : Application.ActivityLifecycleCallbacks {
                 override fun onActivityStarted(activity: Activity) {
                     visible = WeakReference(activity)
+                    started.tryEmit(WeakReference(activity))
                 }
 
                 override fun onActivityStopped(activity: Activity) {
@@ -49,4 +59,13 @@ internal class VisibleActivity(
 
     /** The visible activity, or null when the app is in the background. */
     fun get(): Activity? = visible.get()
+
+    /**
+     * The next activity to start that is not [old], for a screen that is recreated (a rotation): null when none starts
+     * within [timeout], so nothing waits for ever.
+     */
+    suspend fun awaitStartedOtherThan(
+        old: Activity,
+        timeout: Duration,
+    ): Activity? = withTimeoutOrNull(timeout) { started.mapNotNull { it.get() }.first { it !== old } }
 }

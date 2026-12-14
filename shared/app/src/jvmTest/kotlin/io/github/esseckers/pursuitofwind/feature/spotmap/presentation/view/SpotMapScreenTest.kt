@@ -1,6 +1,7 @@
 package io.github.esseckers.pursuitofwind.feature.spotmap.presentation.view
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
@@ -22,6 +23,8 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
+import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
+import io.github.esseckers.pursuitofwind.core.map.MyPositionUi
 import io.github.esseckers.pursuitofwind.core.ui.Step
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapIntent
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapState
@@ -38,6 +41,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -275,5 +279,109 @@ class SpotMapScreenTest {
 
             assertTrue("Cancel" in checked, "The end of the panel was never measured: $checked")
             assertEquals(emptySet(), cutOff)
+        }
+
+    @Test
+    fun `the my location button sits at the top of the map and a tap on it is the riders call`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.browsing)
+
+            val button = onNodeWithTag("spotmap.myLocation").assert(hasContentDescription("My location"))
+            val shown = onNodeWithTag("map").fetchSemanticsNode().boundsInRoot
+            val place = button.fetchSemanticsNode().boundsInRoot
+            assertTrue(place.top < shown.top + shown.height / 3, "button $place on map $shown")
+            assertTrue(place.right <= shown.right && place.right > shown.right - shown.width / 4, "button $place on map $shown")
+            button.performClick()
+
+            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.Location(MyLocationIntent.Tap)), intents)
+        }
+
+    @Test
+    fun `the map draws the position and goes to the rider only while the state says so`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.browsing)
+            assertEquals(MyPositionUi(shown = false, centering = false), map.shown?.position)
+
+            show(SpotMapPreviewData.locating)
+            assertEquals(MyPositionUi(shown = true, centering = true, byRider = true), map.shown?.position)
+        }
+
+    @Test
+    fun `the map tells the screen whether the camera went to the rider`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.locating)
+
+            runOnIdle {
+                map.centered(found = true)
+                map.centered(found = false)
+            }
+
+            assertEquals(
+                listOf<SpotMapIntent>(
+                    SpotMapIntent.Location(MyLocationIntent.Centered(found = true)),
+                    SpotMapIntent.Location(MyLocationIntent.Centered(found = false)),
+                ),
+                intents,
+            )
+        }
+
+    @Test
+    fun `a position that is off for the app says so and the settings button opens the settings`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.locationOff)
+
+            onNodeWithTag("spotmap.myLocation.notice")
+                .assert(hasText("Location access is turned off for this app in the phone’s settings."))
+            onNodeWithTag("spotmap.myLocation.dismiss").assertDoesNotExist()
+            onNodeWithTag("spotmap.myLocation.settings").assert(hasText("Open settings")).performClick()
+
+            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.Location(MyLocationIntent.OpenSettings)), intents)
+        }
+
+    @Test
+    fun `no position says so and the notice can be closed`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.noPosition)
+
+            onNodeWithTag("spotmap.myLocation.notice")
+                .assert(hasText("Your position is not available. Check that location is turned on on the phone."))
+            onNodeWithTag("spotmap.myLocation.settings").assertDoesNotExist()
+            onNodeWithTag("spotmap.myLocation.dismiss").assert(hasText("Close")).performClick()
+
+            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.Location(MyLocationIntent.DismissNotice)), intents)
+        }
+
+    @Test
+    fun `without a notice about the position the map shows none`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.browsing)
+
+            onNodeWithTag("spotmap.myLocation.notice").assertDoesNotExist()
+        }
+
+    @Test
+    fun `russian speakers get the button and the notice in russian`() =
+        runComposeUiTest {
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            show(SpotMapPreviewData.locationOff)
+
+            onNodeWithTag("spotmap.myLocation").assert(hasContentDescription("Моё местоположение"))
+            onNodeWithTag("spotmap.myLocation.notice")
+                .assert(hasText("Доступ к местоположению выключен для приложения в настройках телефона."))
+            onNodeWithTag("spotmap.myLocation.settings").assert(hasText("Открыть настройки"))
+        }
+
+    @Test
+    fun `the button keeps clear of the notices and the floating buttons and no text is cut off at twice the font size`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(SpotMapPreviewData.locationOff, fontScale = 2f)
+
+            val button = onNodeWithTag("spotmap.myLocation").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            onNodeWithTag("spotmap.myLocation.settings").assertIsDisplayed()
+            for (tag in listOf("spotmap.myLocation.notice", "spotmap.bottom")) {
+                val other = onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                assertFalse(button.overlaps(other), "button $button overlaps $tag $other")
+            }
+            assertEquals(emptySet(), checkTexts().cutOff)
         }
 }

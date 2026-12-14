@@ -19,7 +19,6 @@ internal val spotDetailModule: Module =
                 date = date,
                 repository = get(),
                 clock = get(),
-                riderZone = get(),
             )
         }
     }

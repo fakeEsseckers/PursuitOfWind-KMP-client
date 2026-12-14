@@ -32,11 +32,23 @@ internal class ProfileViewModel(
     override fun onIntent(intent: ProfileIntent) {
         when (intent) {
             is ProfileIntent.Edit -> dispatchResult(ProfileResult.Edited(intent.edit))
+
             ProfileIntent.Save -> save()
-            is ProfileIntent.ChooseLanguage -> chooseLanguage(intent.language)
+
+            // The choice is stored and comes back through [bind]; the whole app switches as it is stored.
+            is ProfileIntent.ChooseLanguage -> viewModelScope.launch { repository.setLanguage(intent.language) }
+
             is ProfileIntent.SetAlerts -> if (intent.on) askForAlerts() else dropAlerts()
+
             is ProfileIntent.NotificationsChecked -> notificationsChecked(intent.allowed)
+
             ProfileIntent.OpenNotificationSettings -> postEffect(ProfileEffect.OpenNotificationSettings)
+
+            ProfileIntent.AskToDeleteAccount -> askToDelete()
+
+            ProfileIntent.DismissDeleteDialog -> dispatchResult(ProfileResult.DeleteDismissed)
+
+            ProfileIntent.ConfirmDeleteAccount -> deleteAccount()
         }
     }
 
@@ -47,14 +59,10 @@ internal class ProfileViewModel(
             repository.alerts.map { ProfileResult.AlertsChosen(it) },
         )
 
-    /** The choice is stored and comes back through [bind]; the whole app switches as it is stored. */
-    private fun chooseLanguage(language: AppLanguage) {
-        viewModelScope.launch { repository.setLanguage(language) }
-    }
-
     /** One question at a time: a second tap while the system is being asked does nothing. */
     private fun askForAlerts() {
-        if (currentState.inputs.alertsWish == AlertsWish.ASKING) return
+        // Not with the deletion dialog open: nothing is asked or stored for a rider who is going.
+        if (currentState.inputs.alertsWish == AlertsWish.ASKING || currentState.deletion != null) return
         dispatchResult(ProfileResult.AlertsWished(AlertsWish.ASKING))
         postEffect(ProfileEffect.AskForNotifications)
     }
@@ -82,6 +90,8 @@ internal class ProfileViewModel(
 
     /** The stored choice ends the wish as it comes back through [bind]; a choice that cannot be stored ends it here. */
     private fun storeAlerts() {
+        // Not once the account is on its way out: the choice would be stored for a rider who is gone.
+        if (currentState.deletion != null) return
         viewModelScope.launch {
             if (repository.setAlerts(on = true) is Outcome.Failure) dispatchResult(ProfileResult.AlertsWished(AlertsWish.NONE))
         }
@@ -89,7 +99,8 @@ internal class ProfileViewModel(
 
     /** One save at a time; a tap while the form is loading or saving does nothing. */
     private fun save() {
-        if (currentState.loading || currentState.saving) return
+        // Nothing is written for an account that is being deleted: a save after it would sign in a new rider.
+        if (currentState.loading || currentState.saving || currentState.deletion != null) return
         dispatchResult(ProfileResult.Submitted)
         when (val profile = currentState.validProfile) {
             // Not valid: the errors show now.
@@ -109,6 +120,31 @@ internal class ProfileViewModel(
         ) { outcome ->
             dispatchResult(ProfileResult.SaveFinished(error = outcome.errorOrNull(), saved = outcome.valueOrNull()))
             if (outcome is Outcome.Success) postEffect(ProfileEffect.Saved)
+        }
+    }
+
+    /** The dialog opens once; a second tap while it is open does nothing. */
+    private fun askToDelete() {
+        if (currentState.deletion != null) return
+        dispatchResult(ProfileResult.DeleteAsked(mentionsCrew = repository.crewOn))
+    }
+
+    /**
+     * One request at a time: a second "Delete" while it runs does nothing. Not while a save runs either, which could
+     * end after the deletion and write the profile of a rider who is gone; "Delete" is disabled meanwhile, and the
+     * rider confirms again once the save has ended. Success is an effect, and the state stays "deleting" until the app
+     * leaves the screen, so nothing flashes in between.
+     */
+    private fun deleteAccount() {
+        val deletion = currentState.deletion ?: return
+        if (deletion.deleting || currentState.saving || currentState.inputs.deleted) return
+        dispatchResult(ProfileResult.DeleteStarted)
+        viewModelScope.launchFinishing(
+            unfinished = Outcome.Failure(AppError.Unknown("Deleting the account did not finish")),
+            work = { repository.deleteAccount() },
+        ) { outcome ->
+            dispatchResult(ProfileResult.DeleteFinished(error = outcome.errorOrNull()))
+            if (outcome is Outcome.Success) postEffect(ProfileEffect.AccountDeleted)
         }
     }
 }

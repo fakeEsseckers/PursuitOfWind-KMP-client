@@ -9,11 +9,15 @@ import io.github.esseckers.pursuitofwind.engine.model.Bearing
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import kotlin.time.Duration
 
-/** What the map shows, as cached right now: every spot riders added, the ones the rider follows, and who the rider is. */
+/**
+ * What the map shows, as cached right now: every spot riders added, the ones the rider follows, who the rider is and the
+ * longest drive of their profile ([maxDrive], null while no profile is cached), which a new spot's default drive is capped at.
+ */
 internal data class SpotMapSnapshotEntity(
     val catalog: Cached<List<Spot>>,
     val mySpots: List<MySpot>,
     val userId: String?,
+    val maxDrive: Duration? = null,
 )
 
 /** A spot the rider adds: its [name], where it is, where its [water] lies from there, and the [drive] to follow it with. */

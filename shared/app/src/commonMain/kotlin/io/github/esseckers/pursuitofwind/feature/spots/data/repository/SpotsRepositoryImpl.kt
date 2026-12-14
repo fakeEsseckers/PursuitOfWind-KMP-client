@@ -10,10 +10,13 @@ import io.github.esseckers.pursuitofwind.data.model.valueOrNull
 import io.github.esseckers.pursuitofwind.data.repository.AccountRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
+import io.github.esseckers.pursuitofwind.feature.spots.domain.entity.RefreshResultEntity
 import io.github.esseckers.pursuitofwind.feature.spots.domain.entity.SpotSettingsEntity
 import io.github.esseckers.pursuitofwind.feature.spots.domain.entity.SpotsSnapshotEntity
 import io.github.esseckers.pursuitofwind.feature.spots.domain.repository.SpotsRepository
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -32,9 +35,14 @@ internal class SpotsRepositoryImpl(
     /** One write at a time, in the order asked for: the lock is fair, and a write takes it before it suspends. */
     private val writes = Mutex()
 
-    override val snapshot: Flow<SpotsSnapshotEntity> = combine(shared.mySpots, account.userId, ::SpotsSnapshotEntity)
+    override val snapshot: Flow<SpotsSnapshotEntity> = combine(shared.mySpots, account.userId, shared.catalog, ::SpotsSnapshotEntity)
 
-    override suspend fun refresh(): AppError? = shared.refreshMySpots().errorOrNull()
+    override suspend fun refresh(asked: Boolean): RefreshResultEntity =
+        coroutineScope {
+            val catalog = async { if (asked) shared.refreshCatalog() else shared.refreshCatalogIfStale() }
+            val mine = shared.refreshMySpots()
+            RefreshResultEntity(spots = mine.errorOrNull(), catalog = catalog.await().errorOrNull())
+        }
 
     override suspend fun save(
         spotId: SpotId,

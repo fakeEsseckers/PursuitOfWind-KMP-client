@@ -8,8 +8,10 @@ import io.github.esseckers.pursuitofwind.core.map.MapLibreSpotMap
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.platform.BackgroundRefreshScheduler
 import io.github.esseckers.pursuitofwind.core.platform.IosBackgroundRefreshScheduler
+import io.github.esseckers.pursuitofwind.core.platform.IosLocationPermission
 import io.github.esseckers.pursuitofwind.core.platform.IosShareLauncher
 import io.github.esseckers.pursuitofwind.core.platform.IosTextClipboard
+import io.github.esseckers.pursuitofwind.core.platform.LocationPermission
 import io.github.esseckers.pursuitofwind.core.platform.NoPushToken
 import io.github.esseckers.pursuitofwind.core.platform.PushTokenSource
 import io.github.esseckers.pursuitofwind.core.platform.ShareLauncher
@@ -26,7 +28,8 @@ import platform.UIKit.UIViewController
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 fun MainViewController(): UIViewController {
     startKoinOnce(
-        // Set per build with API_BASE_URL in Configuration/Config.xcconfig; empty runs the in-app fake backend.
+        // Set per build with API_BASE_URL in Configuration/Config.xcconfig (Config.local.xcconfig). The build stops earlier
+        // when it is empty; Environment.of is the backstop and throws at start for a missing or blank address.
         environment = Environment.of(NSBundle.mainBundle.objectForInfoDictionaryKey(API_BASE_URL_KEY) as? String),
         platform =
             module {
@@ -34,6 +37,7 @@ fun MainViewController(): UIViewController {
                 single<AppLocale> { IosAppLocale() }
                 single<SpotMap> { MapLibreSpotMap() }
                 single<TextClipboard> { IosTextClipboard() }
+                single<LocationPermission> { IosLocationPermission() }
                 single<BackgroundRefreshScheduler> { IosBackgroundRefreshScheduler() }
                 single<PushTokenSource> { NoPushToken }
             },

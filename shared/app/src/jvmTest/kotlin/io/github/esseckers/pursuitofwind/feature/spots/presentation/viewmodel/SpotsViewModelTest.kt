@@ -6,6 +6,12 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
+import io.github.esseckers.pursuitofwind.core.location.MyLocationNotice
+import io.github.esseckers.pursuitofwind.core.location.ScriptedPermission
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
+import io.github.esseckers.pursuitofwind.core.map.MyPositionUi
+import io.github.esseckers.pursuitofwind.core.platform.LocationPermission
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.error_network
 import io.github.esseckers.pursuitofwind.core.ui.Step
@@ -59,6 +65,7 @@ class SpotsViewModelTest {
     private val server get() = koin.get<FakePursuitOfWindServer>()
     private val spots get() = koin.get<SpotRepository>()
     private val viewModels = ViewModelStore()
+    private val permission get() = koin.get<LocationPermission>() as ScriptedPermission
     private val saltLagoon = SpotId("salt-lagoon")
 
     @BeforeTest
@@ -76,11 +83,16 @@ class SpotsViewModelTest {
     }
 
     private fun viewModel(): SpotsViewModel =
-        ViewModelProvider.create(viewModels, viewModelFactory { initializer { SpotsViewModel(repository = koin.get()) } })[
+        ViewModelProvider.create(
+            viewModels,
+            viewModelFactory { initializer { SpotsViewModel(repository = koin.get(), myLocation = koin.get()) } },
+        )[
             SpotsViewModel::class,
         ]
 
     private suspend fun following() {
+        // The catalog is cached whole before the tab opens, so its first state has every spot and opening fetches nothing.
+        spots.refreshCatalog().value()
         spots.follow(NORDSTRAND, 2.hours, favorite = true).value()
         spots.follow(saltLagoon, 160.minutes, favorite = false).value()
     }
@@ -101,6 +113,108 @@ class SpotsViewModelTest {
 
                 assertEquals(listOf("Nordstrand Bay", "Salt Lagoon"), ready.spots().map { it.name })
                 assertEquals(listOf(true, false), ready.spots().map { it.favorite })
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `the map shows every spot of the catalog and the followed ones stand out`() =
+        runTest(dispatcher) {
+            following()
+
+            viewModel().state.test(timeout = TURBINE_TIMEOUT) {
+                // The followed spots are cached first; the rest of the catalog follows its own refresh.
+                val ready =
+                    awaitState {
+                        it.map
+                            ?.markers
+                            .orEmpty()
+                            .size > 2 && it.inputs.refresh.finished && !it.isRefreshing
+                    }
+                val catalog = spots.catalog.first().value
+
+                val markers = checkNotNull(ready.map).markers
+                assertEquals(CatalogView.MAP, ready.view)
+                assertEquals(catalog.map { it.id }.toSet(), markers.map { it.id }.toSet())
+                assertEquals(setOf(NORDSTRAND, saltLagoon), markers.filter { it.followed }.map { it.id }.toSet())
+                assertEquals(true, catalog.size > 2)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `the rider switches between the map and the list and a base map that fails shows the list`() =
+        runTest(dispatcher) {
+            following()
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.map != null && it.inputs.refresh.finished && !it.isRefreshing }
+                viewModel.onIntent(SpotsIntent.Show(CatalogView.LIST))
+                assertEquals(CatalogView.LIST, awaitState { it.view == CatalogView.LIST }.view)
+                viewModel.onIntent(SpotsIntent.Show(CatalogView.MAP))
+                awaitState { it.view == CatalogView.MAP }
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a base map that did not load before a choice shows the list and a retry loads it again`() =
+        runTest(dispatcher) {
+            following()
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.map != null && it.inputs.refresh.finished && !it.isRefreshing }
+                viewModel.onIntent(SpotsIntent.BaseMap(loaded = false))
+                val failed = awaitState { it.baseMapFailed }
+                assertEquals(CatalogView.LIST, failed.view)
+
+                viewModel.onIntent(SpotsIntent.Show(CatalogView.MAP))
+                viewModel.onIntent(SpotsIntent.RetryBaseMap)
+                val retried = awaitState { it.map?.attempt == 1 }
+                assertEquals(CatalogView.MAP, retried.view)
+                assertEquals(false, retried.baseMapFailed)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a spot the rider does not follow is on the map and its tap opens its screen`() =
+        runTest(dispatcher) {
+            following()
+            val viewModel = viewModel()
+            val notFollowed = SpotId("lake-weiss")
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                val marker = checkNotNull(awaitSettled().map).markers.single { it.id == notFollowed }
+
+                assertEquals(false, marker.followed)
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
+                viewModel.onIntent(SpotsIntent.OpenSpot(notFollowed))
+
+                assertEquals(SpotsEffect.OpenSpot(notFollowed), awaitItem())
+            }
+        }
+
+    @Test
+    fun `opening the tab does not fetch a catalog that is fresh and a pull does`() =
+        runTest(dispatcher) {
+            following()
+            val fetchedAt = spots.catalog.first().updatedAt
+            clock.advanceBy(2.minutes)
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitSettled()
+                assertEquals(fetchedAt, spots.catalog.first().updatedAt)
+
+                viewModel.onIntent(SpotsIntent.Refresh)
+                awaitState { it.inputs.refresh.refreshing }
+                awaitState { it.inputs.refresh.finished && !it.isRefreshing }
+                assertEquals(fetchedAt?.plus(2.minutes), spots.catalog.first().updatedAt)
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -393,9 +507,199 @@ class SpotsViewModelTest {
 
     private fun SpotsState.salt(): MySpotUi = spots().single { it.id == saltLagoon }
 
-    /** The list after the first refresh, with nothing waiting to be saved. */
+    /**
+     * The list after the first refresh, with nothing waiting to be saved, and the map made from the catalog the test
+     * cached first: no state from before it is left in the queue to be taken for a later one.
+     */
+    @Test
+    fun `a map that opens with the position allowed shows the rider and goes to them`() =
+        runTest(dispatcher) {
+            permission.allowed = true
+
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                val located = awaitState { it.map?.position == MyPositionUi(shown = true, centering = true) }
+
+                assertEquals(null, located.locationNotice)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(0, permission.requests)
+        }
+
+    @Test
+    fun `a map that opens before the rider was ever asked asks and goes to them when they allow it`() =
+        runTest(dispatcher) {
+            permission.answer = true
+
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.map?.position == MyPositionUi(shown = true, centering = true) }
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(1, permission.requests)
+        }
+
+    @Test
+    fun `a map that opens after a refusal opens as it always did and never asks again`() =
+        runTest(dispatcher) {
+            permission.answer = false
+            val first = viewModel()
+            first.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.inputs.location.opened }
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModels.clear()
+
+            val second = viewModel()
+            second.state.test(timeout = TURBINE_TIMEOUT) {
+                val opened = awaitState { it.inputs.location.opened && it.map != null }
+
+                assertEquals(MyPositionUi(), opened.map?.position)
+                assertEquals(null, opened.locationNotice)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(1, permission.requests)
+        }
+
+    @Test
+    fun `the button asks the rider and goes to them when they allow it`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.inputs.location.opened }
+                permission.answer = true
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.Tap))
+                val tapped = awaitState { it.map?.position == MyPositionUi(shown = true, centering = true, byRider = true) }
+                assertEquals(null, tapped.locationNotice)
+
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.Centered(found = true)))
+                awaitState { it.map?.position == MyPositionUi(shown = true, centering = false) }
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a refusal after the button says the position is off and the settings button opens the settings`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.inputs.location.opened && it.map != null }
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.Tap))
+                val refused = awaitState { it.locationNotice == MyLocationNotice.PERMISSION_OFF }
+                assertEquals(MyPositionUi(), refused.map?.position)
+
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.OpenSettings))
+                awaitState { it.locationNotice == null }
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(1, permission.settingsOpened)
+        }
+
+    @Test
+    fun `the button with no position says so and moves nothing`() =
+        runTest(dispatcher) {
+            permission.allowed = true
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.map?.position?.centering == true }
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.Centered(found = true)))
+                awaitState { it.map?.position?.centering == false }
+
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.Tap))
+                awaitState { it.map?.position?.centering == true }
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.Centered(found = false)))
+                val none = awaitState { it.locationNotice == MyLocationNotice.NO_POSITION }
+
+                assertEquals(MyPositionUi(shown = true, centering = false), none.map?.position)
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.DismissNotice))
+                awaitState { it.locationNotice == null }
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a rider with no spot sees the catalog on the map, can switch to the empty list, and the question comes with the map`() =
+        runTest(dispatcher) {
+            permission.answer = true
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                val onMap = awaitState { it.content == Content.Empty && it.showsMap && it.inputs.refresh.finished && !it.isRefreshing }
+                val catalog = spots.catalog.first().value
+
+                assertEquals(CatalogView.MAP, onMap.view)
+                assertEquals(catalog.map { it.id }.toSet(), checkNotNull(onMap.map).markers.map { it.id }.toSet())
+                assertEquals(true, onMap.map.markers.none { it.followed })
+                assertEquals(true, onMap.showSwitch)
+                awaitState { it.inputs.location.opened }
+
+                viewModel.onIntent(SpotsIntent.Show(CatalogView.LIST))
+                val list = awaitState { it.view == CatalogView.LIST }
+                assertEquals(Content.Empty, list.content)
+                assertEquals(true, list.showSwitch)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(1, permission.requests)
+        }
+
+    @Test
+    fun `a rider with no spot who has no base map gets the empty list`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.showsMap }
+                viewModel.onIntent(SpotsIntent.BaseMap(loaded = false))
+                val list = awaitState { it.view == CatalogView.LIST }
+                assertEquals(Content.Empty, list.content)
+                assertEquals(true, list.baseMapFailed)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `the question waits while the map is not showing and comes up when the rider switches to it`() =
+        runTest(dispatcher) {
+            permission.answer = true
+            val viewModel = viewModel()
+            viewModel.onIntent(SpotsIntent.Show(CatalogView.LIST))
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.map != null && it.view == CatalogView.LIST }
+                assertEquals(0, permission.requests)
+
+                viewModel.onIntent(SpotsIntent.Show(CatalogView.MAP))
+                awaitState { it.inputs.location.opened && it.map?.position?.shown == true }
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(1, permission.requests)
+        }
+
+    @Test
+    fun `coming back from the settings with the position allowed shows the rider and clears the refusal`() =
+        runTest(dispatcher) {
+            permission.answer = false
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.inputs.location.opened }
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.Tap))
+                awaitState { it.locationNotice == MyLocationNotice.PERMISSION_OFF }
+
+                permission.allowed = true
+                viewModel.onIntent(SpotsIntent.Location(MyLocationIntent.Resumed))
+                val back = awaitState { it.locationNotice == null && it.map?.position?.shown == true }
+
+                assertEquals(MyPositionUi(shown = true, centering = false), back.map?.position)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
     private suspend fun ReceiveTurbine<SpotsState>.awaitSettled(): SpotsState =
-        awaitState { it.inputs.refresh.finished && !it.isRefreshing && it.content is Content.Ready }
+        awaitState {
+            it.inputs.refresh.finished && it.inputs.location.opened && !it.isRefreshing && it.content is Content.Ready && it.map
+                ?.markers
+                .orEmpty()
+                .size > 2
+        }
 
     private suspend fun ReceiveTurbine<SpotsState>.awaitState(predicate: (SpotsState) -> Boolean): SpotsState {
         while (true) {

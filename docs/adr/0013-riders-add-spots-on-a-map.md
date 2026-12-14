@@ -34,3 +34,18 @@ A spot's sectors decide its verdicts: the same wind is GO on one shore and dange
 - Negative: placing a spot needs to see the map. Screen readers hear the map and can pick its spots, but cannot drop a pin or point at the water.
 - Negative: MapLibre Compose is before 1.0 and its iOS support is in beta, so its version is pinned and upgrades need its upgrade notes.
 - Revisit when: the catalog grows past what the app can load at once (then the server searches and sorts by distance), or riders ask for spots with water on several sides.
+
+## Update: the way to the map (2026-12-13)
+
+- The spot picker no longer carries a line of text and a wide button for adding a spot. One small floating "Add a spot" button sits at the bottom right in the list, on the map and in an empty catalog; it opens the same map screen, and it moves above "Done" when the two do not fit side by side.
+- The spot picker and the Spots tab show the catalog on the map first, with a "Map / List" switch (`CatalogView` and `CatalogViewSwitch` in `core/map`, which both screens share without importing each other). On the tab the map holds every spot of the catalog, the ones the rider follows in another colour, and a tap on any spot opens its screen; a rider who follows no spot gets the same map, and the switch leads to the list's empty state. Without a base map (no connection) the tab shows the list by itself until the rider chooses the map.
+
+## Update: the rider's position (2026-12-13)
+
+The "my location" tap and the drive-time suggestion named under "The map" were not built then. The position on the map, and when the app asks for it, are in [ADR 0016](0016-the-riders-position-on-the-map.md); the drive-time suggestion is still not built.
+
+## Update: the map on a spot, and "Add to mine" (2026-12-13)
+
+- The map has a third way to open besides adding a spot and changing one: on a particular spot (`SpotMap(showing = id)`). The camera starts on the spot and it is chosen as if its marker had been tapped, with the drive the rider already has to it if they follow it; following it from there is the same "Add to my spots" as for any tapped spot.
+- The Spots tab's map opens the screen of any spot of the catalog, so a spot's screen now works for spots the rider does not follow. It shows the forecast, judged with the usual drive, and a floating "Add to mine" that follows the spot as a favorite with that drive (the same `favorite` value the picker gives a new spot) through `SpotRepository.follow`. A spot in neither list is looked up once in the catalog (when the cached catalog is stale) and otherwise reads "Spot not found".
+

@@ -8,9 +8,14 @@ import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
-/** The map of spots: its repository over the shared data layer, and its ViewModel, which takes the spot to change, if any. */
+/**
+ * The map of spots: its repository over the shared data layer, and its ViewModel, which takes the spot to change and the
+ * spot to show, if any.
+ */
 internal val spotMapModule: Module =
     module {
-        factory<SpotMapRepository> { SpotMapRepositoryImpl(get(), get()) }
-        viewModel { (editing: SpotId?) -> SpotMapViewModel(repository = get(), deviceZone = get(), editing = editing) }
+        factory<SpotMapRepository> { SpotMapRepositoryImpl(get(), get(), get()) }
+        viewModel { (editing: SpotId?, showing: SpotId?) ->
+            SpotMapViewModel(repository = get(), deviceZone = get(), editing = editing, showing = showing, myLocation = get())
+        }
     }

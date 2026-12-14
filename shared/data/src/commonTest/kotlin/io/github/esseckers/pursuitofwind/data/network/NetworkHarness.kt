@@ -2,6 +2,8 @@ package io.github.esseckers.pursuitofwind.data.network
 
 import io.github.esseckers.pursuitofwind.contract.PlatformDto
 import io.github.esseckers.pursuitofwind.data.auth.InMemorySecureTokenStore
+import io.github.esseckers.pursuitofwind.data.auth.InstallationIdSource
+import io.github.esseckers.pursuitofwind.data.auth.RandomInstallationIdSource
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
 import io.github.esseckers.pursuitofwind.data.fake.Seed
@@ -13,6 +15,7 @@ import io.github.esseckers.pursuitofwind.data.internal.network.RetryPolicy
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.plugin
+import io.ktor.http.content.TextContent
 import io.ktor.http.encodedPath
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -25,23 +28,26 @@ internal fun TestScope.fakeServer(
 
 /**
  * The network half of the data layer as the app wires it: one device (its own token store) talking to [engine].
- * [authPaths] records every call of the auth client, [apiSends] every attempt of the API client including retries.
+ * [authPaths] and [authBodies] record every call of the auth client, [apiSends] every attempt of the API client including retries.
  */
 internal class NetworkHarness(
     engine: HttpClientEngine,
     baseUrl: String = FakePursuitOfWindServer.BASE_URL,
+    installationIds: InstallationIdSource = RandomInstallationIdSource,
     onSignedIn: suspend (userId: String, newUser: Boolean) -> Unit = { _, _ -> },
 ) {
     val tokens = InMemorySecureTokenStore()
     val authPaths = mutableListOf<String>()
+    val authBodies = mutableListOf<String>()
     val apiSends = mutableListOf<String>()
     val clients: HttpClients = HttpClients(engine, baseUrl, RetryPolicy.Deterministic) { session }
-    val session = AuthSession({ clients.auth }, tokens, PlatformDto.ANDROID, onSignedIn)
+    val session = AuthSession({ clients.auth }, tokens, PlatformDto.ANDROID, installationIds, onSignedIn)
     val api = PursuitOfWindApi(clients.api)
 
     init {
         clients.auth.plugin(HttpSend).intercept { request ->
             authPaths += request.url.encodedPath
+            authBodies += (request.body as? TextContent)?.text.orEmpty()
             execute(request)
         }
         clients.api.plugin(HttpSend).intercept { request ->

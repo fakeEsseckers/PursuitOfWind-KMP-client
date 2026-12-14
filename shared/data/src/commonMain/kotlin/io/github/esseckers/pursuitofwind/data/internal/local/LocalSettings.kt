@@ -35,7 +35,8 @@ internal data class StoredProfile(
 
 /**
  * Small values in DataStore Preferences: the rider's profile, the id of the user the cache belongs to, the app's
- * language, whether the rider asked to be told about new session windows, and the windows already announced.
+ * language, whether the app asked for the rider's location, whether the rider asked to be told about new session
+ * windows, and the windows already announced.
  */
 internal class LocalSettings(
     private val store: DataStore<Preferences>,
@@ -87,6 +88,21 @@ internal class LocalSettings(
         }
     }
 
+    /**
+     * Records that the app asked the rider for their location, and says whether this was the first time: the question
+     * is asked once, ever, so a refusal is not asked again. Read and written in one edit, so two screens opening at
+     * once cannot both ask. A device choice, kept when another user's data replaces the cache.
+     */
+    suspend fun claimLocationAsk(): Boolean =
+        storage {
+            var first = false
+            store.edit { preferences ->
+                first = preferences[LOCATION_ASKED] != true
+                preferences[LOCATION_ASKED] = true
+            }
+            first
+        }
+
     suspend fun saveWindowAlerts(enabled: Boolean) {
         storage { store.edit { preferences -> preferences[WINDOW_ALERTS] = enabled } }
     }
@@ -115,6 +131,21 @@ internal class LocalSettings(
         }
     }
 
+    /**
+     * Drops what belongs to the account that was deleted: the profile, the announced windows and the owner of the
+     * cache, and turns "tell me about new windows" off. The alerts go off first, since they are what can still act for
+     * the user. The language and the location question stay: they are the phone's.
+     */
+    suspend fun forgetUser() {
+        storage {
+            store.edit { preferences ->
+                preferences[WINDOW_ALERTS] = false
+                USER_KEYS.forEach { preferences.remove(it) }
+                preferences.remove(CACHE_OWNER)
+            }
+        }
+    }
+
     /** Stops the store, so another one can open the same file (when the Koin graph is closed and started again). */
     override fun close() {
         scope?.cancel()
@@ -126,9 +157,13 @@ internal class LocalSettings(
         private val CACHE_OWNER = stringPreferencesKey("cache_owner")
         private val LANGUAGE = stringPreferencesKey("language")
         private val WINDOW_ALERTS = booleanPreferencesKey("window_alerts")
+        private val LOCATION_ASKED = booleanPreferencesKey("location_asked")
         private val NOTIFIED_WINDOWS = stringPreferencesKey("notified_windows")
 
-        /** What belongs to the user, dropped for a new owner; the language, the alerts choice and the owner are the device's. */
+        /**
+         * What belongs to the user, dropped for a new owner; the language, the alerts choice, the location question and
+         * the owner are the device's.
+         */
         private val USER_KEYS = listOf(PROFILE, PROFILE_UPDATED_AT, NOTIFIED_WINDOWS)
 
         /**

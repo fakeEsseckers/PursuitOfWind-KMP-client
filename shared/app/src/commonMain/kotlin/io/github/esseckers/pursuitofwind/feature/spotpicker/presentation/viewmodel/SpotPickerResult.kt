@@ -1,10 +1,11 @@
 package io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.viewmodel
 
+import io.github.esseckers.pursuitofwind.core.location.MyLocationResult
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.core.ui.Step
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotpicker.domain.entity.SpotPickerSnapshotEntity
-import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.PickerView
 
 /** What happened, as the reducer sees it. */
 internal sealed interface SpotPickerResult {
@@ -34,10 +35,15 @@ internal sealed interface SpotPickerResult {
         val error: AppError?,
     ) : SpotPickerResult
 
+    /** The rider's own position on the map: asked for, answered, centered on. */
+    data class Location(
+        val result: MyLocationResult,
+    ) : SpotPickerResult
+
     /** What happened on the map side of the picker. */
     sealed interface MapChange : SpotPickerResult {
         data class ViewChosen(
-            val view: PickerView,
+            val view: CatalogView,
         ) : MapChange
 
         /** [spotId] picked on the map, or none. */

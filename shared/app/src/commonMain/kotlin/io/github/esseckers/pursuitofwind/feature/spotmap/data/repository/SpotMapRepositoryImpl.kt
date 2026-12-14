@@ -4,6 +4,7 @@ import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Outcome
 import io.github.esseckers.pursuitofwind.data.model.errorOrNull
 import io.github.esseckers.pursuitofwind.data.repository.AccountRepository
+import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotmap.domain.entity.AddedSpotEntity
@@ -24,13 +25,16 @@ import kotlin.time.Duration
 internal class SpotMapRepositoryImpl(
     private val spots: SpotRepository,
     account: AccountRepository,
+    profiles: ProfileRepository,
 ) : SpotMapRepository {
+    // One snapshot with the profile in it: nothing is shown before the longest drive is known, or known to be missing.
     override val snapshot: Flow<SpotMapSnapshotEntity> =
         combine(
             spots.catalog,
             spots.mySpots,
             account.userId,
-        ) { catalog, mine, userId -> SpotMapSnapshotEntity(catalog, mine.value, userId) }
+            profiles.profile,
+        ) { catalog, mine, userId, profile -> SpotMapSnapshotEntity(catalog, mine.value, userId, profile.value?.rider?.maxDrive) }
 
     override suspend fun refresh(): AppError? =
         coroutineScope {

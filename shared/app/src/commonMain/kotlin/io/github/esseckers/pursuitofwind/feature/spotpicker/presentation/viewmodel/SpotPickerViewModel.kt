@@ -2,6 +2,8 @@ package io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.viewmo
 
 import androidx.lifecycle.viewModelScope
 import io.github.esseckers.pursuitofwind.core.launchFinishing
+import io.github.esseckers.pursuitofwind.core.location.MyLocation
+import io.github.esseckers.pursuitofwind.core.location.MyLocationDriver
 import io.github.esseckers.pursuitofwind.core.mvi.MviViewModel
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
@@ -10,20 +12,37 @@ import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.S
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerIntent
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerState
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.transform
 
 /**
  * The spot picker in MVI. While it is shown, the cached catalog and followed spots come in as results; the first time
  * it shows, it fetches both, so a new rider sees the whole catalog. Choices stay a draft until
- * [SpotPickerIntent.Done], which saves what changed and finishes with [SpotPickerEffect.Finished]. A failed refresh or
- * save is part of the state. Coordinates the rider copies go out as [SpotPickerEffect.CopyCoordinates].
+ * [SpotPickerIntent.Done], which saves what changed and finishes with [SpotPickerEffect.Finished]; it does nothing
+ * until a spot is chosen. A failed refresh or
+ * save is part of the state. Coordinates the rider copies go out as [SpotPickerEffect.CopyCoordinates]. The "My
+ * location" button, and the camera going to the rider when the picker opens, follow the rules of [MyLocation].
  */
 internal class SpotPickerViewModel(
     private val repository: SpotPickerRepository,
+    myLocation: MyLocation,
 ) : MviViewModel<SpotPickerState, SpotPickerIntent, SpotPickerResult, SpotPickerEffect>(SpotPickerState(), SpotPickerReducer) {
+    private val location =
+        MyLocationDriver(
+            myLocation,
+            viewModelScope,
+            current = { currentState.inputs.location },
+        ) { dispatchResult(SpotPickerResult.Location(it)) }
+
     override fun onIntent(intent: SpotPickerIntent) {
         when (intent) {
+            is SpotPickerIntent.Location -> {
+                location.handle(intent.intent)
+            }
+
             is SpotPickerIntent.Toggle -> {
                 dispatchResult(SpotPickerResult.Toggled(intent.spotId))
             }
@@ -34,7 +53,7 @@ internal class SpotPickerViewModel(
 
             SpotPickerIntent.Refresh -> {
                 dispatchResult(SpotPickerResult.MapChange.BaseMapRetried)
-                refresh()
+                refresh(asked = true)
             }
 
             SpotPickerIntent.Done -> {
@@ -68,20 +87,24 @@ internal class SpotPickerViewModel(
     }
 
     override fun bind(): Flow<SpotPickerResult> =
-        repository.snapshot
-            .map<_, SpotPickerResult> { SpotPickerResult.DataChanged(it) }
-            .onStart { if (!currentState.inputs.refresh.finished) refresh() }
+        merge(
+            repository.snapshot
+                .map<_, SpotPickerResult> { SpotPickerResult.DataChanged(it) }
+                .onStart { if (!currentState.inputs.refresh.finished) refresh(asked = false) },
+            // The one-time question comes up when the map does (also when the rider switches to it), not over a list.
+            select { it.showsMap }.filter { it }.transform<Boolean, SpotPickerResult> { location.opened() },
+        )
 
     /**
      * One refresh at a time; a tap while one runs joins it, and none starts while saving. A refresh already running when
      * the rider saves cannot undo the save: the data layer writes the followed spots one change at a time.
      */
-    private fun refresh() {
+    private fun refresh(asked: Boolean) {
         if (currentState.inputs.refresh.refreshing || currentState.saving) return
         dispatchResult(SpotPickerResult.RefreshStarted)
         viewModelScope.launchFinishing(
             unfinished = AppError.Unknown("Refresh did not finish"),
-            work = { repository.refresh() },
+            work = { repository.refresh(asked) },
         ) { error -> dispatchResult(SpotPickerResult.RefreshFinished(error)) }
     }
 
@@ -90,9 +113,12 @@ internal class SpotPickerViewModel(
         spots.firstOrNull { it.id == spotId }?.let { postEffect(SpotPickerEffect.CopyCoordinates(it.coordinates)) }
     }
 
-    /** Saves what changed, then finishes; with nothing changed, finishes at once. One save at a time. */
+    /**
+     * Saves what changed, then finishes; with nothing changed, finishes at once. One save at a time. With no spot chosen
+     * there is nothing to finish with: the picker is not left this way.
+     */
     private fun done() {
-        if (currentState.saving) return
+        if (currentState.saving || !currentState.showDone) return
         val changes = currentState.changes
         if (changes.isEmpty()) {
             postEffect(SpotPickerEffect.Finished)

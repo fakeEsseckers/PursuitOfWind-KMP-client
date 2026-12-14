@@ -122,23 +122,20 @@
     </plurals>
     <string name="drive_hours_minutes">%1$d h %2$d min drive</string>
     <string name="drive_minutes">%1$d min drive</string>
-    <string name="spot_missing_title">Not one of your spots</string>
-    <string name="spot_missing_body">Follow this spot, with your drive time, to see its forecast.</string>
+    <string name="spot_missing_title">Spot not found</string>
+    <string name="spot_missing_body">This spot is not in the catalog.</string>
     <string name="spot_no_forecast">There’s no forecast for this spot yet. Try again in a moment.</string>
-    <string name="chart_title">Hour by hour</string>
     <string name="chart_now">Now</string>
-    <string name="chart_legend">Bars: mean wind. Ticks: gusts. Band: range of the weather models. Shaded: dark.</string>
+    <string name="chart_legend">Bars: mean wind. Ticks: gusts. Band: weather models. Shaded: dark. Highlight: your session.</string>
     <string name="chart_hour">%1$s %2$s: %3$d %4$s, gusts %5$d %4$s, wind %6$s, %7$s</string>
     <string name="chart_show_details">Show details</string>
-    <string name="details_wind">%1$s, gusts %2$s</string>
-    <string name="details_direction">Wind %1$s, %2$d°</string>
-    <string name="details_models">Models: %1$s</string>
+    <string name="chart_window_session">in your session</string>
+    <string name="chart_window_short">window too short</string>
+    <string name="spot_add">Add to mine</string>
+    <string name="spot_preview_description">Map of %1$s</string>
+    <string name="spot_preview_open">Open the map</string>
+    <string name="details_wind">%1$s, gusts %2$s, wind %3$s</string>
     <string name="details_temperature">%1$d °C</string>
-    <string name="details_all_good">Everything fits this hour.</string>
-    <string name="windows_title">Windows</string>
-    <string name="windows_none">No window worth the drive in this forecast.</string>
-    <string name="window_show">Show on the chart</string>
-    <string name="window_day_time">%1$s, %2$s</string>
 
     <!-- Where the wind comes from -->
     <string name="compass_n_long">from the north</string>
@@ -170,11 +167,11 @@
     <string name="action_continue">Continue</string>
     <string name="action_save">Save</string>
     <string name="action_done">Done</string>
-    <string name="action_skip">Skip for now</string>
     <string name="state_expanded">Expanded</string>
     <string name="state_collapsed">Collapsed</string>
 
     <!-- Welcome -->
+    <string name="welcome_tagline_solo">Know when to go.</string>
     <string name="welcome_tagline">Know when to go. Know who’s driving.</string>
     <string name="welcome_point_decision">A clear GO or NO-GO for your spots, today and the next two days</string>
     <string name="welcome_point_kite">The window, the kite to take and when to leave</string>
@@ -231,6 +228,15 @@
     <string name="profile_fix_fields">Check the fields marked above.</string>
     <string name="profile_saved">Profile saved</string>
 
+    <!-- Deleting the account: a quiet button at the end of the Profile tab, and its dialog -->
+    <string name="profile_delete_account">Delete account</string>
+    <string name="profile_delete_title">Delete account?</string>
+    <string name="profile_delete_body">Your profile, your spots list and notification settings will be deleted for good. Spots you added to the catalog stay for other riders, and you won’t be able to edit them.</string>
+    <string name="profile_delete_crew">You will leave your crews, and the rides you offer will be cancelled.</string>
+    <string name="profile_delete_failed">Couldn’t delete the account. Try again later.</string>
+    <string name="profile_delete_running">Deleting…</string>
+    <string name="action_delete">Delete</string>
+
     <!-- Being told about a new session window while the app is closed -->
     <string name="profile_alerts">Notifications</string>
     <string name="profile_alerts_switch">Tell me about a new window worth the drive</string>
@@ -251,8 +257,7 @@
     <string name="spots_loading">Loading the spots</string>
     <string name="spots_error_title">Couldn’t load the spots</string>
     <string name="spots_empty_title">No spots yet</string>
-    <string name="spots_empty_body">Nobody has added a spot yet. Add yours on the map.</string>
-    <string name="spots_not_listed">Your spot is not here? Add it on the map.</string>
+    <string name="spots_empty_body">Nobody has added a spot yet. Tap the Add a spot button to add yours on the map.</string>
     <string name="spots_open_map">Add a spot</string>
     <string name="spots_view_list">List</string>
     <string name="spots_view_map">Map</string>
@@ -361,12 +366,16 @@
     <string name="offer_no_crew_title">No crew yet</string>
     <string name="offer_no_crew_body">Create a crew or join one on the Crew tab to offer rides.</string>
     <!-- The map of spots -->
+    <string name="action_my_location">My location</string>
+    <string name="my_location_off">Location access is turned off for this app in the phone’s settings.</string>
+    <string name="my_location_unavailable">Your position is not available. Check that location is turned on on the phone.</string>
     <string name="spot_map_title">Spots on the map</string>
     <string name="spot_map_title_edit">Change the spot</string>
     <string name="spot_map_loading">Loading the spots…</string>
     <string name="spot_map_offline">The map did not load. Check your connection.</string>
     <string name="spot_map_description">Map of spots</string>
     <string name="spot_map_select">Select %1$s</string>
+    <string name="spot_map_open">Open %1$s</string>
     <string name="spot_map_hint">Long-press the beach where you launch to add a spot, or tap a spot to add it to yours.</string>
     <string name="spot_map_tap_water">Now tap the water next to the pin, where you go in. That tells the app which winds are safe to ride here.</string>
     <string name="spot_map_legend_ride">Wind from the green side: you can ride</string>

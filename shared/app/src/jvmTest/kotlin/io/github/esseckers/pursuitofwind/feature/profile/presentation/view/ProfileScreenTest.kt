@@ -6,7 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -28,6 +31,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.ui.Step
@@ -40,6 +44,8 @@ import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.Prof
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.ProfileMode
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.ProfileState
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.preview.ProfilePreviewData
+import io.github.esseckers.pursuitofwind.feature.profile.presentation.viewmodel.ProfileReducer
+import io.github.esseckers.pursuitofwind.feature.profile.presentation.viewmodel.ProfileResult
 import io.github.esseckers.pursuitofwind.testing.PHONE_DENSITY
 import io.github.esseckers.pursuitofwind.testing.PHONE_SIZE
 import io.github.esseckers.pursuitofwind.testing.checkTexts
@@ -82,6 +88,7 @@ class ProfileScreenTest {
                         onIntent = { intents += it },
                         onBack = { backs++ },
                         alertsOffered = alertsOffered,
+                        deletionOffered = true,
                     )
                 }
             }
@@ -372,6 +379,208 @@ class ProfileScreenTest {
             val fit = checkTexts()
 
             assertTrue("Must be above your lowest wind" in fit.checked, "The bottom of the form was never measured: ${fit.checked}")
+            assertEquals(emptySet(), fit.cutOff)
+        }
+
+    /** The screen with the state moving as the view model would move it for the dialog's intents. */
+    private fun ComposeUiTest.showWithDialogLoop(from: ProfileState = ProfilePreviewData.saved) {
+        var state by mutableStateOf(from)
+        setContent {
+            PursuitOfWindTheme(darkTheme = false) {
+                ProfileScreen(
+                    state = state,
+                    mode = ProfileMode.TAB,
+                    onIntent = { intent ->
+                        intents += intent
+                        when (intent) {
+                            ProfileIntent.AskToDeleteAccount -> state = ProfileReducer.reduce(state, ProfileResult.DeleteAsked(false))
+                            ProfileIntent.DismissDeleteDialog -> state = ProfileReducer.reduce(state, ProfileResult.DeleteDismissed)
+                            else -> Unit
+                        }
+                    },
+                    deletionOffered = true,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `the tab ends with a quiet Delete account button that asks, and onboarding has none`() =
+        runComposeUiTest {
+            showWithDialogLoop()
+
+            onNodeWithTag("profile.delete")
+                .performScrollTo()
+                .assertIsDisplayed()
+                .assert(hasText("Delete account"))
+                .assertIsEnabled()
+            onNodeWithTag("profile.deleteDialog").assertDoesNotExist()
+            onNodeWithTag("profile.delete").performClick()
+
+            assertEquals(listOf<ProfileIntent>(ProfileIntent.AskToDeleteAccount), intents)
+        }
+
+    @Test
+    fun `onboarding has no way to delete an account`() =
+        runComposeUiTest {
+            show(ProfilePreviewData.empty, mode = ProfileMode.SET_UP)
+
+            onNodeWithTag("profile.save").performScrollTo()
+            onNodeWithTag("profile.delete").assertDoesNotExist()
+            onNodeWithText("Delete account").assertDoesNotExist()
+        }
+
+    @Test
+    fun `while deleting is switched off the tab has no Delete account and shows no dialog`() =
+        runComposeUiTest {
+            // Also what a caller gets that does not say whether to offer it.
+            setContent {
+                PursuitOfWindTheme(darkTheme = false) { ProfileScreen(ProfilePreviewData.deleteAsked, ProfileMode.TAB, onIntent = {}) }
+            }
+
+            onNodeWithTag("profile.save").performScrollTo().assertIsDisplayed()
+            onNodeWithTag("profile.delete").assertDoesNotExist()
+            onNodeWithText("Delete account").assertDoesNotExist()
+            onNodeWithTag("profile.deleteDialog").assertDoesNotExist()
+        }
+
+    @Test
+    fun `the dialog opens with what goes, cancel closes it and Delete sends the confirmation`() =
+        runComposeUiTest {
+            showWithDialogLoop()
+
+            onNodeWithTag("profile.delete").performScrollTo().performClick()
+            onNodeWithTag("profile.deleteDialog").assertIsDisplayed()
+            onNodeWithText("Delete account?").assertIsDisplayed()
+            onNodeWithTag("profile.deleteDialog.body")
+                .assert(
+                    hasText(
+                        "Your profile, your spots list and notification settings will be deleted for good. " +
+                            "Spots you added to the catalog stay for other riders, and you won’t be able to edit them.",
+                    ),
+                )
+            onNodeWithTag("profile.deleteDialog.crew").assertDoesNotExist()
+            onNodeWithTag("profile.deleteDialog.error").assertDoesNotExist()
+            onNodeWithTag("profile.deleteDialog.confirm").assert(hasText("Delete")).assertIsEnabled()
+
+            onNodeWithTag("profile.deleteDialog.cancel").assert(hasText("Cancel")).performClick()
+            onNodeWithTag("profile.deleteDialog").assertDoesNotExist()
+
+            onNodeWithTag("profile.delete").performScrollTo().performClick()
+            onNodeWithTag("profile.deleteDialog.confirm").performClick()
+            assertEquals(
+                listOf(
+                    ProfileIntent.AskToDeleteAccount,
+                    ProfileIntent.DismissDeleteDialog,
+                    ProfileIntent.AskToDeleteAccount,
+                    ProfileIntent.ConfirmDeleteAccount,
+                ),
+                intents,
+            )
+        }
+
+    @Test
+    fun `the dialog adds the crew sentence only when the state says so`() =
+        runComposeUiTest {
+            show(ProfilePreviewData.deleteAskedWithCrew)
+
+            onNodeWithTag("profile.deleteDialog.crew")
+                .assertIsDisplayed()
+                .assert(hasText("You will leave your crews, and the rides you offer will be cancelled."))
+        }
+
+    @Test
+    fun `while deleting the Delete button shows progress and nothing in the dialog can be pressed`() =
+        runComposeUiTest {
+            show(ProfilePreviewData.deleting)
+
+            onNodeWithTag("profile.deleteDialog.progress").assertIsDisplayed()
+            onNodeWithTag("profile.deleteDialog.confirm")
+                .assertIsNotEnabled()
+                .assert(hasContentDescription("Delete"))
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Deleting…"))
+            onNodeWithTag("profile.deleteDialog.cancel").assertIsNotEnabled()
+            onNodeWithTag("profile.deleteDialog.error").assertDoesNotExist()
+        }
+
+    @Test
+    fun `a failure shows in the dialog and the buttons are back`() =
+        runComposeUiTest {
+            show(ProfilePreviewData.deleteFailed)
+
+            onNodeWithTag("profile.deleteDialog.error")
+                .assertIsDisplayed()
+                .assert(hasText("Couldn’t delete the account. Try again later."))
+            onNodeWithTag("profile.deleteDialog.progress").assertDoesNotExist()
+            onNodeWithTag("profile.deleteDialog.confirm").assertIsEnabled().assert(hasText("Delete")).performClick()
+            onNodeWithTag("profile.deleteDialog.cancel").assertIsEnabled()
+            assertEquals(listOf<ProfileIntent>(ProfileIntent.ConfirmDeleteAccount), intents)
+        }
+
+    @Test
+    fun `Delete waits while a save is running`() =
+        runComposeUiTest {
+            show(ProfilePreviewData.deleteAsked.copy(saving = true))
+
+            onNodeWithTag("profile.deleteDialog.confirm").assertIsNotEnabled()
+            onNodeWithTag("profile.deleteDialog.cancel").assertIsEnabled()
+        }
+
+    @Test
+    fun `the button and the dialog speak Russian`() =
+        runComposeUiTest {
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            show(ProfilePreviewData.deleteFailed)
+
+            onNodeWithText("Удалить аккаунт?").assertIsDisplayed()
+            onNodeWithTag("profile.deleteDialog.body")
+                .assert(
+                    hasText(
+                        "Профиль, список твоих спотов и настройки уведомлений будут удалены навсегда. " +
+                            "Споты, которые ты добавил в каталог, останутся для других райдеров, но изменить их ты уже не сможешь.",
+                    ),
+                )
+            onNodeWithTag("profile.deleteDialog.error").assert(hasText("Не удалось удалить. Попробуй позже."))
+            onNodeWithTag("profile.deleteDialog.confirm").assert(hasText("Удалить"))
+            onNodeWithTag("profile.deleteDialog.cancel").assert(hasText("Отмена"))
+        }
+
+    @Test
+    fun `the Russian button names itself`() =
+        runComposeUiTest {
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            show(ProfilePreviewData.saved)
+
+            onNodeWithTag("profile.delete").performScrollTo().assert(hasText("Удалить аккаунт"))
+        }
+
+    @Test
+    fun `the dialog with every line fits at twice the font size on a phone`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(ProfilePreviewData.deleteAskedWithCrew, fontScale = 2f)
+
+            // The dialog is a root of its own, which checkTexts does not take; its texts are looked at one by one.
+            listOf("body", "crew", "confirm", "cancel").forEach { part ->
+                val node = onNodeWithTag("profile.deleteDialog.$part", useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode()
+                val layouts = mutableListOf<TextLayoutResult>()
+                node.config
+                    .getOrNull(SemanticsActions.GetTextLayoutResult)
+                    ?.action
+                    ?.invoke(layouts)
+                assertTrue(layouts.none { it.didOverflowHeight }, "$part is cut off")
+                assertTrue(node.boundsInRoot.left >= 0f && node.boundsInRoot.right <= 1080f, "$part leaves the screen")
+            }
+        }
+
+    @Test
+    fun `the button fits at twice the font size on a phone`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(ProfilePreviewData.saved, fontScale = 2f)
+            onNodeWithTag("profile.delete").performScrollTo()
+
+            val fit = checkTexts()
+
+            assertTrue("Delete account" in fit.checked, "The button was never measured: ${fit.checked}")
             assertEquals(emptySet(), fit.cutOff)
         }
 }

@@ -33,8 +33,12 @@ import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.compose.interaction.MapInteractions
 import org.maplibre.compose.layers.CircleLayer
 import org.maplibre.compose.layers.FeaturesClickHandler
+import org.maplibre.compose.layers.LocationIndicatorLayer
 import org.maplibre.compose.layers.SymbolLayer
+import org.maplibre.compose.location.LocationState
+import org.maplibre.compose.location.rememberLocationState
 import org.maplibre.compose.map.MapState
+import org.maplibre.compose.map.MapUiOptions
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.StyleLoadState
 import org.maplibre.compose.map.rememberMapState
@@ -53,9 +57,12 @@ import org.maplibre.spatialk.geojson.Position
 /**
  * [SpotMap] drawn by MapLibre with OpenFreeMap's vector tiles (OpenStreetMap data, free and without a key; MapLibre
  * shows the attribution). Bound on Android and iOS. The JVM runs tests only, and there MapLibre needs Java 25 and a
- * GPU, so tests bind a map of their own.
+ * GPU, so tests bind a map of their own. [previewOptions] are the options a preview draws with (no gestures or buttons
+ * come from them); Android passes the texture render mode, which only it has.
  */
-internal class MapLibreSpotMap : SpotMap {
+internal class MapLibreSpotMap(
+    private val previewOptions: MapUiOptions = MapUiOptions.None,
+) : SpotMap {
     @Composable
     override fun Show(
         map: SpotMapUi,
@@ -64,23 +71,27 @@ internal class MapLibreSpotMap : SpotMap {
         onTap: (GeoPoint) -> Unit,
         onSpot: (SpotId) -> Unit,
         onBaseMap: (loaded: Boolean) -> Unit,
+        onCentered: (found: Boolean) -> Unit,
         modifier: Modifier,
     ) {
         val currentMap by rememberUpdatedState(map)
         val currentOnSpot by rememberUpdatedState(onSpot)
         val reportBaseMap by rememberUpdatedState(onBaseMap)
         val colors = MapColors.current()
-        val interactions = rememberInteractions(onLongPress, onTap)
+        val interactions = if (map.preview) MapInteractions.None else rememberInteractions(onLongPress, onTap)
         // Another attempt starts the map over, which loads the base map again.
         key(map.attempt) {
+            // The device's own position, read only once the system has let the app (the screen decides: `position.shown`).
+            val location = rememberLocationState(enabled = map.position.shown)
             val state =
                 rememberMapState(
                     baseStyle = BaseStyle.Uri(STYLE_URL),
                     initialCameraPosition = CameraPosition(center = map.start.center.toPosition(), zoom = map.start.zoom),
                 ) {
-                    SpotLayers(currentMap, colors, currentOnSpot)
+                    SpotLayers(currentMap, colors, currentOnSpot, location)
                 }
             FitOnce(state, map.start.fit)
+            CenterOnRider(state, location, centering = map.position.centering, byRider = map.position.byRider, onCentered = onCentered)
             val loadState = state.style.loadState
             LaunchedEffect(loadState) {
                 when (loadState) {
@@ -95,8 +106,9 @@ internal class MapLibreSpotMap : SpotMap {
                 state = state,
                 viewportInsets = covered,
                 interactions = interactions,
+                uiOptions = if (map.preview) previewOptions else MapUiOptions.Standard,
                 overlay = {
-                    include(MapOverlay.Full)
+                    include(if (map.preview) MapOverlay.AttributionOnly else MapOverlay.Full)
                     Shore(currentMap, state, colors)
                 },
             )
@@ -194,13 +206,17 @@ private data class MapColors(
     }
 }
 
-/** The pin of the spot being placed under the catalog's markers, so a marker on top of the pin stays tappable. */
+/**
+ * The pin of the spot being placed under the catalog's markers, so a marker on top of the pin stays tappable, and the
+ * rider's position ([location]) when the screen shows it.
+ */
 @Composable
 @MaplibreComposable
 private fun SpotLayers(
     map: SpotMapUi,
     colors: MapColors,
     onSpot: (SpotId) -> Unit,
+    location: LocationState,
 ) {
     val pin = map.pin
     if (pin != null) {
@@ -214,6 +230,8 @@ private fun SpotLayers(
             strokeWidth = const(2.dp),
         )
     }
+    // The rider's own position, under the spots so that a spot next to it stays tappable.
+    if (map.position.shown) LocationIndicatorLayer(id = "my-position", locationState = location)
     // While a spot is being placed, a tap on a marker is a tap on the water there.
     Markers(map.markers, colors, onSpot = if (pin == null) onSpot else null)
 }

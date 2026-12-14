@@ -1,11 +1,13 @@
 package io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.view
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -16,8 +18,10 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
+import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
+import io.github.esseckers.pursuitofwind.core.map.MyPositionUi
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
-import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.PickerView
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerIntent
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerState
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.preview.SpotPickerPreviewData
@@ -32,6 +36,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The spot picker's map on the desktop runtime, with a scripted map: what it shows and what it sends. */
@@ -74,7 +79,7 @@ class SpotPickerMapScreenTest {
             onNodeWithTag("spots.view.MAP").assert(hasText("Map")).performClick()
             onNodeWithTag("map").assertDoesNotExist()
 
-            assertEquals(listOf<SpotPickerIntent>(SpotPickerIntent.Show(PickerView.MAP)), intents)
+            assertEquals(listOf<SpotPickerIntent>(SpotPickerIntent.Show(CatalogView.MAP)), intents)
         }
 
     @Test
@@ -92,7 +97,7 @@ class SpotPickerMapScreenTest {
                 listOf(
                     SpotPickerIntent.Toggle(lakeWeiss.id),
                     SpotPickerIntent.CopyCoordinates(lakeWeiss.id),
-                    SpotPickerIntent.Show(PickerView.LIST),
+                    SpotPickerIntent.Show(CatalogView.LIST),
                 ),
                 intents,
             )
@@ -113,12 +118,13 @@ class SpotPickerMapScreenTest {
         }
 
     @Test
-    fun `before a spot is picked the map says how and offers to add one`() =
+    fun `before a spot is picked the map says how and the add button floats over it`() =
         runComposeUiTest {
             show(SpotPickerPreviewData.mapOffline)
 
             onNodeWithTag("spots.mapHint").assert(hasAnyDescendant(hasText("Tap a spot to choose it.")))
-            onNodeWithTag("spots.mapAdd").assert(hasText("Add a spot")).performClick()
+            onNodeWithTag("spots.mapAdd").assertDoesNotExist()
+            onNodeWithTag("spots.map").assert(hasContentDescription("Add a spot")).performClick()
 
             assertEquals(1, maps)
         }
@@ -188,5 +194,109 @@ class SpotPickerMapScreenTest {
 
             assertTrue("Lake Weiss" in fit.checked, "The picked spot was never measured: ${fit.checked}")
             assertEquals(emptySet(), fit.cutOff)
+        }
+
+    @Test
+    fun `the my location button sits at the top of the map and a tap on it is the riders call`() =
+        runComposeUiTest {
+            show(SpotPickerPreviewData.onMap)
+
+            val button = onNodeWithTag("spots.myLocation").assert(hasContentDescription("My location"))
+            val shown = onNodeWithTag("map").fetchSemanticsNode().boundsInRoot
+            val place = button.fetchSemanticsNode().boundsInRoot
+            assertTrue(place.top < shown.top + shown.height / 3, "button $place on map $shown")
+            assertTrue(place.right <= shown.right && place.right > shown.right - shown.width / 4, "button $place on map $shown")
+            button.performClick()
+
+            assertEquals(listOf<SpotPickerIntent>(SpotPickerIntent.Location(MyLocationIntent.Tap)), intents)
+        }
+
+    @Test
+    fun `the map draws the position and goes to the rider only while the state says so`() =
+        runComposeUiTest {
+            show(SpotPickerPreviewData.onMap)
+            assertEquals(MyPositionUi(shown = false, centering = false), map.shown?.position)
+
+            show(SpotPickerPreviewData.locating)
+            assertEquals(MyPositionUi(shown = true, centering = true, byRider = true), map.shown?.position)
+        }
+
+    @Test
+    fun `the map tells the screen whether the camera went to the rider`() =
+        runComposeUiTest {
+            show(SpotPickerPreviewData.locating)
+
+            runOnIdle {
+                map.centered(found = true)
+                map.centered(found = false)
+            }
+
+            assertEquals(
+                listOf<SpotPickerIntent>(
+                    SpotPickerIntent.Location(MyLocationIntent.Centered(found = true)),
+                    SpotPickerIntent.Location(MyLocationIntent.Centered(found = false)),
+                ),
+                intents,
+            )
+        }
+
+    @Test
+    fun `a position that is off for the app says so and the settings button opens the settings`() =
+        runComposeUiTest {
+            show(SpotPickerPreviewData.locationOff)
+
+            onNodeWithTag("spots.myLocation.notice")
+                .assert(hasText("Location access is turned off for this app in the phone’s settings."))
+            onNodeWithTag("spots.myLocation.dismiss").assertDoesNotExist()
+            onNodeWithTag("spots.myLocation.settings").assert(hasText("Open settings")).performClick()
+
+            assertEquals(listOf<SpotPickerIntent>(SpotPickerIntent.Location(MyLocationIntent.OpenSettings)), intents)
+        }
+
+    @Test
+    fun `no position says so and the notice can be closed`() =
+        runComposeUiTest {
+            show(SpotPickerPreviewData.noPosition)
+
+            onNodeWithTag("spots.myLocation.notice")
+                .assert(hasText("Your position is not available. Check that location is turned on on the phone."))
+            onNodeWithTag("spots.myLocation.settings").assertDoesNotExist()
+            onNodeWithTag("spots.myLocation.dismiss").assert(hasText("Close")).performClick()
+
+            assertEquals(listOf<SpotPickerIntent>(SpotPickerIntent.Location(MyLocationIntent.DismissNotice)), intents)
+        }
+
+    @Test
+    fun `without a notice about the position the map shows none`() =
+        runComposeUiTest {
+            show(SpotPickerPreviewData.onMap)
+
+            onNodeWithTag("spots.myLocation.notice").assertDoesNotExist()
+        }
+
+    @Test
+    fun `russian speakers get the button and the notice in russian`() =
+        runComposeUiTest {
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            show(SpotPickerPreviewData.locationOff)
+
+            onNodeWithTag("spots.myLocation").assert(hasContentDescription("Моё местоположение"))
+            onNodeWithTag("spots.myLocation.notice")
+                .assert(hasText("Доступ к местоположению выключен для приложения в настройках телефона."))
+            onNodeWithTag("spots.myLocation.settings").assert(hasText("Открыть настройки"))
+        }
+
+    @Test
+    fun `the button keeps clear of the notices and the floating buttons and no text is cut off at twice the font size`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(SpotPickerPreviewData.locationOff, fontScale = 2f)
+
+            val button = onNodeWithTag("spots.myLocation").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            onNodeWithTag("spots.myLocation.settings").assertIsDisplayed()
+            for (tag in listOf("spots.myLocation.notice", "spots.mapPanel", "spots.done", "spots.map")) {
+                val other = onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                assertFalse(button.overlaps(other), "button $button overlaps $tag $other")
+            }
+            assertEquals(emptySet(), checkTexts().cutOff)
         }
 }

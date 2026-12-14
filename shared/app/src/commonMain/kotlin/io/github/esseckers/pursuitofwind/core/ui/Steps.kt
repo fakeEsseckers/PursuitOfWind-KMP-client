@@ -1,5 +1,8 @@
 package io.github.esseckers.pursuitofwind.core.ui
 
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+
 /** Which way the rider moves a stepper. */
 internal enum class Step {
     DOWN,
@@ -41,3 +44,9 @@ internal val SPOT_DRIVE_STEPS = StepRange(min = 0, max = 720, step = 15)
 
 /** The drive a spot starts with when the rider follows it, until they change it. */
 internal const val DEFAULT_SPOT_DRIVE_MINUTES = 60
+
+/**
+ * The drive assumed for a spot the rider does not follow: the usual one, never more than the rider is willing to drive, so
+ * the spot is not judged too far the moment it is shown. The same drive is saved when the rider adds the spot.
+ */
+internal fun assumedSpotDrive(maxDrive: Duration): Duration = minOf(DEFAULT_SPOT_DRIVE_MINUTES.minutes, maxDrive)

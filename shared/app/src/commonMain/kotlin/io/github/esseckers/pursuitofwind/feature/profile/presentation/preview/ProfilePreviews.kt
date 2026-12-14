@@ -15,7 +15,7 @@ private fun ProfilePreview(
     mode: ProfileMode = ProfileMode.TAB,
     darkTheme: Boolean = false,
 ) {
-    PursuitOfWindTheme(darkTheme = darkTheme) { ProfileScreen(state = state, mode = mode, onIntent = {}) }
+    PursuitOfWindTheme(darkTheme = darkTheme) { ProfileScreen(state = state, mode = mode, onIntent = {}, deletionOffered = true) }
 }
 
 @Preview
@@ -57,3 +57,19 @@ private fun ProfileAlertsOnPreview() = ProfilePreview(ProfilePreviewData.alertsO
 @Preview
 @Composable
 private fun ProfileAlertsBlockedDarkPreview() = ProfilePreview(ProfilePreviewData.alertsBlocked, darkTheme = true)
+
+@Preview
+@Composable
+private fun ProfileDeleteAskedPreview() = ProfilePreview(ProfilePreviewData.deleteAsked)
+
+@Preview
+@Composable
+private fun ProfileDeleteAskedWithCrewDarkPreview() = ProfilePreview(ProfilePreviewData.deleteAskedWithCrew, darkTheme = true)
+
+@Preview
+@Composable
+private fun ProfileDeletingPreview() = ProfilePreview(ProfilePreviewData.deleting)
+
+@Preview
+@Composable
+private fun ProfileDeleteFailedDarkPreview() = ProfilePreview(ProfilePreviewData.deleteFailed, darkTheme = true)

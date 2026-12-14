@@ -74,13 +74,15 @@ internal fun IconLine(
 
 /**
  * A full-width notice above the content: data is old, the device is offline, a refresh failed. Announced politely to
- * screen readers when it appears. [action] is typically a retry button.
+ * screen readers when it appears. [action] is typically a retry button. A long [action] ("Open settings") goes under the
+ * text when [actionBelow] is set, so that a large font does not squeeze the text into a narrow column.
  */
 @Composable
 internal fun StatusBanner(
     icon: ImageVector,
     text: String,
     modifier: Modifier = Modifier,
+    actionBelow: Boolean = false,
     action: (@Composable () -> Unit)? = null,
 ) {
     Surface(
@@ -90,14 +92,16 @@ internal fun StatusBanner(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        Row(
-            modifier = Modifier.padding(start = Spacing.m, end = Spacing.s, top = Spacing.s, bottom = Spacing.s),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s + Spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(Sizes.icon))
-            Text(text = text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            action?.invoke()
+        Column(modifier = Modifier.padding(start = Spacing.m, end = Spacing.s, top = Spacing.s, bottom = Spacing.s)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s + Spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(Sizes.icon))
+                Text(text = text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                if (!actionBelow) action?.invoke()
+            }
+            if (actionBelow && action != null) Box(modifier = Modifier.align(Alignment.End)) { action() }
         }
     }
 }

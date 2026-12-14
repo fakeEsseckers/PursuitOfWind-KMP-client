@@ -8,6 +8,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.CollectEffects
 import io.github.esseckers.pursuitofwind.core.platform.BackgroundRefreshScheduler
 import io.github.esseckers.pursuitofwind.core.platform.NotificationPermission
@@ -25,7 +26,9 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Connects [ProfileScreen] to its [ProfileViewModel]. In [ProfileMode.SET_UP], a saved profile moves on with
- * [onContinue] and [onBack] returns to Welcome; in [ProfileMode.TAB], it shows "Profile saved". No layout here.
+ * [onContinue] and [onBack] returns to Welcome; in [ProfileMode.TAB], it shows "Profile saved", and a deleted account
+ * starts the app over with [onAccountDeleted]. The tab offers to delete the account only while that is switched on
+ * ([AppFeatures.accountDeletion]). No layout here.
  *
  * The alerts about new session windows are offered where the device can check for them while the app is closed
  * ([BackgroundRefreshScheduler.available]). The system's say on notifications ([NotificationPermission]) is read each
@@ -38,8 +41,10 @@ internal fun ProfileRoute(
     modifier: Modifier = Modifier,
     onContinue: () -> Unit = {},
     onBack: () -> Unit = {},
+    onAccountDeleted: () -> Unit = {},
     viewModel: ProfileViewModel = koinViewModel(),
     scheduler: BackgroundRefreshScheduler = koinInject(),
+    features: AppFeatures = koinInject(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -61,6 +66,10 @@ internal fun ProfileRoute(
                 }
             }
 
+            ProfileEffect.AccountDeleted -> {
+                onAccountDeleted()
+            }
+
             ProfileEffect.AskForNotifications -> {
                 notifications?.let { scope.launch { viewModel.onIntent(ProfileIntent.NotificationsChecked(it.request())) } }
             }
@@ -77,6 +86,7 @@ internal fun ProfileRoute(
         onBack = onBack,
         snackbarHostState = snackbarHostState,
         alertsOffered = notifications != null,
+        deletionOffered = features.accountDeletion,
         modifier = modifier,
     )
 }

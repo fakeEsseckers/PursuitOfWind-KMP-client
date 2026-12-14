@@ -1,9 +1,16 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.mapper
 
+import io.github.esseckers.pursuitofwind.core.map.CatalogView
+import io.github.esseckers.pursuitofwind.core.map.MapCameraUi
+import io.github.esseckers.pursuitofwind.core.map.MyPositionUi
+import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
+import io.github.esseckers.pursuitofwind.core.map.SpotMarkerUi
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNoticeMapper
 import io.github.esseckers.pursuitofwind.core.ui.SPOT_DRIVE_STEPS
 import io.github.esseckers.pursuitofwind.core.ui.message
 import io.github.esseckers.pursuitofwind.data.model.MySpot
+import io.github.esseckers.pursuitofwind.data.model.Spot
+import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.MySpotUi
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.RemovedSpot
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotEdit
@@ -14,9 +21,24 @@ import kotlin.time.Duration.Companion.minutes
 
 /** Pure rules of the Spots tab: what it shows for its inputs, with the rider's unsaved changes on top of the cache. */
 internal object SpotsStateMapper {
-    fun map(inputs: SpotsInputs): SpotsState {
+    /**
+     * The tab for [inputs]. [previous] is the state they replace: the map model is built again only when the catalog,
+     * the followed spots, the rider's position or the attempt differ from what it was built with, not on every change
+     * (an edit, a tick).
+     */
+    fun map(
+        inputs: SpotsInputs,
+        previous: SpotsState? = null,
+    ): SpotsState {
         val refresh = inputs.refresh
-        val base = SpotsState(isRefreshing = refresh.refreshing, inputs = inputs)
+        val base =
+            SpotsState(
+                isRefreshing = refresh.refreshing,
+                view = if (inputs.listFallback) CatalogView.LIST else inputs.view,
+                baseMapFailed = inputs.baseMapFailed,
+                locationNotice = inputs.location.notice,
+                inputs = inputs,
+            )
         val cached = inputs.cached ?: return base
         val listed =
             cached.value
@@ -36,12 +58,55 @@ internal object SpotsStateMapper {
                 refresh.finished || cached.updatedAt != null -> Content.Empty
                 else -> Content.Loading
             }
-        return base.copy(
-            content = content,
+        val withMap = withMap(base.copy(content = content), spots.map { it.id }.toSet(), previous)
+        return withMap.copy(
             // Cached spots win over an error: the list stays, with a notice above it.
             notice = if (content is Content.Ready) RefreshNoticeMapper.notice(error) else null,
         )
     }
+
+    /**
+     * [state] with its map: the catalog with the [followed] spots standing out, kept from [previous] while nothing it is
+     * made of changed. The map is not current when either the followed spots or the catalog could not be refreshed.
+     * Without a catalog to draw, once the refresh is over, the list is all there is to show.
+     */
+    private fun withMap(
+        state: SpotsState,
+        followed: Set<SpotId>,
+        previous: SpotsState?,
+    ): SpotsState {
+        val inputs = state.inputs
+        val unchanged =
+            previous != null && previous.followedOnMap == followed &&
+                previous.inputs.catalog === inputs.catalog && previous.inputs.baseMapAttempt == inputs.baseMapAttempt &&
+                previous.inputs.location.position() == inputs.location.position()
+        val map = if (unchanged) previous.map else catalogOnMap(inputs.catalog, followed, inputs.baseMapAttempt, inputs.location.position())
+        val error = inputs.refresh.shownError ?: inputs.catalogError.takeUnless { inputs.refresh.refreshing }
+        return state.copy(
+            map = map,
+            followedOnMap = followed,
+            mapNotice = if (state.showSwitch) RefreshNoticeMapper.notice(error) else null,
+            view = if (map == null && inputs.refresh.finished) CatalogView.LIST else state.view,
+        )
+    }
+
+    /** The whole catalog on the map, the followed spots standing out; it opens where every spot is in sight. */
+    private fun catalogOnMap(
+        catalog: List<Spot>,
+        followed: Set<SpotId>,
+        attempt: Int,
+        position: MyPositionUi,
+    ): SpotMapUi? =
+        if (catalog.isEmpty()) {
+            null
+        } else {
+            SpotMapUi(
+                markers = catalog.map { SpotMarkerUi(it.id, it.name, it.location, followed = it.id in followed, selected = false) },
+                start = MapCameraUi.showing(catalog.map { it.location }),
+                attempt = attempt,
+                position = position,
+            )
+        }
 
     private fun spotUi(
         spot: MySpot,

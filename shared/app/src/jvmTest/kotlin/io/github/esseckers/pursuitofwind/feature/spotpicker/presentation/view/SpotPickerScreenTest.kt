@@ -1,7 +1,10 @@
 package io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.view
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.ComposeUiTest
@@ -17,10 +20,12 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.ui.Step
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
@@ -60,9 +65,13 @@ class SpotPickerScreenTest {
     private fun ComposeUiTest.show(
         state: SpotPickerState,
         fontScale: Float = 1f,
+        layoutDirection: LayoutDirection = LayoutDirection.Ltr,
     ) {
         setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                LocalLayoutDirection provides layoutDirection,
+            ) {
                 PursuitOfWindTheme(
                     darkTheme = false,
                 ) { SpotPickerScreen(state = state, map = map, onIntent = { intents += it }, onBack = { backs++ }, onOpenMap = { maps++ }) }
@@ -130,11 +139,56 @@ class SpotPickerScreenTest {
         }
 
     @Test
-    fun `with nothing chosen the button skips this step`() =
+    fun `with nothing chosen there is no done and no skip`() =
         runComposeUiTest {
             show(SpotPickerPreviewData.fresh)
 
-            onNodeWithTag("spots.done").assert(hasText("Skip for now"))
+            onNodeWithTag("spots.done").assertDoesNotExist()
+            onNode(hasText("Skip for now")).assertDoesNotExist()
+        }
+
+    @Test
+    fun `done floats over the list and the last spot scrolls clear of it`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(SpotPickerPreviewData.chosen)
+
+            scrollTo("spots.spot.salt-lagoon")
+            waitForIdle()
+            val button = onNodeWithTag("spots.done").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val last = onNodeWithTag("spots.spot.salt-lagoon").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val list = onNodeWithTag("spots.list").fetchSemanticsNode().boundsInRoot
+
+            assertTrue(last.bottom <= button.top, "The last spot $last is under the button $button")
+            assertTrue(button.bottom <= list.bottom && button.top > list.top, "The button $button floats inside the list $list")
+            // Floating: centred and not a bar across the whole screen.
+            assertTrue(button.width < list.width, "The button $button spans the list $list")
+            assertEquals(list.center.x, button.center.x, 1f)
+        }
+
+    @Test
+    fun `done floats over the map too and the panel under the map stays clear of it`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(SpotPickerPreviewData.onMap)
+
+            val button =
+                onNodeWithTag("spots.done")
+                    .assertIsDisplayed()
+                    .assert(hasText("Done"))
+                    .fetchSemanticsNode()
+                    .boundsInRoot
+            val panel = onNodeWithTag("spots.mapPanel").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            onNodeWithTag("spots.done").performClick()
+
+            assertTrue(panel.bottom <= button.top, "The panel $panel is under the button $button")
+            assertEquals(listOf<SpotPickerIntent>(SpotPickerIntent.Done), intents)
+        }
+
+    @Test
+    fun `without a chosen spot the map has no done either`() =
+        runComposeUiTest {
+            show(SpotPickerPreviewData.onMap.copy(selectedCount = 0))
+
+            onNodeWithTag("spots.done").assertDoesNotExist()
         }
 
     @Test
@@ -166,8 +220,10 @@ class SpotPickerScreenTest {
             show(SpotPickerPreviewData.empty)
 
             onNodeWithTag("spots.empty").assert(hasAnyDescendant(hasText("No spots yet")))
-            onNodeWithTag("spots.done").assert(hasText("Skip for now"))
-            onNodeWithTag("spots.emptyMap").assert(hasText("Add a spot")).performClick()
+            onNodeWithTag("spots.done").assertDoesNotExist()
+            onNodeWithTag("spots.emptyMap").assertDoesNotExist()
+            onNode(hasTestTag("spots.empty") and hasAnyDescendant(hasText("Tap the Add a spot button", substring = true))).assertExists()
+            onNodeWithTag("spots.map").assert(hasContentDescription("Add a spot")).performClick()
 
             assertEquals(1, maps)
         }
@@ -177,10 +233,92 @@ class SpotPickerScreenTest {
         runComposeUiTest {
             show(SpotPickerPreviewData.chosen)
 
-            onNodeWithTag("spots.map").assert(hasText("Add a spot")).performClick()
+            onNodeWithTag("spots.map").assert(hasContentDescription("Add a spot")).performClick()
 
             assertEquals(1, maps)
             assertEquals(emptyList(), intents)
+        }
+
+    @Test
+    fun `the add button is one small button in every view and not a line of text`() =
+        runComposeUiTest {
+            show(SpotPickerPreviewData.chosen)
+            onNodeWithTag("spots.map").assertExists()
+            onNode(hasText("Your spot is not here?", substring = true)).assertDoesNotExist()
+            onNode(hasText("Add a spot")).assertDoesNotExist()
+        }
+
+    @Test
+    fun `there is no add button while loading or after a failed load`() =
+        runComposeUiTest {
+            show(SpotPickerPreviewData.loading)
+            onNodeWithTag("spots.map").assertDoesNotExist()
+        }
+
+    @Test
+    fun `there is no add button after a failed load either`() =
+        runComposeUiTest {
+            show(SpotPickerPreviewData.error)
+
+            onNodeWithTag("spots.error").assertExists()
+            onNodeWithTag("spots.map").assertDoesNotExist()
+        }
+
+    @Test
+    fun `in a right to left language the add button is at the left and done stays centred`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(SpotPickerPreviewData.chosen, layoutDirection = LayoutDirection.Rtl)
+
+            val add = onNodeWithTag("spots.map").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val done = onNodeWithTag("spots.done").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val list = onNodeWithTag("spots.list").fetchSemanticsNode().boundsInRoot
+
+            // The end of the screen is its left side.
+            assertTrue(add.center.x < list.center.x, "The add button $add is not at the end (left) of $list")
+            assertTrue(!add.overlaps(done), "The add button $add overlaps done $done")
+            assertEquals(list.center.x, done.center.x, 1f)
+        }
+
+    @Test
+    fun `the add button floats at the bottom right clear of done and the last spot`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(SpotPickerPreviewData.chosen)
+
+            scrollTo("spots.spot.salt-lagoon")
+            waitForIdle()
+            val add = onNodeWithTag("spots.map").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val done = onNodeWithTag("spots.done").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val last = onNodeWithTag("spots.spot.salt-lagoon").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val list = onNodeWithTag("spots.list").fetchSemanticsNode().boundsInRoot
+
+            assertTrue(!add.overlaps(done), "The add button $add overlaps done $done")
+            assertTrue(last.bottom <= add.top || last.right <= add.left, "The last spot $last is under the add button $add")
+            assertTrue(add.center.x > list.center.x && add.right <= list.right, "The add button $add is not at the right of $list")
+        }
+
+    @Test
+    fun `on a narrow phone at twice the font size the add button sits above done`() =
+        runSkikoComposeUiTest(size = Size(NARROW_WIDTH, PHONE_SIZE.height), density = PHONE_DENSITY) {
+            show(SpotPickerPreviewData.chosen, fontScale = 2f)
+
+            val add = onNodeWithTag("spots.map").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val done = onNodeWithTag("spots.done").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+
+            assertTrue(add.bottom <= done.top, "The add button $add is not above done $done")
+            // Scrolled to the very end: the intro and the four spots are the list's five items.
+            onNodeWithTag("spots.list").performScrollToIndex(LAST_ITEM)
+            waitForIdle()
+            val last = onNodeWithTag("spots.spot.salt-lagoon").fetchSemanticsNode().boundsInRoot
+            assertTrue(last.bottom <= add.top, "The last spot $last is under the add button $add")
+        }
+
+    @Test
+    fun `the add button has a russian label`() =
+        runComposeUiTest {
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            show(SpotPickerPreviewData.empty)
+
+            onNodeWithTag("spots.map").assert(hasContentDescription("Добавить спот"))
         }
 
     @Test
@@ -230,4 +368,10 @@ class SpotPickerScreenTest {
             assertTrue("Salt Lagoon" in checked, "The last row was never measured: $checked")
             assertEquals(emptySet(), cutOff)
         }
+
+    private companion object {
+        /** Pixels: narrower than a phone, so that "Done" at twice the font size leaves no room beside it. */
+        const val NARROW_WIDTH = 540f
+        const val LAST_ITEM = 4
+    }
 }

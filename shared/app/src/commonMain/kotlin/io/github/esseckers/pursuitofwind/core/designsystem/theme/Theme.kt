@@ -69,14 +69,14 @@ internal object Sizes {
     /** Room left below a list for a floating action button, so the last item can scroll above it. */
     val fabClearance = 88.dp
 
+    /** Room at the top end of a map for the map's own compass, which the "My location" button sits under. */
+    val mapCompassClearance = 56.dp
+
     /** Height of a placeholder card while a day's answer loads. */
     val cardPlaceholder = 196.dp
 
     /** The narrowest a day card on Today gets in a row of days; narrower, the days go one under the other. */
     val dayCardMinWidth = 280.dp
-
-    /** The narrowest the hour's details and the windows get side by side on a spot's screen; narrower, one goes below. */
-    val detailsMinWidth = 320.dp
 
     /** The list pane beside a spot's forecast on a wide window: a phone's width of list plus the 96 dp tab rail. */
     val listPaneWidth = 456.dp

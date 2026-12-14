@@ -22,6 +22,23 @@ internal class UserCache(
         newUser: Boolean,
     ) {
         if (!newUser && settings.cacheOwner() == userId) return
+        dropUserData()
+        settings.switchOwner(userId)
+    }
+
+    /**
+     * The account was deleted: the user's settings go first (the alerts, which could still tell the rider about windows
+     * of spots they followed, then the profile and the owner), then everything the user's tables hold. A step this
+     * device's storage fails at is logged and the next one still runs: the account is gone either way. What such a
+     * failure leaves belongs to a user who no longer exists; the next sign-in is a new user (`201`), and [claimFor]
+     * with `newUser = true` drops it.
+     */
+    suspend fun forget() {
+        cacheAnswer { settings.forgetUser() }
+        cacheAnswer { dropUserData() }
+    }
+
+    private suspend fun dropUserData() {
         database.withWriteTransaction {
             database.spots().deleteMySpots()
             database.crews().deleteCrews()
@@ -29,7 +46,6 @@ internal class UserCache(
             database.rides().deleteAll()
             database.syncState().deleteUserState()
         }
-        settings.switchOwner(userId)
     }
 }
 
