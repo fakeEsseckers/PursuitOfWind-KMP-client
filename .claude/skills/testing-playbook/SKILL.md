@@ -104,9 +104,10 @@ A test task with a failed test fails itself (`kotlin.tests.individualTaskReports
 
 ## Flaky test protocol
 
-1. Re-run the single test 20 times (`--rerun-tasks` plus a loop) to confirm flakiness.
-2. Look for real time, unseeded randomness, shared mutable state between tests, or `Dispatchers.Main` without a test dispatcher.
-3. Fix the cause. Never add retries or `@Ignore` without an issue link.
+1. Keep the failed run's report before anything runs again: `build/test-results/<task>/TEST-<class>.xml`. The console names the exception and the line it came from; the report has the errors the test logged, the exceptions under the failure and how long every test of the class took. A test that waited out its whole limit while its neighbours took their usual time was not slow: something it waited for never came.
+2. Re-run the single test 20 times in a loop to confirm flakiness, with `--rerun` after the task's name (or `--rerun-tasks`). `cleanJvmTest jvmTest` does not run the tests again: the result comes back from the build cache (`FROM-CACHE`).
+3. Look for real time, unseeded randomness, shared mutable state between tests, `Dispatchers.Main` without a test dispatcher, or work on a real thread that the test cancels halfway (a view model cleared right after it started).
+4. Fix the cause. Never add retries or `@Ignore` without an issue link.
 
 ## Coverage targets
 
