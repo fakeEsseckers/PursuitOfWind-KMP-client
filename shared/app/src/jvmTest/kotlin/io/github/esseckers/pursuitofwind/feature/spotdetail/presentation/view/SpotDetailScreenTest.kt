@@ -32,6 +32,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
@@ -49,6 +50,7 @@ import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.S
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.preview.SpotDetailPreviewData
 import io.github.esseckers.pursuitofwind.testing.ScriptedSpotMap
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -523,6 +525,70 @@ class SpotDetailScreenTest {
             onNodeWithTag("spot.details").assert(hasText("12:00")).assert(hasText("GO")).assert(hasText("14 °C"))
         }
 
+    private fun ComposeUiTest.hourBounds(index: Int) = onNodeWithTag("spot.hour.$index").fetchSemanticsNode().boundsInRoot
+
+    @Test
+    fun `with eight hours left the hours share the width to the right edge and the chart does not scroll`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(data.lateToday)
+
+            val chart = onNodeWithTag("spot.chart").fetchSemanticsNode().boundsInRoot
+            val widths = (0 until LATE_HOURS).map { hourBounds(it).width }
+            assertTrue(widths.all { abs(it - widths.first()) <= 1f }, "$widths")
+            val minimum = Sizes.chartHour.value * PHONE_DENSITY
+            assertTrue(widths.first() > minimum, "${widths.first()} is not wider than $minimum")
+            assertEquals(chart.right, hourBounds(LATE_HOURS - 1).right, 1f)
+            assertEquals(hourBounds(0).right, hourBounds(1).left, 1f)
+
+            val before = hourBounds(0).left
+            onNodeWithTag("spot.chart").performTouchInput { swipeLeft() }
+            assertEquals(before, hourBounds(0).left, 0.5f)
+
+            onNodeWithTag("spot.hour.${LATE_HOURS - 1}").performClick()
+            assertEquals(listOf<SpotDetailIntent>(SpotDetailIntent.SelectHour(data.saturday8am + 15.hours)), intents)
+        }
+
+    @Test
+    fun `the selection frame stands on its hour at the stretched width`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(data.lateToday)
+
+            val selected =
+                (0 until LATE_HOURS).single {
+                    onNodeWithTag("spot.hour.$it").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) ==
+                        true
+                }
+            val frame = onNodeWithTag("spot.chart.selection").fetchSemanticsNode().boundsInRoot
+            val cell = hourBounds(selected)
+            assertEquals(cell.left, frame.left, 1f)
+            assertEquals(cell.width, frame.width, 1.5f)
+        }
+
+    @Test
+    fun `two hours left are two wide slots with the chart still ending at the edge`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(data.almostMidnight)
+
+            val chart = onNodeWithTag("spot.chart").fetchSemanticsNode().boundsInRoot
+            assertEquals(chart.right, hourBounds(1).right, 1f)
+            assertEquals(hourBounds(0).width, hourBounds(1).width, 1f)
+            onNodeWithTag("spot.hour.2").assertDoesNotExist()
+        }
+
+    @Test
+    fun `a whole day keeps the hours at their width and the chart scrolls`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(data.tomorrow)
+
+            val minimum = Sizes.chartHour.value * PHONE_DENSITY
+            assertEquals(minimum, hourBounds(0).width, 1f)
+            val chart = onNodeWithTag("spot.chart").fetchSemanticsNode().boundsInRoot
+            val before = onNodeWithTag("spot.hour.0").fetchSemanticsNode().boundsInRoot.left
+            onNodeWithTag("spot.chart").performTouchInput { swipeLeft() }
+            val after = onNodeWithTag("spot.hour.0").fetchSemanticsNode().boundsInRoot.left
+            assertTrue(after < before, "$before -> $after in $chart")
+        }
+
     private companion object {
         // A 411 × 891 dp phone at 420 dpi.
         const val PHONE_WIDTH_PX = 1080f
@@ -531,5 +597,8 @@ class SpotDetailScreenTest {
 
         // A 320 dp wide phone.
         const val NARROW_WIDTH_PX = 840f
+
+        // 16:11 leaves the hours from 16:00 to midnight.
+        const val LATE_HOURS = 8
     }
 }

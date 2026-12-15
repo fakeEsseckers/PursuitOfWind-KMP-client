@@ -4,6 +4,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -40,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
@@ -59,7 +61,9 @@ import kotlin.math.roundToInt
 /**
  * The hourly wind chart, drawn on a canvas: a bar of mean wind per hour in the color of its verdict, gust ticks, the
  * weather models' range as a band, direction arrows, windows and night as tinted backgrounds, and the time in the
- * spot's zone. It scrolls sideways; the wind scale on the left stays. Time runs left to right in every language.
+ * spot's zone. It scrolls sideways when the day does not fit; the wind scale on the left stays. A day with so few hours
+ * that they would stand in part of the width shares it equally instead (see [chartHourWidth]), and then it does not scroll. Time runs left
+ * to right in every language.
  *
  * The chart shows one day. A session window (a stretch worth the drive) is highlighted: a tint in the GO color and a
  * stripe along the top of the bars, muted for one too short for the rider. The drawing is for the eye only. On top of it
@@ -109,16 +113,28 @@ internal fun WindChart(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(modifier = modifier.fillMaxWidth().testTag("spot.chart")) {
             WindScale(chart, layout, colors, labelStyle)
-            Box(modifier = Modifier.weight(1f).onSizeChanged { viewport.intValue = it.width }.horizontalScroll(scroll)) {
-                val size = Modifier.size(Sizes.chartHour * chart.hours.size, layout.total)
-                ChartCanvas(chart, layout, colors, labelStyle, size)
-                if (nowOffset != null) NowLine(nowOffset, layout, colors, size)
-                SelectionFrame(selected, layout, colors)
-                Row(modifier = size.selectableGroup()) {
-                    val label = stringResource(Res.string.chart_show_details)
-                    val words = rememberHourWords(chart.hours, chart.unit)
-                    chart.hours.forEachIndexed { i, hour ->
-                        HourCell(i, hour, words, isSelected = i == selected, onClickLabel = label, onClick = { onSelectHour(i) })
+            // The room is known from the constraints before the first draw, so the hours never jump from 28 dp to the
+            // stretched width. The scroll sits inside, where the content may be as wide as it likes.
+            BoxWithConstraints(modifier = Modifier.weight(1f).onSizeChanged { viewport.intValue = it.width }) {
+                val room = constraints.maxWidth.toFloat()
+                val hours = chart.hours.size
+                val stretched = hours * hourPx < room
+                // One width of an hour for everything below: bars, tints, the line, the frame, the labels and the cells.
+                val hourWidth = chartHourWidth(hours, room, hourPx)
+                val contentWidth = with(LocalDensity.current) { (if (stretched) room else hours * hourPx).toDp() }
+                Box(modifier = Modifier.horizontalScroll(scroll)) {
+                    val size = Modifier.size(contentWidth, layout.total)
+                    ChartCanvas(chart, layout, colors, labelStyle, size, hourWidth, hourPx)
+                    if (nowOffset != null) NowLine(nowOffset, layout, colors, size, hourWidth)
+                    SelectionFrame(selected, layout, colors, hourWidth)
+                    Row(modifier = size.selectableGroup()) {
+                        val label = stringResource(Res.string.chart_show_details)
+                        val words = rememberHourWords(chart.hours, chart.unit)
+                        chart.hours.forEachIndexed { i, hour ->
+                            // Stretched, the slots share the room by weight, so the last one ends at the edge to the pixel.
+                            val cell = if (stretched) Modifier.weight(1f) else Modifier.width(Sizes.chartHour)
+                            HourCell(i, hour, words, cell, isSelected = i == selected, onClickLabel = label, onClick = { onSelectHour(i) })
+                        }
                     }
                 }
             }
@@ -171,6 +187,8 @@ private fun ChartCanvas(
     colors: WindChartColors,
     labelStyle: TextStyle,
     modifier: Modifier,
+    hourWidth: Float,
+    minimumHourWidth: Float,
 ) {
     val measurer = rememberTextMeasurer()
     val now = stringResource(Res.string.chart_now)
@@ -182,11 +200,11 @@ private fun ChartCanvas(
                 val geometry =
                     ChartGeometry(
                         chart = chart,
-                        hourWidth = Sizes.chartHour.toPx(),
+                        hourWidth = hourWidth,
                         plotTop = plotTop,
                         plotBottom = plotBottom,
                         arrowBottom = plotBottom + layout.arrowLane.toPx(),
-                        barInset = Sizes.chartHour.toPx() * BAR_INSET,
+                        barInset = barInset(hourWidth, minimumHourWidth),
                     )
                 val padding = Spacing.xs.toPx()
                 val times =
@@ -220,13 +238,14 @@ private fun NowLine(
     layout: ChartLayout,
     colors: WindChartColors,
     modifier: Modifier,
+    hourWidth: Float,
 ) {
     Spacer(
         modifier =
             modifier.drawWithCache {
                 val dash = Sizes.border.toPx() * BOLD_STROKE * DASH
                 val effect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))
-                val x = nowOffset * Sizes.chartHour.toPx()
+                val x = nowOffset * hourWidth
                 val top = layout.top.toPx()
                 val bottom = top + layout.plot.toPx()
                 val width = Sizes.border.toPx() * LINE_STROKE
@@ -288,13 +307,16 @@ private fun SelectionFrame(
     selected: Int,
     layout: ChartLayout,
     colors: WindChartColors,
+    hourWidth: Float,
 ) {
+    val density = LocalDensity.current
     Box(
         modifier =
             Modifier
-                .offset(x = Sizes.chartHour * selected, y = layout.top)
-                .size(Sizes.chartHour, layout.plot + layout.arrowLane)
-                .border(Sizes.border * SELECTION_STROKE, colors.selection, MaterialTheme.shapes.extraSmall),
+                .offset { IntOffset((hourWidth * selected).roundToInt(), layout.top.roundToPx()) }
+                .size(with(density) { hourWidth.toDp() }, layout.plot + layout.arrowLane)
+                .border(Sizes.border * SELECTION_STROKE, colors.selection, MaterialTheme.shapes.extraSmall)
+                .testTag("spot.chart.selection"),
     )
 }
 
@@ -307,6 +329,7 @@ private fun HourCell(
     index: Int,
     hour: ChartHourUi,
     words: HourWords,
+    modifier: Modifier,
     isSelected: Boolean,
     onClickLabel: String,
     onClick: () -> Unit,
@@ -314,8 +337,7 @@ private fun HourCell(
     val description = hourDescription(hour, words)
     Box(
         modifier =
-            Modifier
-                .width(Sizes.chartHour)
+            modifier
                 .fillMaxHeight()
                 .clickable(onClickLabel = onClickLabel, role = Role.Tab, onClick = onClick)
                 .semantics {
@@ -328,7 +350,6 @@ private fun HourCell(
 /** How far into the view a hour scrolled into view lands: a third of the way, so the hours after it show too. */
 private const val VIEWPORT_LEAD = 3f
 private const val WINDOW_EDGE = 4f
-private const val BAR_INSET = 0.18f
 private const val LINE_STROKE = 1.5f
 private const val BOLD_STROKE = 2.5f
 private const val CORNER = 2f

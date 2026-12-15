@@ -17,6 +17,33 @@ internal data class ChartLayout(
 }
 
 /**
+ * The width of one hour, in pixels: [minimum] each, or, when [hours] of them are narrower than the [room] the plot has,
+ * the room shared equally, so a day with few hours left fills the width instead of standing in a corner. Nothing divides
+ * by zero: no hours or no room is the minimum.
+ */
+internal fun chartHourWidth(
+    hours: Int,
+    room: Float,
+    minimum: Float,
+): Float = if (hours <= 0 || room <= 0f) minimum else maxOf(minimum, room / hours)
+
+/**
+ * The space either side of a bar in an hour's slot of [hourWidth]. The slot is the whole hour (frame, tap area, shade,
+ * labels), but the bar stays at most [MAX_BAR_FACTOR] times the minimum hour wide and centered in it: a stretched hour
+ * must not turn one or two hours into slabs. At the minimum width the bar is [1 - 2 * BAR_INSET] of the hour, as before.
+ */
+internal fun barInset(
+    hourWidth: Float,
+    minimum: Float,
+): Float {
+    val bar = minOf(hourWidth * (1 - 2 * BAR_INSET), minimum * MAX_BAR_FACTOR)
+    return (hourWidth - bar) / 2
+}
+
+private const val BAR_INSET = 0.18f
+private const val MAX_BAR_FACTOR = 1.5f
+
+/**
  * Where everything on the chart goes, in pixels, computed once per chart and size so drawing allocates nothing.
  *
  * @property hourWidth the width of one hour; hour `i` spans `i * hourWidth` to `(i + 1) * hourWidth`.
