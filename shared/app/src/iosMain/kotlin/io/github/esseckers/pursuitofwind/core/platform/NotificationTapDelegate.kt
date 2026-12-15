@@ -16,13 +16,13 @@ import platform.darwin.NSObject
  * ([openLink] keeps a link that arrives before the graph is up). A notification that arrives while the app is in front
  * is shown as a banner too, with its sound, as Android shows it: iOS would otherwise drop it, and a rider looking at
  * the app is as much in need of a new window as one who is not. The center calls this on the main thread.
+ *
+ * A class with one instance, not a Kotlin `object`: Kotlin/Native compiles no singleton that extends an Objective-C
+ * class (the library compiles, and the framework's code generation fails).
  */
-internal object NotificationTapDelegate : NSObject(), UNUserNotificationCenterDelegateProtocol {
-    /** Makes this the center's delegate. The center keeps its delegate weakly; this object lives as long as the process. */
-    fun install() {
-        UNUserNotificationCenter.currentNotificationCenter().delegate = this
-    }
-
+internal class NotificationTapDelegate :
+    NSObject(),
+    UNUserNotificationCenterDelegateProtocol {
     override fun userNotificationCenter(
         center: UNUserNotificationCenter,
         willPresentNotification: UNNotification,
@@ -41,6 +41,14 @@ internal object NotificationTapDelegate : NSObject(), UNUserNotificationCenterDe
         linkOf(didReceiveNotificationResponse.notification.request.content.userInfo)?.let { openLink(it) }
         withCompletionHandler()
     }
+}
+
+/** The one delegate of the process. The center keeps its delegate weakly, so this is what keeps it alive. */
+private val tapDelegate = NotificationTapDelegate()
+
+/** Makes [NotificationTapDelegate] the notification center's delegate. Main thread, before launch finishes. */
+internal fun installNotificationTapDelegate() {
+    UNUserNotificationCenter.currentNotificationCenter().delegate = tapDelegate
 }
 
 /** The link in a notification's `userInfo`, null when there is none or it is not text. */

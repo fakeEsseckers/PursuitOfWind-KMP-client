@@ -18,10 +18,10 @@ import io.github.esseckers.pursuitofwind.core.platform.LocalNotifier
 import io.github.esseckers.pursuitofwind.core.platform.LocationPermission
 import io.github.esseckers.pursuitofwind.core.platform.NoPushToken
 import io.github.esseckers.pursuitofwind.core.platform.NotificationPermission
-import io.github.esseckers.pursuitofwind.core.platform.NotificationTapDelegate
 import io.github.esseckers.pursuitofwind.core.platform.PushTokenSource
 import io.github.esseckers.pursuitofwind.core.platform.ShareLauncher
 import io.github.esseckers.pursuitofwind.core.platform.TextClipboard
+import io.github.esseckers.pursuitofwind.core.platform.installNotificationTapDelegate
 import io.github.esseckers.pursuitofwind.data.Environment
 import org.koin.dsl.module
 import platform.Foundation.NSBundle
@@ -51,7 +51,7 @@ fun startPursuitOfWindIos() {
                 single<PushTokenSource> { NoPushToken }
             },
     )
-    NotificationTapDelegate.install()
+    installNotificationTapDelegate()
     IosBackgroundRefreshScheduler.register()
 }
 
