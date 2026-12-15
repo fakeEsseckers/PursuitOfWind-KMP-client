@@ -138,7 +138,7 @@ Forecast hours are instants in UTC. Day boundaries and labels use the spot's IAN
 | THUNDERSTORM | Thunderstorm risk |
 | RAIN | Rain |
 | COLD | Cold |
-| DARK | After dark |
+| DARK | After dark (day: "Too late today: no daylight left" for today, "The forecast has no daylight hours yet" for another date) |
 | UNDERPOWERED_FOR_QUIVER | Your kites are too small |
 | OVERPOWERED_FOR_QUIVER | Your kites are too big |
 | TOO_FAR | Beyond your max drive |

@@ -229,7 +229,10 @@ private fun NoGoCard(
         onClickLabel = single?.let { stringResource(Res.string.open_spot, it.spotName) },
     ) {
         CardHeader(verdict = Verdict.NO_GO, label = day.label)
-        Text(text = stringResource(dayReasonLabel(day.reason)), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = stringResource(dayReasonLabel(day.reason, isToday = day.label == DayLabel.Today)),
+            style = MaterialTheme.typography.titleMedium,
+        )
         // One spot is not a chip: the whole card opens it.
         if (day.spots.size > 1) {
             SpotChips(

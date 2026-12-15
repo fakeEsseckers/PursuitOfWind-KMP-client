@@ -287,6 +287,29 @@ class TodayScreenTest {
         }
 
     @Test
+    fun `a day with no daylight left says it is too late today and the forecast has none yet for another date`() =
+        runComposeUiTest {
+            val today = TodayPreviewData.gustyToday.copy(reason = Reason.DARK)
+            val later = TodayPreviewData.tooShortTomorrow.copy(reason = Reason.DARK)
+            show(TodayPreviewData.ready.copy(content = TodayState.Content.Ready(listOf(today, later))))
+
+            onNodeWithTag("today.day.2026-10-22").assert(hasText("Too late today: no daylight left"))
+            onNodeWithTag("today.day.2026-10-23").assert(hasText("The forecast has no daylight hours yet"))
+        }
+
+    @Test
+    fun `a day with no daylight left says so in russian`() =
+        runComposeUiTest {
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            val today = TodayPreviewData.gustyToday.copy(reason = Reason.DARK)
+            val later = TodayPreviewData.tooShortTomorrow.copy(reason = Reason.DARK)
+            show(TodayPreviewData.ready.copy(content = TodayState.Content.Ready(listOf(today, later))))
+
+            onNodeWithTag("today.day.2026-10-22").assert(hasText("Сегодня уже поздно: светлого времени не осталось"))
+            onNodeWithTag("today.day.2026-10-23").assert(hasText("В прогнозе пока нет светлых часов"))
+        }
+
+    @Test
     fun `the header names the screen and says how old the forecast is`() =
         runComposeUiTest {
             show(TodayPreviewData.ready)

@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.reason_cold
 import io.github.esseckers.pursuitofwind.core.resources.reason_dark
+import io.github.esseckers.pursuitofwind.core.resources.reason_day_dark_later
+import io.github.esseckers.pursuitofwind.core.resources.reason_day_dark_today
 import io.github.esseckers.pursuitofwind.core.resources.reason_day_outside_riding_hours
 import io.github.esseckers.pursuitofwind.core.resources.reason_direction_unrideable
 import io.github.esseckers.pursuitofwind.core.resources.reason_gusty
@@ -50,11 +52,19 @@ internal fun reasonLabel(reason: Reason): StringResource =
 
 /**
  * Why a day is not a GO, in plain words. A day is OUTSIDE_RIDING_HOURS only when its wind was good outside the riding
- * hours, so it says that; every other reason reads as for an hour.
+ * hours, so it says that. A day is DARK when none of its hours is daylight: today that is the evening (an hour counts
+ * as daylight only when it ends 30 minutes before sunset, and the forecast starts at the current hour), so it says it
+ * is too late; another date has no daylight hour among those fetched for it, so it says the forecast has none yet.
+ * Every other reason reads as for an hour.
  */
-internal fun dayReasonLabel(reason: Reason): StringResource =
-    when (reason) {
-        Reason.OUTSIDE_RIDING_HOURS -> Res.string.reason_day_outside_riding_hours
+internal fun dayReasonLabel(
+    reason: Reason,
+    isToday: Boolean,
+): StringResource =
+    when {
+        reason == Reason.OUTSIDE_RIDING_HOURS -> Res.string.reason_day_outside_riding_hours
+        reason == Reason.DARK && isToday -> Res.string.reason_day_dark_today
+        reason == Reason.DARK -> Res.string.reason_day_dark_later
         else -> reasonLabel(reason)
     }
 

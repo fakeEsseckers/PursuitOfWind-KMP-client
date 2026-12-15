@@ -32,6 +32,8 @@
     <string name="reason_outside_riding_hours">Outside your riding hours</string>
     <!-- A day whose wind is good only outside the rider's riding hours -->
     <string name="reason_day_outside_riding_hours">Wind only outside your riding hours</string>
+    <string name="reason_day_dark_today">Too late today: no daylight left</string>
+    <string name="reason_day_dark_later">The forecast has no daylight hours yet</string>
 
     <!-- Days -->
     <string name="day_today">Today</string>
