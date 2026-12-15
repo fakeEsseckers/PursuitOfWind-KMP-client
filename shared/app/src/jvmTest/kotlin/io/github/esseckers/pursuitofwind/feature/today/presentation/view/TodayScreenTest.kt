@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -27,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
@@ -42,7 +45,7 @@ import io.github.esseckers.pursuitofwind.engine.model.Reason
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.today.at
 import io.github.esseckers.pursuitofwind.feature.today.day
-import io.github.esseckers.pursuitofwind.feature.today.presentation.model.SpotReasonUi
+import io.github.esseckers.pursuitofwind.feature.today.presentation.model.SpotChipUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayIntent
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState
 import io.github.esseckers.pursuitofwind.feature.today.presentation.preview.TodayPreviewData
@@ -135,18 +138,21 @@ class TodayScreenTest {
                 .assert(hasText("High confidence"))
                 .assert(hasText("Andrei drives, leaves at 08:30"))
                 .assert(hasText("2 seats free"))
-            // The alternative is a button of its own, so screen readers reach it after the card.
-            onNodeWithTag("today.alternative.lake-weiss.14:00").assert(hasText("Also good: Lake Weiss, 14:00–17:00"))
+            // The other spots are chips of their own with the name only, so screen readers reach them after the card.
+            onNodeWithTag("today.alternative.2026-10-24.lake-weiss").assert(hasText("Lake Weiss")).assert(hasText("14:00").not())
+            onNodeWithTag("today.alternative.2026-10-24.salt-lagoon").assert(hasText("Salt Lagoon"))
         }
 
     @Test
-    fun `a GO card opens its spot on that day and an alternative opens its own spot`() =
+    fun `a GO card opens its spot on that day and a chip opens its own spot and not the card`() =
         runComposeUiTest {
             show(TodayPreviewData.ready)
             scrollTo("today.day.2026-10-24")
 
-            onNodeWithTag("today.day.2026-10-24").assert(hasClickAction()).performClick()
-            onNodeWithTag("today.alternative.lake-weiss.14:00").performClick()
+            onNodeWithTag("today.day.2026-10-24").assert(hasClickAction())
+            // Where the card has no chip or button of its own: its top edge, inside the padding.
+            onNodeWithTag("today.day.2026-10-24").performTouchInput { click(Offset(width / 2f, 1f)) }
+            onNodeWithTag("today.alternative.2026-10-24.lake-weiss").performClick()
 
             assertEquals(
                 listOf<TodayIntent>(
@@ -173,10 +179,33 @@ class TodayScreenTest {
             assertEquals(listOf<TodayIntent>(TodayIntent.OpenRoute(TodayPreviewData.nordstrandBay)), intents)
             val button = onNodeWithTag("today.route.2026-10-24").getUnclippedBoundsInRoot()
             assertTrue(button.height >= Sizes.touchTarget && button.width >= Sizes.touchTarget, "$button")
-            // Under the confidence chip, above the rides.
+            // The last thing on the card: under the confidence chip, the other spots and the rides.
             val chip = onNodeWithText("High confidence", useUnmergedTree = true).getUnclippedBoundsInRoot()
+            val spot = onNodeWithTag("today.alternative.2026-10-24.salt-lagoon").getUnclippedBoundsInRoot()
             val ride = onNodeWithTag("today.ride.rid_7f3c", useUnmergedTree = true).getUnclippedBoundsInRoot()
-            assertTrue(chip.bottom <= button.top && button.bottom <= ride.top, "$chip $button $ride")
+            val divider = onNodeWithTag("today.divider.2026-10-24", useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue(
+                chip.bottom <= spot.top && spot.bottom <= divider.top && divider.bottom <= ride.top && ride.bottom <= button.top,
+                "$chip $spot $divider $ride $button",
+            )
+        }
+
+    @Test
+    fun `without a crew the divider stands between the chips and Route and a card without chips has none`() =
+        runComposeUiTest {
+            val alone = TodayPreviewData.saturdayOn.copy(rides = emptyList(), hasCrew = false, offer = null)
+            val plain = alone.copy(date = LocalDate(2026, 10, 25), alternatives = emptyList())
+            show(TodayState(TodayState.Content.Ready(listOf(alone, plain))))
+
+            scrollTo("today.route.2026-10-24")
+            val spot = onNodeWithTag("today.alternative.2026-10-24.salt-lagoon").getUnclippedBoundsInRoot()
+            val divider = onNodeWithTag("today.divider.2026-10-24", useUnmergedTree = true).getUnclippedBoundsInRoot()
+            val button = onNodeWithTag("today.route.2026-10-24").getUnclippedBoundsInRoot()
+            assertTrue(spot.bottom <= divider.top && divider.bottom <= button.top, "$spot $divider $button")
+
+            scrollTo("today.route.2026-10-25")
+            onNodeWithTag("today.route.2026-10-25").assertIsDisplayed()
+            onNodeWithTag("today.divider.2026-10-25", useUnmergedTree = true).assertDoesNotExist()
         }
 
     @Test
@@ -215,7 +244,7 @@ class TodayScreenTest {
         }
 
     @Test
-    fun `a NO-GO card with several spots opens each spot from its line and with one spot as a whole`() =
+    fun `a NO-GO card with several spots opens each spot from its chip and with one spot as a whole`() =
         runComposeUiTest {
             show(TodayPreviewData.ready)
 
@@ -233,7 +262,7 @@ class TodayScreenTest {
         }
 
     @Test
-    fun `a NO-GO day gives the reason for each spot and the next good day`() =
+    fun `a NO-GO day gives the main reason and the next good day and its spots show only their names`() =
         runComposeUiTest {
             show(TodayPreviewData.ready)
 
@@ -242,27 +271,19 @@ class TodayScreenTest {
                 .assert(hasText("Today"))
                 .assert(hasText("Too gusty"))
                 .assert(hasText("Next good day: Saturday"))
-            onNodeWithTag("today.spot.2026-10-22.lake-weiss").assert(hasText("Lake Weiss: Too gusty"))
-            onNodeWithTag("today.spot.2026-10-22.nordstrand-bay").assert(hasText("Nordstrand Bay: Offshore wind — dangerous here"))
+            onNodeWithTag("today.spot.2026-10-22.lake-weiss").assert(hasText("Lake Weiss")).assert(hasText("Too gusty").not())
+            onNodeWithTag(
+                "today.spot.2026-10-22.nordstrand-bay",
+            ).assert(hasText("Nordstrand Bay")).assert(hasText("Offshore", substring = true).not())
         }
 
     @Test
     fun `a day whose wind is good only outside the riding hours says so`() =
         runComposeUiTest {
-            val outside =
-                TodayPreviewData.tooShortTomorrow.copy(
-                    reason = Reason.OUTSIDE_RIDING_HOURS,
-                    spots =
-                        listOf(
-                            SpotReasonUi(SpotId("lake-weiss"), "Lake Weiss", Reason.TOO_LIGHT),
-                            SpotReasonUi(SpotId("nordstrand-bay"), "Nordstrand Bay", Reason.OUTSIDE_RIDING_HOURS),
-                        ),
-                )
+            val outside = TodayPreviewData.tooShortTomorrow.copy(reason = Reason.OUTSIDE_RIDING_HOURS)
             show(TodayPreviewData.ready.copy(content = TodayState.Content.Ready(listOf(outside))))
 
             onNodeWithTag("today.day.2026-10-23").assert(hasText("Wind only outside your riding hours"))
-            onNodeWithTag("today.spot.2026-10-23.nordstrand-bay").assert(hasText("Nordstrand Bay: Wind only outside your riding hours"))
-            onNodeWithTag("today.spot.2026-10-23.lake-weiss").assert(hasText("Lake Weiss: Not enough wind"))
         }
 
     @Test
@@ -359,20 +380,17 @@ class TodayScreenTest {
         }
 
     @Test
-    fun `the spot lines of a NO-GO card are separate buttons and bolder than the next good day hint`() =
+    fun `the spots of a NO-GO card are chips that are buttons and the next good day is a regular hint`() =
         runComposeUiTest {
             show(TodayPreviewData.ready)
 
-            val lines = listOf("lake-weiss", "nordstrand-bay").map { onNodeWithTag("today.spot.2026-10-22.$it") }
-            lines.forEach { line ->
-                line.assert(hasClickAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-                assertTrue(line.getUnclippedBoundsInRoot().let { it.bottom - it.top } >= Sizes.touchTarget)
+            val chips = listOf("lake-weiss", "nordstrand-bay").map { onNodeWithTag("today.spot.2026-10-22.$it") }
+            chips.forEach { chip ->
+                chip.assert(hasClickAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+                assertTrue(chip.getUnclippedBoundsInRoot().let { it.bottom - it.top } >= Sizes.touchTarget)
             }
-            val (first, second) = lines.map { it.getUnclippedBoundsInRoot() }
-            assertTrue(second.top > first.bottom, "The lines touch: $first $second")
-            // A filled line keeps its text clear of the fill's edge; a line with no fill starts at its own edge.
-            val text = onNode(hasText("Lake Weiss: Too gusty"), useUnmergedTree = true).getUnclippedBoundsInRoot()
-            assertTrue(text.left - first.left >= Spacing.s, "The text is at the edge of its line: $text $first")
+            val (first, second) = chips.map { it.getUnclippedBoundsInRoot() }
+            assertTrue(second.left >= first.right + Spacing.s || second.top >= first.bottom, "The chips touch: $first $second")
 
             fun styleOf(matcher: SemanticsMatcher): TextStyle {
                 val layouts = mutableListOf<TextLayoutResult>()
@@ -382,13 +400,48 @@ class TodayScreenTest {
                 ).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
                 return layouts.single().layoutInput.style
             }
-            val spot = styleOf(hasText("Lake Weiss: Too gusty") and hasAnyAncestor(hasTestTag("today.spot.2026-10-22.lake-weiss")))
+            val chip = styleOf(hasText("Lake Weiss") and hasAnyAncestor(hasTestTag("today.spot.2026-10-22.lake-weiss")))
             val hint = styleOf(hasText("Next good day: Saturday") and hasAnyAncestor(hasTestTag("today.day.2026-10-22")))
-            val reason = styleOf(hasText("Too gusty") and hasAnyAncestor(hasTestTag("today.day.2026-10-22")))
-            assertTrue(assertNotNull(spot.fontWeight) > assertNotNull(hint.fontWeight), "$spot $hint")
             assertEquals(FontWeight.Normal, hint.fontWeight ?: FontWeight.Normal)
-            assertTrue(hint.fontSize < spot.fontSize, "$hint $spot")
-            assertTrue(spot.fontSize < reason.fontSize, "$spot $reason")
+            assertTrue(hint.fontSize < chip.fontSize, "$hint $chip")
+        }
+
+    @Test
+    fun `the other spots of a GO card are chips that are buttons and do not overlap`() =
+        runComposeUiTest {
+            show(TodayPreviewData.ready)
+            scrollTo("today.day.2026-10-24")
+
+            val chips = listOf("lake-weiss", "salt-lagoon").map { onNodeWithTag("today.alternative.2026-10-24.$it") }
+            chips.forEach { chip ->
+                chip.assert(hasClickAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+                assertTrue(chip.getUnclippedBoundsInRoot().let { it.bottom - it.top } >= Sizes.touchTarget)
+            }
+            val (first, second) = chips.map { it.getUnclippedBoundsInRoot() }
+            assertTrue(second.left >= first.right + Spacing.s || second.top >= first.bottom, "The chips touch: $first $second")
+        }
+
+    @Test
+    fun `a long spot name wraps inside its chip at twice the font size on a phone`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            val long = "Sandbank Lagoon Windsurf and Kite Station"
+            val ready = TodayPreviewData.ready.content as TodayState.Content.Ready
+            val noGo = TodayPreviewData.gustyToday.copy(spots = TodayPreviewData.gustyToday.spots + SpotChipUi(SpotId("long"), long))
+            show(TodayPreviewData.ready.copy(content = TodayState.Content.Ready(listOf(noGo) + ready.days.drop(1))), fontScale = 2f)
+
+            val chip = onNodeWithTag("today.spot.2026-10-22.long").assert(hasText(long))
+            val layouts = mutableListOf<TextLayoutResult>()
+            onNodeWithText(long, useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .config[SemanticsActions.GetTextLayoutResult]
+                .action
+                ?.invoke(layouts)
+            val text = layouts.single()
+            assertTrue(text.lineCount > 1 && !text.didOverflowWidth && !text.didOverflowHeight, "The name is cut: ${text.lineCount} lines")
+            val card = onNodeWithTag("today.day.2026-10-22").getUnclippedBoundsInRoot()
+            val pill = chip.getUnclippedBoundsInRoot()
+            assertTrue(pill.left >= card.left && pill.right <= card.right, "The chip leaves its card: $pill $card")
+            assertNothingCutOff(lastText = "Andrei drives, leaves at 08:30")
         }
 
     @Test

@@ -34,17 +34,17 @@ internal sealed interface DayUi {
         val confidence: Confidence,
         val rides: List<RideUi>,
         val hasCrew: Boolean,
-        val alternatives: List<AlternativeUi>,
+        val alternatives: List<SpotChipUi>,
         /** What "I'm going" offers the crew; null without a crew, or when the rider already drives or rides along. */
         val offer: RideOfferUi? = null,
     ) : DayUi
 
-    /** [spots] holds the reason of every favorite spot; with one spot that is the main [reason] again. */
+    /** [spots] holds every favorite spot, each shown as a chip when there are several. */
     data class NoGo(
         override val date: LocalDate,
         override val label: DayLabel,
         val reason: Reason,
-        val spots: List<SpotReasonUi>,
+        val spots: List<SpotChipUi>,
         val nextGoDay: DayLabel?,
     ) : DayUi
 }
@@ -77,14 +77,11 @@ internal data class RideOfferUi(
     val departAt: Instant,
 )
 
-internal data class AlternativeUi(
+/**
+ * A spot a day card offers as a chip, by its name only; its forecast is one press away. On a GO day these are the other
+ * spots with a window that day, on a NO-GO day every favorite spot.
+ */
+internal data class SpotChipUi(
     val spotId: SpotId,
     val spotName: String,
-    val window: TimeRange,
-)
-
-internal data class SpotReasonUi(
-    val spotId: SpotId,
-    val spotName: String,
-    val reason: Reason,
 )

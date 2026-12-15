@@ -25,7 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ConfidenceChip
 import io.github.esseckers.pursuitofwind.core.designsystem.component.IconLine
-import io.github.esseckers.pursuitofwind.core.designsystem.component.LinkRow
+import io.github.esseckers.pursuitofwind.core.designsystem.component.SpotChip
 import io.github.esseckers.pursuitofwind.core.designsystem.component.VerdictBadge
 import io.github.esseckers.pursuitofwind.core.designsystem.component.VerdictCard
 import io.github.esseckers.pursuitofwind.core.designsystem.component.verdictPalette
@@ -41,7 +41,6 @@ import io.github.esseckers.pursuitofwind.core.resources.confidence_unknown_hint
 import io.github.esseckers.pursuitofwind.core.resources.decimal_separator
 import io.github.esseckers.pursuitofwind.core.resources.open_spot
 import io.github.esseckers.pursuitofwind.core.resources.ride_you_ride
-import io.github.esseckers.pursuitofwind.core.resources.today_alternative
 import io.github.esseckers.pursuitofwind.core.resources.today_im_going
 import io.github.esseckers.pursuitofwind.core.resources.today_im_going_description
 import io.github.esseckers.pursuitofwind.core.resources.today_kite
@@ -50,7 +49,6 @@ import io.github.esseckers.pursuitofwind.core.resources.today_leave_now
 import io.github.esseckers.pursuitofwind.core.resources.today_next_go
 import io.github.esseckers.pursuitofwind.core.resources.today_no_next_go
 import io.github.esseckers.pursuitofwind.core.resources.today_no_rides
-import io.github.esseckers.pursuitofwind.core.resources.today_spot_reason
 import io.github.esseckers.pursuitofwind.core.ui.DayLabel
 import io.github.esseckers.pursuitofwind.core.ui.dayLabel
 import io.github.esseckers.pursuitofwind.core.ui.dayReasonLabel
@@ -65,6 +63,7 @@ import io.github.esseckers.pursuitofwind.engine.model.Verdict
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.DayUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideOfferUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideUi
+import io.github.esseckers.pursuitofwind.feature.today.presentation.model.SpotChipUi
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -124,20 +123,22 @@ private fun GoCard(
         )
         ConfidenceChip(confidence = day.confidence)
         confidenceHint(day.confidence)?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
-        RouteButton(day, onOpenRoute)
-        if (day.rides.isNotEmpty() || day.hasCrew || day.alternatives.isNotEmpty()) {
-            HorizontalDivider(color = LocalContentColor.current.copy(alpha = DIVIDER_ALPHA))
-            Rides(day, onOfferRide)
-            day.alternatives.forEach { alternative ->
-                LinkRow(
-                    text = stringResource(Res.string.today_alternative, alternative.spotName, alternative.window.toString()),
-                    onClickLabel = stringResource(Res.string.open_spot, alternative.spotName),
-                    onClick = { onOpenSpot(alternative.spotId) },
-                    // One spot can have several windows in a day; its tag names the window's start too.
-                    modifier = Modifier.testTag("today.alternative.${alternative.spotId.value}.${alternative.window.start}"),
-                )
-            }
+        if (day.alternatives.isNotEmpty()) {
+            SpotChips(
+                spots = day.alternatives,
+                tag = { "today.alternative.${day.date}.${it.value}" },
+                onOpenSpot = onOpenSpot,
+            )
         }
+        if (day.rides.isNotEmpty() || day.hasCrew || day.alternatives.isNotEmpty()) {
+            HorizontalDivider(
+                color = LocalContentColor.current.copy(alpha = DIVIDER_ALPHA),
+                modifier = Modifier.testTag("today.divider.${day.date}"),
+            )
+            Rides(day, onOfferRide)
+        }
+        // Last on the card: one press from the answer to the way there.
+        RouteButton(day, onOpenRoute)
     }
 }
 
@@ -213,7 +214,7 @@ private fun RideLine(ride: RideUi) {
     }
 }
 
-/** With one favorite spot the whole card opens it; with several, each spot's line opens that spot. */
+/** With one favorite spot the whole card opens it; with several, each spot is a chip that opens that spot. */
 @Composable
 private fun NoGoCard(
     day: DayUi.NoGo,
@@ -229,21 +230,13 @@ private fun NoGoCard(
     ) {
         CardHeader(verdict = Verdict.NO_GO, label = day.label)
         Text(text = stringResource(dayReasonLabel(day.reason)), style = MaterialTheme.typography.titleMedium)
-        // One spot's reason is the main reason; listing it again would add nothing.
+        // One spot is not a chip: the whole card opens it.
         if (day.spots.size > 1) {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                day.spots.forEach { spot ->
-                    LinkRow(
-                        text = stringResource(Res.string.today_spot_reason, spot.spotName, stringResource(dayReasonLabel(spot.reason))),
-                        onClickLabel = stringResource(Res.string.open_spot, spot.spotName),
-                        onClick = { onOpenSpot(spot.spotId) },
-                        // Bolder than the hint under the list, on a fill of its own: it reads as something to press.
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                        container = LocalContentColor.current.copy(alpha = SPOT_FILL_ALPHA),
-                        modifier = Modifier.testTag("today.spot.${day.date}.${spot.spotId.value}"),
-                    )
-                }
-            }
+            SpotChips(
+                spots = day.spots,
+                tag = { "today.spot.${day.date}.${it.value}" },
+                onOpenSpot = onOpenSpot,
+            )
         }
         Text(
             text =
@@ -253,10 +246,30 @@ private fun NoGoCard(
                         dayLabel(it, inSentence = true),
                     )
                 } ?: stringResource(Res.string.today_no_next_go),
-            // A hint: smaller than the spot lines and regular, still in the full content color so it stays readable.
+            // A hint: smaller than the spot chips and regular, still in the full content color so it stays readable.
             style = MaterialTheme.typography.bodySmall,
             color = verdictPalette(Verdict.NO_GO).onContainer,
         )
+    }
+}
+
+/** The spots a card offers, one chip each with the name only; a chip's press is its own, not the card's. */
+@Composable
+private fun SpotChips(
+    spots: List<SpotChipUi>,
+    tag: (SpotId) -> String,
+    onOpenSpot: (SpotId) -> Unit,
+) {
+    // Each chip is at least a touch target tall; the rows sit flush, so the pills show about 12 dp apart.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), itemVerticalAlignment = Alignment.CenterVertically) {
+        spots.forEach { spot ->
+            SpotChip(
+                name = spot.spotName,
+                onClickLabel = stringResource(Res.string.open_spot, spot.spotName),
+                onClick = { onOpenSpot(spot.spotId) },
+                modifier = Modifier.testTag(tag(spot.spotId)),
+            )
+        }
     }
 }
 
@@ -278,6 +291,3 @@ private fun CardHeader(
 }
 
 private const val DIVIDER_ALPHA = 0.2f
-
-/** The content color at this alpha over the card: a quiet fill that keeps the text above 8:1 in both themes. */
-private const val SPOT_FILL_ALPHA = 0.12f

@@ -11,11 +11,10 @@ import io.github.esseckers.pursuitofwind.data.model.WindUnit
 import io.github.esseckers.pursuitofwind.engine.model.Confidence
 import io.github.esseckers.pursuitofwind.engine.model.Reason
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
-import io.github.esseckers.pursuitofwind.feature.today.presentation.model.AlternativeUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.DayUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideOfferUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideUi
-import io.github.esseckers.pursuitofwind.feature.today.presentation.model.SpotReasonUi
+import io.github.esseckers.pursuitofwind.feature.today.presentation.model.SpotChipUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState.Content
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.WindRange
@@ -42,8 +41,8 @@ internal object TodayPreviewData {
             reason = Reason.GUSTY,
             spots =
                 listOf(
-                    SpotReasonUi(SpotId("lake-weiss"), "Lake Weiss", Reason.GUSTY),
-                    SpotReasonUi(SpotId("nordstrand-bay"), "Nordstrand Bay", Reason.OFFSHORE_DANGER),
+                    SpotChipUi(SpotId("lake-weiss"), "Lake Weiss"),
+                    SpotChipUi(SpotId("nordstrand-bay"), "Nordstrand Bay"),
                 ),
             nextGoDay = saturday,
         )
@@ -53,7 +52,7 @@ internal object TodayPreviewData {
             date = LocalDate(2026, 10, 23),
             label = DayLabel.Tomorrow,
             reason = Reason.WINDOW_TOO_SHORT,
-            spots = listOf(SpotReasonUi(SpotId("nordstrand-bay"), "Nordstrand Bay", Reason.WINDOW_TOO_SHORT)),
+            spots = listOf(SpotChipUi(SpotId("nordstrand-bay"), "Nordstrand Bay")),
             nextGoDay = saturday,
         )
 
@@ -83,7 +82,11 @@ internal object TodayPreviewData {
                     ),
                 ),
             hasCrew = true,
-            alternatives = listOf(AlternativeUi(SpotId("lake-weiss"), "Lake Weiss", TimeRange("14:00", "17:00"))),
+            alternatives =
+                listOf(
+                    SpotChipUi(SpotId("lake-weiss"), "Lake Weiss"),
+                    SpotChipUi(SpotId("salt-lagoon"), "Salt Lagoon"),
+                ),
             offer =
                 RideOfferUi(
                     spotId = SpotId("nordstrand-bay"),

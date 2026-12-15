@@ -1,6 +1,5 @@
 package io.github.esseckers.pursuitofwind.core.designsystem.component
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -99,8 +97,7 @@ internal fun BarIconButton(
 
 /**
  * One line that opens something else, with a chevron at the end. Screen readers read [text] and offer [onClickLabel]
- * as the action. With a [container] the row is a filled, rounded surface of its own and its content keeps clear of the edge
- * of the fill, so it reads as a button; without one it is a plain line.
+ * as the action.
  */
 @Composable
 internal fun LinkRow(
@@ -109,18 +106,14 @@ internal fun LinkRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyMedium,
-    container: Color = Color.Unspecified,
 ) {
-    val filled = container != Color.Unspecified
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .heightIn(min = Sizes.touchTarget)
                 .clip(MaterialTheme.shapes.small)
-                .then(if (filled) Modifier.background(container) else Modifier)
-                .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
-                .then(if (filled) Modifier.padding(horizontal = Spacing.s, vertical = Spacing.xs) else Modifier),
+                .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {

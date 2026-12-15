@@ -26,11 +26,10 @@ import io.github.esseckers.pursuitofwind.feature.today.domain.entity.SpotForecas
 import io.github.esseckers.pursuitofwind.feature.today.domain.mapper.TodayEvaluationMapper
 import io.github.esseckers.pursuitofwind.feature.today.hour
 import io.github.esseckers.pursuitofwind.feature.today.mySpot
-import io.github.esseckers.pursuitofwind.feature.today.presentation.model.AlternativeUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.DayUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideOfferUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideUi
-import io.github.esseckers.pursuitofwind.feature.today.presentation.model.SpotReasonUi
+import io.github.esseckers.pursuitofwind.feature.today.presentation.model.SpotChipUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.WindRange
 import io.github.esseckers.pursuitofwind.feature.today.ride
 import io.github.esseckers.pursuitofwind.feature.today.saturdayOn
@@ -88,7 +87,7 @@ class DayCardsMapperTest {
                 THURSDAY,
                 DayLabel.Today,
                 Reason.TOO_LIGHT,
-                spots = listOf(SpotReasonUi(SpotId("nordstrand-bay"), "Nordstrand Bay", Reason.TOO_LIGHT)),
+                spots = listOf(SpotChipUi(SpotId("nordstrand-bay"), "Nordstrand Bay")),
                 nextGoDay = DayLabel.Weekday(DayOfWeek.SATURDAY),
             ),
             today,
@@ -97,14 +96,14 @@ class DayCardsMapperTest {
     }
 
     @Test
-    fun `the reason of each spot is listed`() {
+    fun `every spot is listed on a NO-GO day`() {
         val offshore = day(THURSDAY, bearingDeg = 100.0) { 18.0 }
         val today = cards(forecasts = mapOf("nordstrand-bay" to day(THURSDAY) { 6.0 }, "salt-lagoon" to offshore)).first()
 
         assertEquals(
             listOf(
-                SpotReasonUi(SpotId("nordstrand-bay"), "Nordstrand Bay", Reason.TOO_LIGHT),
-                SpotReasonUi(SpotId("salt-lagoon"), "Salt Lagoon", Reason.DIRECTION_UNRIDEABLE),
+                SpotChipUi(SpotId("nordstrand-bay"), "Nordstrand Bay"),
+                SpotChipUi(SpotId("salt-lagoon"), "Salt Lagoon"),
             ),
             assertIs<DayUi.NoGo>(today).spots,
         )
@@ -129,8 +128,27 @@ class DayCardsMapperTest {
         val saturday = cards(forecasts = mapOf("nordstrand-bay" to saturdayOn(), "salt-lagoon" to weaker))[2]
 
         assertEquals(
-            listOf(AlternativeUi(SpotId("salt-lagoon"), "Salt Lagoon", TimeRange("14:00", "16:00"))),
+            listOf(SpotChipUi(SpotId("salt-lagoon"), "Salt Lagoon")),
             assertIs<DayUi.Go>(saturday).alternatives,
+        )
+    }
+
+    @Test
+    fun `the other spots are listed once each in the order of their best window and never the day's own spot`() {
+        val light = day(THURSDAY) { 6.0 } + day(FRIDAY) { 6.0 }
+        // Nordstrand Bay wins with 13:00–17:00 and has a second window in the morning, 09:00–11:00.
+        val own = light + day(SATURDAY) { if (it in 9..10 || it in 13..16) 20.0 else 6.0 }
+        // Salt Lagoon has the next longest window, 09:00–12:00, and a second one; Lake Weiss has one short window.
+        val twice = light + day(SATURDAY) { if (it in 9..11 || it in 14..15) 20.0 else 6.0 }
+        val once = light + day(SATURDAY) { if (it in 14..15) 20.0 else 6.0 }
+        val saturday =
+            assertIs<DayUi.Go>(cards(forecasts = mapOf("lake-weiss" to once, "nordstrand-bay" to own, "salt-lagoon" to twice))[2])
+
+        assertEquals(SpotId("nordstrand-bay"), saturday.spotId)
+        assertEquals(TimeRange("13:00", "17:00"), saturday.window)
+        assertEquals(
+            listOf(SpotChipUi(SpotId("salt-lagoon"), "Salt Lagoon"), SpotChipUi(SpotId("lake-weiss"), "Lake Weiss")),
+            saturday.alternatives,
         )
     }
 
@@ -249,9 +267,14 @@ class DayCardsMapperTest {
     }
 
     private companion object {
-        val NAMES = mapOf("nordstrand-bay" to "Nordstrand Bay", "salt-lagoon" to "Salt Lagoon")
+        val NAMES = mapOf("nordstrand-bay" to "Nordstrand Bay", "salt-lagoon" to "Salt Lagoon", "lake-weiss" to "Lake Weiss")
 
         /** Each spot at a place of its own, so a card with another spot's place is seen. */
-        val PLACES = mapOf("nordstrand-bay" to GeoPoint(54.5, 8.8), "salt-lagoon" to GeoPoint(54.45, 8.95))
+        val PLACES =
+            mapOf(
+                "nordstrand-bay" to GeoPoint(54.5, 8.8),
+                "salt-lagoon" to GeoPoint(54.45, 8.95),
+                "lake-weiss" to GeoPoint(54.3, 9.1),
+            )
     }
 }

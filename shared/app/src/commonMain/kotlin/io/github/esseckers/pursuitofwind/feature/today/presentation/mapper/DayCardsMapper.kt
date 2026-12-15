@@ -17,11 +17,10 @@ import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.today.domain.entity.CrewRidesEntity
 import io.github.esseckers.pursuitofwind.feature.today.domain.entity.DayEvaluationEntity
 import io.github.esseckers.pursuitofwind.feature.today.domain.entity.SpotForecastEntity
-import io.github.esseckers.pursuitofwind.feature.today.presentation.model.AlternativeUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.DayUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideOfferUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideUi
-import io.github.esseckers.pursuitofwind.feature.today.presentation.model.SpotReasonUi
+import io.github.esseckers.pursuitofwind.feature.today.presentation.model.SpotChipUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.WindRange
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -70,17 +69,31 @@ internal class DayCardsMapper(
             confidence = confidence,
             rides = rides,
             hasCrew = crew.hasCrew,
-            alternatives = alternatives.map { AlternativeUi(it.spotId, nameOf(it.spotId), it.ridingTime()) },
+            alternatives = otherSpots(window.spotId, alternatives),
             offer = if (crew.hasCrew && !takingPart) RideOfferUi(window.spotId, window.usableStart, window.end, leaveBy) else null,
         )
     }
+
+    /**
+     * The other spots with a window that day, in the order of their best window. A spot can have several windows in a
+     * day, and the day's own spot can have a second one; each spot is listed once, and not the day's own.
+     */
+    private fun otherSpots(
+        own: SpotId,
+        windows: List<SessionWindow>,
+    ): List<SpotChipUi> =
+        windows
+            .map { it.spotId }
+            .filterNot { it == own }
+            .distinct()
+            .map { SpotChipUi(it, nameOf(it)) }
 
     private fun DayDecision.NoGo.toUi(): DayUi.NoGo =
         DayUi.NoGo(
             date = date,
             label = label(date),
             reason = primaryReason,
-            spots = details.map { SpotReasonUi(it.spotId, nameOf(it.spotId), it.reason) },
+            spots = details.map { SpotChipUi(it.spotId, nameOf(it.spotId)) },
             nextGoDay = nextGoDay?.let(::label),
         )
 
