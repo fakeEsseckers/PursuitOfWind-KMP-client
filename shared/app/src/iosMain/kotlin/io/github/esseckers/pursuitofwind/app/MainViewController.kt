@@ -9,12 +9,17 @@ import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.platform.BackgroundRefreshScheduler
 import io.github.esseckers.pursuitofwind.core.platform.IosBackgroundRefreshScheduler
 import io.github.esseckers.pursuitofwind.core.platform.IosLinkLauncher
+import io.github.esseckers.pursuitofwind.core.platform.IosLocalNotifier
 import io.github.esseckers.pursuitofwind.core.platform.IosLocationPermission
+import io.github.esseckers.pursuitofwind.core.platform.IosNotificationPermission
 import io.github.esseckers.pursuitofwind.core.platform.IosShareLauncher
 import io.github.esseckers.pursuitofwind.core.platform.IosTextClipboard
 import io.github.esseckers.pursuitofwind.core.platform.LinkLauncher
+import io.github.esseckers.pursuitofwind.core.platform.LocalNotifier
 import io.github.esseckers.pursuitofwind.core.platform.LocationPermission
 import io.github.esseckers.pursuitofwind.core.platform.NoPushToken
+import io.github.esseckers.pursuitofwind.core.platform.NotificationPermission
+import io.github.esseckers.pursuitofwind.core.platform.NotificationTapDelegate
 import io.github.esseckers.pursuitofwind.core.platform.PushTokenSource
 import io.github.esseckers.pursuitofwind.core.platform.ShareLauncher
 import io.github.esseckers.pursuitofwind.core.platform.TextClipboard
@@ -41,10 +46,13 @@ fun MainViewController(): UIViewController {
                 single<SpotMap> { MapLibreSpotMap() }
                 single<TextClipboard> { IosTextClipboard() }
                 single<LocationPermission> { IosLocationPermission() }
+                single<LocalNotifier> { IosLocalNotifier() }
+                single<NotificationPermission> { IosNotificationPermission() }
                 single<BackgroundRefreshScheduler> { IosBackgroundRefreshScheduler() }
                 single<PushTokenSource> { NoPushToken }
             },
     )
+    NotificationTapDelegate.install()
     return ComposeUIViewController { App() }
 }
 
