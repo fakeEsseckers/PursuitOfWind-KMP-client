@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.today.presentation.model
 
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import kotlinx.datetime.LocalDate
 
@@ -12,6 +13,11 @@ internal sealed interface TodayIntent {
     data class OpenSpot(
         val spotId: SpotId,
         val date: LocalDate,
+    ) : TodayIntent
+
+    /** "Route": show the way to the spot at [destination] in a maps app. */
+    data class OpenRoute(
+        val destination: GeoPoint,
     ) : TodayIntent
 
     /** Set up the profile that is still missing. */

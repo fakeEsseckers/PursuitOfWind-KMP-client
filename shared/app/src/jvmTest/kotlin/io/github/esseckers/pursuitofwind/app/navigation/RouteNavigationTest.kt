@@ -1,0 +1,150 @@
+package io.github.esseckers.pursuitofwind.app.navigation
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
+import io.github.esseckers.pursuitofwind.core.platform.LinkLauncher
+import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
+import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
+import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
+import io.github.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
+import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
+import io.github.esseckers.pursuitofwind.feature.spotdetail.alex
+import io.github.esseckers.pursuitofwind.feature.spotdetail.at
+import io.github.esseckers.pursuitofwind.testing.RecordingLinkLauncher
+import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
+import io.github.esseckers.pursuitofwind.testing.testGraph
+import io.github.esseckers.pursuitofwind.testing.value
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.setMain
+import org.koin.compose.KoinIsolatedContext
+import java.util.Locale
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.hours
+
+/**
+ * "Route" with the app's real screens on the real data layer: a press on a GO day of Today, and on a spot's forecast,
+ * hands the system the link to that spot's place, and says so in a message when nothing can open it. The system's link
+ * opening is a [RecordingLinkLauncher].
+ */
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
+class RouteNavigationTest {
+    private val clock = ControllableClock(at(SATURDAY, 8))
+    private val graph =
+        testGraph(clock).also { graph ->
+            // As in AppNavigationTest: the desktop test runtime has no main dispatcher.
+            runBlocking {
+                graph.koin
+                    .get<ProfileRepository>()
+                    .save(alex())
+                    .value()
+                graph.koin
+                    .get<SpotRepository>()
+                    .follow(NORDSTRAND, 2.hours, favorite = true)
+                    .value()
+            }
+        }
+    private val viewModels = ViewModelStore()
+    private val owner =
+        object : ViewModelStoreOwner {
+            override val viewModelStore = viewModels
+        }
+    private val systemLocale = Locale.getDefault()
+    private val launcher = graph.koin.get<LinkLauncher>() as RecordingLinkLauncher
+
+    @BeforeTest
+    fun english() {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        Locale.setDefault(Locale.ENGLISH)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        viewModels.clear()
+        graph.close()
+        releaseMainDispatcher()
+        Locale.setDefault(systemLocale)
+    }
+
+    @Test
+    fun `Route on a GO day opens the way to that spot, and a message says so when nothing can open it`() =
+        runComposeUiTest {
+            showApp()
+
+            val route = "today.route.$SATURDAY"
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(route)).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("today.days").performScrollToNode(hasTestTag(route))
+            onNodeWithTag(route).performClick()
+
+            waitUntil(timeoutMillis = TIMEOUT_MS) { launcher.opened.isNotEmpty() }
+            assertEquals(listOf(NORDSTRAND_ROUTE), launcher.opened)
+            // The card did not open the forecast, and nothing was said: the link was opened.
+            onNodeWithTag("today.header").assertIsDisplayed()
+            onNodeWithText("No app could open the route").assertDoesNotExist()
+
+            launcher.result = false
+            onNodeWithTag(route).performClick()
+
+            waitUntil(timeoutMillis = TIMEOUT_MS) { launcher.opened.size == 2 }
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasText("No app could open the route")).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(listOf(NORDSTRAND_ROUTE, NORDSTRAND_ROUTE), launcher.opened)
+        }
+
+    @Test
+    fun `Route on a spot's forecast opens the way to that spot, and a message says so when nothing can open it`() =
+        runComposeUiTest {
+            showApp()
+            val saturday = "today.day.$SATURDAY"
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(saturday)).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("today.days").performScrollToNode(hasTestTag(saturday))
+            // The card's own press, not a tap at its middle: "Route" stands on the card too.
+            onNodeWithTag(saturday).performSemanticsAction(SemanticsActions.OnClick)
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.route")).fetchSemanticsNodes().isNotEmpty() }
+
+            onNodeWithTag("spot.route").assertIsDisplayed().performClick()
+            assertEquals(listOf(NORDSTRAND_ROUTE), launcher.opened)
+            onNodeWithText("No app could open the route").assertDoesNotExist()
+
+            launcher.result = false
+            onNodeWithTag("spot.route").performClick()
+
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasText("No app could open the route")).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(listOf(NORDSTRAND_ROUTE, NORDSTRAND_ROUTE), launcher.opened)
+        }
+
+    /** The app on the test graph, at Today. */
+    private fun ComposeUiTest.showApp() {
+        setContent {
+            KoinIsolatedContext(graph) {
+                CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
+            }
+        }
+    }
+
+    private companion object {
+        /** Room, DataStore and the HTTP engine run on real threads here; leave room for a cold JVM on CI. */
+        const val TIMEOUT_MS = 10_000L
+
+        /** The route to Nordstrand Bay, as the fake backend places it: its coordinates and nothing else. */
+        const val NORDSTRAND_ROUTE = "https://www.google.com/maps/dir/?api=1&destination=54.4936%2C8.8131"
+    }
+}

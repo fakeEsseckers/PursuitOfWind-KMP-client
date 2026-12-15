@@ -7,6 +7,7 @@ import io.github.esseckers.pursuitofwind.core.ui.TimeRange
 import io.github.esseckers.pursuitofwind.core.ui.clockTime
 import io.github.esseckers.pursuitofwind.core.ui.dayLabelOf
 import io.github.esseckers.pursuitofwind.core.ui.rounded
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.model.Profile
 import io.github.esseckers.pursuitofwind.data.model.RideStatus
 import io.github.esseckers.pursuitofwind.engine.model.DayDecision
@@ -41,6 +42,7 @@ internal class DayCardsMapper(
     private val riderZone: TimeZone,
 ) {
     private val configs: Map<SpotId, SpotConfig> = spots.associate { it.spot.spot.id to it.spot.toSpotConfig() }
+    private val locations: Map<SpotId, GeoPoint> = spots.associate { it.spot.spot.id to it.spot.spot.location }
     private val today: LocalDate = now.toLocalDateTime(riderZone).date
 
     fun map(days: List<DayEvaluationEntity>): List<DayUi> =
@@ -59,6 +61,7 @@ internal class DayCardsMapper(
             label = label(date),
             spotId = window.spotId,
             spotName = nameOf(window.spotId),
+            location = locations.getValue(window.spotId),
             window = window.ridingTime(),
             wind = windRange(day),
             kiteM2 = recommendedKiteM2,

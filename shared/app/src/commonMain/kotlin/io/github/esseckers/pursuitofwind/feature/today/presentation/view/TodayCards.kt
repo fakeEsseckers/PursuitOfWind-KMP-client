@@ -3,10 +3,15 @@ package io.github.esseckers.pursuitofwind.feature.today.presentation.view
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,6 +34,8 @@ import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
 import io.github.esseckers.pursuitofwind.core.domain.entity.RideRoleEntity
 import io.github.esseckers.pursuitofwind.core.resources.Res
+import io.github.esseckers.pursuitofwind.core.resources.action_route
+import io.github.esseckers.pursuitofwind.core.resources.action_route_description
 import io.github.esseckers.pursuitofwind.core.resources.confidence_low_hint
 import io.github.esseckers.pursuitofwind.core.resources.confidence_unknown_hint
 import io.github.esseckers.pursuitofwind.core.resources.decimal_separator
@@ -51,6 +58,7 @@ import io.github.esseckers.pursuitofwind.core.ui.formatKiteSize
 import io.github.esseckers.pursuitofwind.core.ui.rideDriverText
 import io.github.esseckers.pursuitofwind.core.ui.rideSeatsText
 import io.github.esseckers.pursuitofwind.core.ui.windRangeText
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.engine.model.Confidence
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.engine.model.Verdict
@@ -70,6 +78,7 @@ internal fun DayCard(
     onOpenSpot: (SpotId) -> Unit,
     modifier: Modifier = Modifier,
     onOfferRide: (RideOfferUi) -> Unit = {},
+    onOpenRoute: (GeoPoint) -> Unit = {},
 ) {
     val cardModifier =
         modifier
@@ -77,7 +86,7 @@ internal fun DayCard(
             .semantics(mergeDescendants = true) { heading() }
             .testTag("today.day.${day.date}")
     when (day) {
-        is DayUi.Go -> GoCard(day, onOpenSpot, onOfferRide, cardModifier)
+        is DayUi.Go -> GoCard(day, onOpenSpot, onOfferRide, onOpenRoute, cardModifier)
         is DayUi.NoGo -> NoGoCard(day, onOpenSpot, cardModifier)
     }
 }
@@ -87,6 +96,7 @@ private fun GoCard(
     day: DayUi.Go,
     onOpenSpot: (SpotId) -> Unit,
     onOfferRide: (RideOfferUi) -> Unit,
+    onOpenRoute: (GeoPoint) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     VerdictCard(
@@ -114,6 +124,7 @@ private fun GoCard(
         )
         ConfidenceChip(confidence = day.confidence)
         confidenceHint(day.confidence)?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
+        RouteButton(day, onOpenRoute)
         if (day.rides.isNotEmpty() || day.hasCrew || day.alternatives.isNotEmpty()) {
             HorizontalDivider(color = LocalContentColor.current.copy(alpha = DIVIDER_ALPHA))
             Rides(day, onOfferRide)
@@ -127,6 +138,27 @@ private fun GoCard(
                 )
             }
         }
+    }
+}
+
+/** "Route": the way to the spot in a maps app. Its own press, so the card does not open the forecast. */
+@Composable
+private fun RouteButton(
+    day: DayUi.Go,
+    onOpenRoute: (GeoPoint) -> Unit,
+) {
+    val description = stringResource(Res.string.action_route_description, day.spotName)
+    FilledTonalButton(
+        onClick = { onOpenRoute(day.location) },
+        modifier =
+            Modifier
+                .heightIn(min = Sizes.touchTarget)
+                .semantics { contentDescription = description }
+                .testTag("today.route.${day.date}"),
+    ) {
+        Icon(imageVector = AppIcons.Route, contentDescription = null, modifier = Modifier.size(Sizes.icon))
+        Spacer(Modifier.width(Spacing.s))
+        Text(text = stringResource(Res.string.action_route), style = MaterialTheme.typography.labelLarge)
     }
 }
 

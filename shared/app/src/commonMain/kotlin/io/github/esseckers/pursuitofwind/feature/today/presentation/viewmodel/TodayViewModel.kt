@@ -37,6 +37,7 @@ internal class TodayViewModel(
         when (intent) {
             TodayIntent.Refresh -> refresh()
             is TodayIntent.OpenSpot -> postEffect(TodayEffect.OpenSpot(intent.spotId, intent.date))
+            is TodayIntent.OpenRoute -> postEffect(TodayEffect.OpenRoute(intent.destination))
             TodayIntent.SetUpProfile -> postEffect(TodayEffect.OpenProfile)
             TodayIntent.PickSpots -> postEffect(TodayEffect.PickSpots)
             is TodayIntent.OfferRide -> postEffect(TodayEffect.OfferRide(intent.offer))

@@ -23,3 +23,4 @@ One decision per file, numbered in order, never renumbered. Superseded records s
 | [0017](0017-the-profile-belongs-to-the-device.md) | The profile belongs to the device | Accepted |
 | [0018](0018-every-build-talks-to-a-server.md) | Every build talks to a server | Accepted |
 | [0019](0019-deleting-an-account.md) | Deleting an account | Accepted; its crew rules are a draft |
+| [0020](0020-route-to-a-spot-with-a-web-link.md) | Route to a spot with a web link | Accepted |

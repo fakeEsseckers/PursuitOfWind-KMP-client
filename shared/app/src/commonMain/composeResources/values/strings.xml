@@ -112,6 +112,9 @@
     <string name="error_title">Couldn’t load the forecast</string>
 
     <string name="open_spot">Open the forecast for %1$s</string>
+    <string name="action_route">Route</string>
+    <string name="action_route_description">Show the route to %1$s in maps</string>
+    <string name="route_failed">No app could open the route</string>
 
     <!-- Spot detail -->
     <string name="action_back">Back</string>

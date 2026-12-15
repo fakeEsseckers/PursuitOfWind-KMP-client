@@ -3,6 +3,7 @@ package io.github.esseckers.pursuitofwind.feature.today.presentation.model
 import io.github.esseckers.pursuitofwind.core.domain.entity.RideRoleEntity
 import io.github.esseckers.pursuitofwind.core.ui.DayLabel
 import io.github.esseckers.pursuitofwind.core.ui.TimeRange
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
 import io.github.esseckers.pursuitofwind.engine.model.Confidence
 import io.github.esseckers.pursuitofwind.engine.model.Reason
@@ -22,6 +23,8 @@ internal sealed interface DayUi {
         override val label: DayLabel,
         val spotId: SpotId,
         val spotName: String,
+        /** Where the spot is: the destination of its route. */
+        val location: GeoPoint,
         /** When the rider can ride: the window, starting later if the time to leave has passed. */
         val window: TimeRange,
         val wind: WindRange?,

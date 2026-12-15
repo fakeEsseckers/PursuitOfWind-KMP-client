@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.today.presentation.model
 
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import kotlinx.datetime.LocalDate
 
@@ -9,6 +10,11 @@ internal sealed interface TodayEffect {
     data class OpenSpot(
         val spotId: SpotId,
         val date: LocalDate,
+    ) : TodayEffect
+
+    /** Open a maps app with the way to [destination]. */
+    data class OpenRoute(
+        val destination: GeoPoint,
     ) : TodayEffect
 
     /** Navigate to the profile. */

@@ -33,6 +33,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
@@ -150,6 +152,49 @@ class TodayScreenTest {
                 listOf<TodayIntent>(
                     TodayIntent.OpenSpot(SpotId("nordstrand-bay"), LocalDate(2026, 10, 24)),
                     TodayIntent.OpenSpot(SpotId("lake-weiss"), LocalDate(2026, 10, 24)),
+                ),
+                intents,
+            )
+        }
+
+    @Test
+    fun `a GO card has a Route button that sends the spot's place and does not open the spot`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(TodayPreviewData.ready)
+            scrollTo("today.route.2026-10-24")
+
+            onNodeWithTag("today.route.2026-10-24")
+                .assertIsDisplayed()
+                .assert(hasText("Route"))
+                .assert(hasContentDescription("Show the route to Nordstrand Bay in maps"))
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+                .performClick()
+
+            assertEquals(listOf<TodayIntent>(TodayIntent.OpenRoute(TodayPreviewData.nordstrandBay)), intents)
+            val button = onNodeWithTag("today.route.2026-10-24").getUnclippedBoundsInRoot()
+            assertTrue(button.height >= Sizes.touchTarget && button.width >= Sizes.touchTarget, "$button")
+            // Under the confidence chip, above the rides.
+            val chip = onNodeWithText("High confidence", useUnmergedTree = true).getUnclippedBoundsInRoot()
+            val ride = onNodeWithTag("today.ride.rid_7f3c", useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue(chip.bottom <= button.top && button.bottom <= ride.top, "$chip $button $ride")
+        }
+
+    @Test
+    fun `only a GO card has a Route button, and each GO day has its own`() =
+        runComposeUiTest {
+            val second = TodayPreviewData.modelsDisagree.copy(date = LocalDate(2026, 10, 25), alternatives = emptyList(), offer = null)
+            show(TodayState(TodayState.Content.Ready(listOf(TodayPreviewData.gustyToday, TodayPreviewData.saturdayOn, second))))
+
+            onNodeWithTag("today.route.2026-10-22").assertDoesNotExist()
+            scrollTo("today.route.2026-10-25")
+            onNodeWithTag("today.route.2026-10-25").performClick()
+            scrollTo("today.route.2026-10-24")
+            onNodeWithTag("today.route.2026-10-24").performClick()
+
+            assertEquals(
+                listOf<TodayIntent>(
+                    TodayIntent.OpenRoute(second.location),
+                    TodayIntent.OpenRoute(TodayPreviewData.nordstrandBay),
                 ),
                 intents,
             )
@@ -424,6 +469,9 @@ class TodayScreenTest {
                 .assert(hasText("18–22 уз"))
                 .assert(hasText("Выезжай до 10:30"))
                 .assert(hasText("2 свободных места"))
+            onNodeWithTag(
+                "today.route.2026-10-24",
+            ).assert(hasText("Маршрут")).assert(hasContentDescription("Показать маршрут до Nordstrand Bay на карте"))
             onNodeWithTag("today.day.2026-10-22").assert(hasText("НЕ СТОИТ")).assert(hasText("Ближайший хороший день: суббота"))
         }
 

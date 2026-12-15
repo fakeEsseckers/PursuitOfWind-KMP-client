@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ActionButton
+import io.github.esseckers.pursuitofwind.core.designsystem.component.AppSnackbarHost
 import io.github.esseckers.pursuitofwind.core.designsystem.component.Disclaimer
 import io.github.esseckers.pursuitofwind.core.designsystem.component.MessageState
 import io.github.esseckers.pursuitofwind.core.designsystem.component.RefreshNoticeBanner
@@ -76,19 +78,21 @@ import kotlin.time.Duration
 /**
  * "Go?": the answer for today and the next two days, one under the other on a phone and side by side on a wider window.
  * Stateless; `TodayRoute` connects it to [TodayViewModel]. Pull to refresh; screen readers get a "Refresh" action on the
- * title and on every day instead of the gesture.
+ * title and on every day instead of the gesture. [snackbarHostState] says that no app could open a route.
  */
 @Composable
 internal fun TodayScreen(
     state: TodayState,
     onIntent: (TodayIntent) -> Unit,
     modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val refresh = { onIntent(TodayIntent.Refresh) }
     val refreshAction = refreshAction(refresh)
     Scaffold(
         modifier = modifier,
         topBar = { TodayHeader(state.updatedAgo, refreshAction) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
         contentWindowInsets = screenInsets(),
     ) { padding ->
         PullToRefreshBox(
@@ -187,6 +191,7 @@ private fun ReadyDays(
                 day = day,
                 onOpenSpot = { spotId -> onIntent(TodayIntent.OpenSpot(spotId, day.date)) },
                 onOfferRide = { offer -> onIntent(TodayIntent.OfferRide(offer)) },
+                onOpenRoute = { destination -> onIntent(TodayIntent.OpenRoute(destination)) },
                 modifier = Modifier.semantics { customActions = refreshAction },
             )
         }

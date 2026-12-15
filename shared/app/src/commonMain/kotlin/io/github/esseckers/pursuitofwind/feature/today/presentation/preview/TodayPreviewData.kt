@@ -6,6 +6,7 @@ import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.error_network
 import io.github.esseckers.pursuitofwind.core.ui.DayLabel
 import io.github.esseckers.pursuitofwind.core.ui.TimeRange
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
 import io.github.esseckers.pursuitofwind.engine.model.Confidence
 import io.github.esseckers.pursuitofwind.engine.model.Reason
@@ -29,6 +30,9 @@ import kotlin.time.Instant
  * on a Thursday: gusty today, a short window tomorrow, Saturday on at Nordstrand Bay with Andrei driving.
  */
 internal object TodayPreviewData {
+    /** Where Nordstrand Bay is, as in the map previews. */
+    val nordstrandBay = GeoPoint(54.50, 8.80)
+
     private val saturday = DayLabel.Weekday(DayOfWeek.SATURDAY)
 
     val gustyToday =
@@ -59,6 +63,7 @@ internal object TodayPreviewData {
             label = saturday,
             spotId = SpotId("nordstrand-bay"),
             spotName = "Nordstrand Bay",
+            location = nordstrandBay,
             window = TimeRange("13:00", "17:00"),
             wind = WindRange(18, 22, WindUnit.KNOTS),
             kiteM2 = 9.0,
@@ -92,6 +97,7 @@ internal object TodayPreviewData {
         saturdayOn.copy(
             spotId = SpotId("salt-lagoon"),
             spotName = "Salt Lagoon",
+            location = GeoPoint(54.45, 8.95),
             wind = WindRange(14, 18, WindUnit.KNOTS),
             kiteM2 = 12.0,
             confidence = Confidence.LOW,

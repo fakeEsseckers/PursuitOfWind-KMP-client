@@ -119,6 +119,9 @@
     <string name="error_title">Не удалось загрузить прогноз</string>
 
     <string name="open_spot">Открыть прогноз: %1$s</string>
+    <string name="action_route">Маршрут</string>
+    <string name="action_route_description">Показать маршрут до %1$s на карте</string>
+    <string name="route_failed">Ни одно приложение не смогло открыть маршрут</string>
 
     <!-- Spot detail -->
     <string name="action_back">Назад</string>

@@ -15,6 +15,7 @@ import io.github.esseckers.pursuitofwind.core.ui.DayLabel
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
 import io.github.esseckers.pursuitofwind.data.fake.NetworkMode
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.repository.CrewRepository
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
@@ -249,6 +250,18 @@ class TodayViewModelTest {
 
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
                 assertEquals(TodayEffect.OpenSpot(SpotId("nordstrand-bay"), SATURDAY), awaitItem())
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `asking for a route asks the app to open it once, with the spot's place`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            viewModel.onIntent(TodayIntent.OpenRoute(GeoPoint(54.5, 8.8)))
+
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
+                assertEquals(TodayEffect.OpenRoute(GeoPoint(54.5, 8.8)), awaitItem())
                 expectNoEvents()
             }
         }

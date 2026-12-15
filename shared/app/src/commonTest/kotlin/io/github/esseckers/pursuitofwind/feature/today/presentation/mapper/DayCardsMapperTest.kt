@@ -3,6 +3,7 @@ package io.github.esseckers.pursuitofwind.feature.today.presentation.mapper
 import io.github.esseckers.pursuitofwind.core.domain.entity.RideRoleEntity
 import io.github.esseckers.pursuitofwind.core.ui.DayLabel
 import io.github.esseckers.pursuitofwind.core.ui.TimeRange
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.model.Person
 import io.github.esseckers.pursuitofwind.data.model.Ride
 import io.github.esseckers.pursuitofwind.data.model.RideStatus
@@ -53,7 +54,10 @@ class DayCardsMapperTest {
         now: Instant = THURSDAY_8AM,
         riderZone: TimeZone = BERLIN,
     ): List<DayUi> {
-        val spots = forecasts.map { (id, hours) -> SpotForecastEntity(mySpot(id, name = NAMES.getValue(id)), hours) }
+        val spots =
+            forecasts.map { (id, hours) ->
+                SpotForecastEntity(mySpot(id, name = NAMES.getValue(id), location = PLACES.getValue(id)), hours)
+            }
         val days = TodayEvaluationMapper.evaluate(alex(unit), spots, now, riderZone)
         return DayCardsMapper(profile = alex(unit), spots = spots, crew = rides, now = now, riderZone = riderZone).map(days)
     }
@@ -65,6 +69,8 @@ class DayCardsMapperTest {
         assertEquals(DayLabel.Weekday(DayOfWeek.SATURDAY), saturday.label)
         assertEquals("Nordstrand Bay", saturday.spotName)
         assertEquals(SpotId("nordstrand-bay"), saturday.spotId)
+        // Where the route to this spot leads.
+        assertEquals(PLACES.getValue("nordstrand-bay"), saturday.location)
         assertEquals(TimeRange("13:00", "17:00"), saturday.window)
         assertEquals(WindRange(18, 22, WindUnit.KNOTS), saturday.wind)
         assertEquals(9.0, saturday.kiteM2)
@@ -102,6 +108,19 @@ class DayCardsMapperTest {
             ),
             assertIs<DayUi.NoGo>(today).spots,
         )
+    }
+
+    @Test
+    fun `the route of a GO day leads to the spot of its window and not to another spot of the rider`() {
+        val weaker = day(THURSDAY) { 6.0 } + day(FRIDAY) { 6.0 } + day(SATURDAY) { if (it in 14..15) 20.0 else 6.0 }
+        // The spot of the day's window is the second of the two here, and the only spot with a window in the test below it.
+        val second = assertIs<DayUi.Go>(cards(forecasts = mapOf("salt-lagoon" to weaker, "nordstrand-bay" to saturdayOn()))[2])
+        val only = assertIs<DayUi.Go>(cards(forecasts = mapOf("salt-lagoon" to saturdayOn()))[2])
+
+        assertEquals(SpotId("nordstrand-bay"), second.spotId)
+        assertEquals(PLACES.getValue("nordstrand-bay"), second.location)
+        assertEquals(SpotId("salt-lagoon"), only.spotId)
+        assertEquals(PLACES.getValue("salt-lagoon"), only.location)
     }
 
     @Test
@@ -231,5 +250,8 @@ class DayCardsMapperTest {
 
     private companion object {
         val NAMES = mapOf("nordstrand-bay" to "Nordstrand Bay", "salt-lagoon" to "Salt Lagoon")
+
+        /** Each spot at a place of its own, so a card with another spot's place is seen. */
+        val PLACES = mapOf("nordstrand-bay" to GeoPoint(54.5, 8.8), "salt-lagoon" to GeoPoint(54.45, 8.95))
     }
 }

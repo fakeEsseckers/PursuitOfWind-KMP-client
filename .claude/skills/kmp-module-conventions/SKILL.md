@@ -41,6 +41,7 @@ Allowed dependency direction: `contract` and `windengine` are independent leaves
    - `BackgroundRefreshScheduler` — schedules the hourly check for new windows and says whether the device runs it (`available`). `WorkManagerRefreshScheduler` and `WindowAlertsWorker` in `:shared:app` `androidMain`; on iOS only `IosBackgroundRefreshScheduler` with `available = false` until `BGTaskScheduler` lands. Tests bind `RecordingLocalNotifier`, `RecordingNotificationPermission` and `RecordingBackgroundRefreshScheduler` (`RecordingNotifications.kt`)
    - `SecureTokenStore` — Keystore AES-GCM + DataStore on Android, Keychain on iOS
    - `ShareLauncher` — the system share sheet for an invitation (`:shared:app` `core/platform`, bound in `startPursuitOfWind` and `MainViewController`)
+   - `LinkLauncher` — opens a web link outside the app, such as the route to a spot in Google Maps (`:shared:app` `core/platform`, bound in the same places; says whether anything opened it, which iOS cannot tell; `RecordingLinkLauncher` in tests)
    - `AppLocale` — the app's language for resources (`:shared:app` `app/language`, bound in the same places; `RecordingAppLocale` in tests)
    - `TextClipboard` — copies text such as a spot's coordinates (`:shared:app` `core/platform`, bound in the same places; says whether the system showed what was copied, as Android 13+ does, so the app shows a snackbar only where it did not; `RecordingTextClipboard` in tests)
    - `SpotMap` — the map of spots (`:shared:app` `core/map`). `MapLibreSpotMap` draws it from common code and is bound in the same places; MapLibre's JVM artifact cannot run in JVM tests, so `testGraph` binds a `ScriptedSpotMap`
@@ -72,7 +73,8 @@ io.github.esseckers.pursuitofwind/
     domain/                 # rules several features share (RideRulesMapper) and their *Entity types
     refresh/                # a screen's refresh status and the notice above its content
     designsystem/           # theme/, component/, icon/
-    platform/               # platform UI services: ShareLauncher, TextClipboard
+    platform/               # platform UI services: ShareLauncher, TextClipboard, LinkLauncher
+    link/                   # links the app hands to other apps: routeLink (Google Maps), rememberRouteOpener
     map/                    # SpotMap and its MapLibre implementation
     ui/                     # formatting and labels shared by screens
     resources/              # generated Res (packageOfResClass)

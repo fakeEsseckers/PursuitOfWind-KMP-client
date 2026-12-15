@@ -6,12 +6,14 @@ import io.github.esseckers.pursuitofwind.app.language.AndroidAppLocale
 import io.github.esseckers.pursuitofwind.app.language.AppLocale
 import io.github.esseckers.pursuitofwind.core.map.MapLibreSpotMap
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
+import io.github.esseckers.pursuitofwind.core.platform.AndroidLinkLauncher
 import io.github.esseckers.pursuitofwind.core.platform.AndroidLocalNotifier
 import io.github.esseckers.pursuitofwind.core.platform.AndroidLocationPermission
 import io.github.esseckers.pursuitofwind.core.platform.AndroidNotificationPermission
 import io.github.esseckers.pursuitofwind.core.platform.AndroidShareLauncher
 import io.github.esseckers.pursuitofwind.core.platform.AndroidTextClipboard
 import io.github.esseckers.pursuitofwind.core.platform.BackgroundRefreshScheduler
+import io.github.esseckers.pursuitofwind.core.platform.LinkLauncher
 import io.github.esseckers.pursuitofwind.core.platform.LocalNotifier
 import io.github.esseckers.pursuitofwind.core.platform.LocationPermission
 import io.github.esseckers.pursuitofwind.core.platform.NoPushToken
@@ -44,6 +46,7 @@ fun startPursuitOfWind(
                 // Created with the graph, before any activity, so it sees the first activity start.
                 single(createdAtStart = true) { VisibleActivity(application) }
                 single<ShareLauncher> { AndroidShareLauncher(get()) }
+                single<LinkLauncher> { AndroidLinkLauncher(get()) }
                 single<LocalNotifier> { AndroidLocalNotifier(application) }
                 // One for both permissions, so their system dialogs never overlap.
                 single { PermissionDialog(get()) }

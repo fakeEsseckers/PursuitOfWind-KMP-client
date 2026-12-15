@@ -8,9 +8,11 @@ import io.github.esseckers.pursuitofwind.core.map.MapLibreSpotMap
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.platform.BackgroundRefreshScheduler
 import io.github.esseckers.pursuitofwind.core.platform.IosBackgroundRefreshScheduler
+import io.github.esseckers.pursuitofwind.core.platform.IosLinkLauncher
 import io.github.esseckers.pursuitofwind.core.platform.IosLocationPermission
 import io.github.esseckers.pursuitofwind.core.platform.IosShareLauncher
 import io.github.esseckers.pursuitofwind.core.platform.IosTextClipboard
+import io.github.esseckers.pursuitofwind.core.platform.LinkLauncher
 import io.github.esseckers.pursuitofwind.core.platform.LocationPermission
 import io.github.esseckers.pursuitofwind.core.platform.NoPushToken
 import io.github.esseckers.pursuitofwind.core.platform.PushTokenSource
@@ -34,6 +36,7 @@ fun MainViewController(): UIViewController {
         platform =
             module {
                 single<ShareLauncher> { IosShareLauncher() }
+                single<LinkLauncher> { IosLinkLauncher() }
                 single<AppLocale> { IosAppLocale() }
                 single<SpotMap> { MapLibreSpotMap() }
                 single<TextClipboard> { IosTextClipboard() }
