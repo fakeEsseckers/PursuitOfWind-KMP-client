@@ -205,6 +205,8 @@
     <string name="level_intermediate">Средний</string>
     <string name="level_advanced">Продвинутый</string>
     <string name="profile_kites">Твои кайты</string>
+    <string name="profile_rental_switch">Беру в аренду</string>
+    <string name="profile_rental_hint">Считаем, что есть все ходовые размеры от %1$s до %2$s м²: к каждому окну подскажем нужный. Твои кайты сохранены и вернутся, когда выключишь.</string>
     <string name="profile_kites_hint">Отметь размеры, которые у тебя есть, не больше %1$d. К каждому окну приложение подберёт нужный.</string>
     <string name="kite_size">%1$s м²</string>
     <string name="profile_unit">Единицы ветра</string>

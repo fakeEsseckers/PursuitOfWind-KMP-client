@@ -135,6 +135,25 @@ class TodayViewModelTest {
         }
 
     @Test
+    fun `a rider without kites gets the size to take on every day the moment they switch to rental kites`() =
+        runTest(dispatcher) {
+            val noKites = alex().let { it.copy(own = it.own.copy(quiverM2 = emptyList())) }
+            koin.get<ProfileRepository>().save(noKites).value()
+            koin.get<SpotRepository>().follow(SpotId("nordstrand-bay"), 2.hours, favorite = true).value()
+
+            viewModel().state.test(timeout = TURBINE_TIMEOUT) {
+                val without = awaitState { it.days().size == 3 }.days().map { assertIs<DayUi.Go>(it) }
+                assertTrue(without.all { it.kiteM2 == null }, without.map { it.kiteM2 }.toString())
+
+                koin.get<ProfileRepository>().setRentalKites(true).value()
+
+                val days = awaitState { state -> state.days().let { d -> d.size == 3 && d.all { it is DayUi.Go && it.kiteM2 != null } } }
+                assertTrue(days.days().all { it is DayUi.Go })
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `a favorite spot with wind gives three GO days and the ride of the crew on Saturday`() =
         runTest(dispatcher) {
             crew = true

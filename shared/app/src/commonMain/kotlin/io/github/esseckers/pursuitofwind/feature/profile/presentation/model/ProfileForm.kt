@@ -140,7 +140,7 @@ internal object ProfileLimits {
     val DEFAULT_MAX_DRIVE_MINUTES = RiderProfile.DEFAULT_MAX_DRIVE.inWholeMinutes.toInt()
 
     /** Common kite sizes, offered as chips; sizes the rider already owns are added to them. */
-    val KITE_SIZES_M2: List<Double> = listOf(5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 17.0)
+    val KITE_SIZES_M2: List<Double> = Profile.RENTAL_KITES_M2
 
     /** The hours riding can start, by the hour: from midnight to an hour before it ends at [toHour]. */
     fun ridingFromSteps(toHour: Int): StepRange = StepRange(min = 0, max = toHour - 1, step = 1)

@@ -33,7 +33,7 @@ internal class ProfileEditRepositoryImpl(
 
     override val profile: Flow<Profile?> =
         profiles.profile
-            .map<_, Profile?> { it.value }
+            .map<_, Profile?> { it.value?.copy(rentalKites = false) }
             .catch { failure ->
                 Logger.withTag("Profile").e(failure) { "Reading the cached profile failed" }
                 emit(null)
@@ -52,11 +52,24 @@ internal class ProfileEditRepositoryImpl(
                 emit(false)
             }.distinctUntilChanged()
 
-    override suspend fun save(profile: Profile): Outcome<Profile> = profiles.save(profile)
+    override val rentalKites: Flow<Boolean> =
+        profiles.rentalKites
+            .catch { failure ->
+                Logger.withTag("Profile").e(failure) { "Reading the rental kites choice failed" }
+                emit(false)
+            }.distinctUntilChanged()
+
+    override suspend fun save(profile: Profile): Outcome<Profile> =
+        when (val outcome = profiles.save(profile)) {
+            is Outcome.Success -> Outcome.Success(outcome.value.copy(rentalKites = false))
+            is Outcome.Failure -> outcome
+        }
 
     override suspend fun setLanguage(language: AppLanguage): Outcome<Unit> = preferences.setLanguage(language)
 
     override suspend fun setAlerts(on: Boolean): Outcome<Unit> = windowAlerts.setEnabled(on)
+
+    override suspend fun setRentalKites(on: Boolean): Outcome<Unit> = profiles.setRentalKites(on)
 
     override suspend fun deleteAccount(): Outcome<Unit> = withContext(NonCancellable) { account.deleteAccount() }
 }

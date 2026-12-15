@@ -36,8 +36,9 @@ internal data class StoredProfile(
 /**
  * Small values in DataStore Preferences: the rider's profile, the id of the user the cache belongs to, the app's
  * language, whether the app asked for the rider's location, whether the rider asked to be told about new session
- * windows, and the windows already announced.
+ * windows, whether the rider rents kites, and the windows already announced.
  */
+@Suppress("TooManyFunctions") // One save per stored value.
 internal class LocalSettings(
     private val store: DataStore<Preferences>,
     private val scope: CoroutineScope? = null,
@@ -46,22 +47,30 @@ internal class LocalSettings(
      * Null until the profile was fetched once. A stored profile that cannot be read at all counts as never fetched, so
      * the next refresh replaces it; a failure to read the file is a [StorageException].
      */
-    val profile: Flow<StoredProfile?> =
-        store.data
-            .storageErrors()
-            .map { preferences ->
-                preferences[PROFILE_UPDATED_AT]?.let { updatedAt ->
-                    val stored = preferences[PROFILE]
-                    val profile = stored?.let(::cachedProfile)
-                    if (stored != null && profile == null) null else StoredProfile(profile, Instant.fromEpochMilliseconds(updatedAt))
-                }
-            }
+    val profile: Flow<StoredProfile?> = store.data.storageErrors().map { it.storedProfile() }
+
+    /**
+     * The profile and the rental choice from the same read of the file, so a pair that never stood in it together
+     * (the old profile with the choice of a deleted account) is never seen. Fails like [profile].
+     */
+    val profileWithRentalKites: Flow<Pair<StoredProfile?, Boolean>> =
+        store.data.storageErrors().map { it.storedProfile() to (it[RENTAL_KITES] ?: false) }
 
     /** The app's language; a device choice, so a new owner of the cache keeps it. */
     val language: Flow<AppLanguage> = store.data.map { AppLanguage.of(it[LANGUAGE]) }.storageErrors()
 
     /** Whether the rider asked to be told about new session windows: off until then, and a device choice too. */
     val windowAlerts: Flow<Boolean> = store.data.map { it[WINDOW_ALERTS] ?: false }.storageErrors()
+
+    /** Whether the rider rents kites where they are: off until the rider says so, and a device choice too. */
+    val rentalKites: Flow<Boolean> = store.data.map { it[RENTAL_KITES] ?: false }.storageErrors()
+
+    private fun Preferences.storedProfile(): StoredProfile? =
+        this[PROFILE_UPDATED_AT]?.let { updatedAt ->
+            val stored = this[PROFILE]
+            val profile = stored?.let(::cachedProfile)
+            if (stored != null && profile == null) null else StoredProfile(profile, Instant.fromEpochMilliseconds(updatedAt))
+        }
 
     suspend fun saveProfile(
         profile: RiderProfileDto?,
@@ -107,6 +116,10 @@ internal class LocalSettings(
         storage { store.edit { preferences -> preferences[WINDOW_ALERTS] = enabled } }
     }
 
+    suspend fun saveRentalKites(enabled: Boolean) {
+        storage { store.edit { preferences -> preferences[RENTAL_KITES] = enabled } }
+    }
+
     /** The windows the rider was told about; none when nothing was stored or it cannot be read. */
     suspend fun notifiedWindows(): List<NotifiedWindow> =
         storage {
@@ -133,13 +146,14 @@ internal class LocalSettings(
 
     /**
      * Drops what belongs to the account that was deleted: the profile, the announced windows and the owner of the
-     * cache, and turns "tell me about new windows" off. The alerts go off first, since they are what can still act for
-     * the user. The language and the location question stay: they are the phone's.
+     * cache, and turns "tell me about new windows" and "I rent kites" off. The alerts go off first, since they are what
+     * can still act for the user. The language and the location question stay: they are the phone's.
      */
     suspend fun forgetUser() {
         storage {
             store.edit { preferences ->
                 preferences[WINDOW_ALERTS] = false
+                preferences[RENTAL_KITES] = false
                 USER_KEYS.forEach { preferences.remove(it) }
                 preferences.remove(CACHE_OWNER)
             }
@@ -157,12 +171,13 @@ internal class LocalSettings(
         private val CACHE_OWNER = stringPreferencesKey("cache_owner")
         private val LANGUAGE = stringPreferencesKey("language")
         private val WINDOW_ALERTS = booleanPreferencesKey("window_alerts")
+        private val RENTAL_KITES = booleanPreferencesKey("rental_kites")
         private val LOCATION_ASKED = booleanPreferencesKey("location_asked")
         private val NOTIFIED_WINDOWS = stringPreferencesKey("notified_windows")
 
         /**
-         * What belongs to the user, dropped for a new owner; the language, the alerts choice, the location question and
-         * the owner are the device's.
+         * What belongs to the user, dropped for a new owner; the language, the alerts choice, the rental kites choice,
+         * the location question and the owner are the device's.
          */
         private val USER_KEYS = listOf(PROFILE, PROFILE_UPDATED_AT, NOTIFIED_WINDOWS)
 

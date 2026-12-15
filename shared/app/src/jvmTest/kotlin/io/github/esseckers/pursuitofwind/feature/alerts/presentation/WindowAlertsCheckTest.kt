@@ -62,7 +62,7 @@ class WindowAlertsCheckTest {
     private val alex =
         Profile(
             displayName = "Alex",
-            rider = RiderProfile(weightKg = 80.0, level = SkillLevel.INTERMEDIATE, quiverM2 = listOf(7.0, 9.0, 12.0)),
+            own = RiderProfile(weightKg = 80.0, level = SkillLevel.INTERMEDIATE, quiverM2 = listOf(7.0, 9.0, 12.0)),
             windUnit = WindUnit.KNOTS,
         )
     private val forecasts = HeldRequests { it.url.encodedPath.endsWith("/forecast") }
@@ -140,6 +140,23 @@ class WindowAlertsCheckTest {
             assertTrue(saturday[0].matches(Regex("""\d\d:\d\d–\d\d:\d\d""")), saturday[0])
             assertEquals("Kite 9 m²", saturday[1])
             assertTrue(saturday[2].startsWith("Leave by "), saturday[2])
+        }
+
+    @Test
+    fun `a rider without kites who rents is told which kite to take`() =
+        runTest {
+            riderWithAlerts()
+            koin.get<ProfileRepository>().save(alex.copy(own = alex.own.copy(quiverM2 = emptyList()))).value()
+            koin.get<ProfileRepository>().setRentalKites(true).value()
+
+            check()
+
+            val saturday =
+                notifier.shown
+                    .last()
+                    .text
+                    .split(" · ")
+            assertTrue(saturday[1].startsWith("Kite "), saturday.toString())
         }
 
     @Test

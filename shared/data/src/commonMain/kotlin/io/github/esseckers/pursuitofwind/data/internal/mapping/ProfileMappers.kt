@@ -9,10 +9,10 @@ import kotlin.time.Duration.Companion.minutes
 
 // DTO ↔ domain. DTOs never leave the data layer.
 
-internal fun RiderProfileDto.toProfile(): Profile =
+internal fun RiderProfileDto.toProfile(rentalKites: Boolean): Profile =
     Profile(
         displayName = displayName,
-        rider =
+        own =
             RiderProfile(
                 weightKg = weightKg,
                 level = level.toModel(),
@@ -24,19 +24,20 @@ internal fun RiderProfileDto.toProfile(): Profile =
                 ridingHours = RidingHours(fromHour = ridingFromHour, toHour = ridingToHour),
             ),
         windUnit = windUnit.toModel(),
+        rentalKites = rentalKites,
     )
 
 internal fun Profile.toDto(): RiderProfileDto =
     RiderProfileDto(
         displayName = displayName,
-        weightKg = rider.weightKg,
-        level = rider.level.toDto(),
-        quiverM2 = rider.quiverM2,
-        minWindMps = rider.minWind?.metersPerSecond,
-        maxWindMps = rider.maxWind?.metersPerSecond,
-        minSessionMinutes = rider.minSession.inWholeMinutes.toInt(),
-        maxDriveMinutes = rider.maxDrive.inWholeMinutes.toInt(),
-        ridingFromHour = rider.ridingHours.fromHour,
-        ridingToHour = rider.ridingHours.toHour,
+        weightKg = own.weightKg,
+        level = own.level.toDto(),
+        quiverM2 = own.quiverM2,
+        minWindMps = own.minWind?.metersPerSecond,
+        maxWindMps = own.maxWind?.metersPerSecond,
+        minSessionMinutes = own.minSession.inWholeMinutes.toInt(),
+        maxDriveMinutes = own.maxDrive.inWholeMinutes.toInt(),
+        ridingFromHour = own.ridingHours.fromHour,
+        ridingToHour = own.ridingHours.toHour,
         windUnit = windUnit.toDto(),
     )

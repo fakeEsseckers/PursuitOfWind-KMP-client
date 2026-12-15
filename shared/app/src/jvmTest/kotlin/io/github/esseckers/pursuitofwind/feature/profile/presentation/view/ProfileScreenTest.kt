@@ -289,6 +289,62 @@ class ProfileScreenTest {
         }
 
     @Test
+    fun `rental kites are a switch in the kites section and a tap sends the choice`() =
+        runComposeUiTest {
+            show(ProfilePreviewData.saved)
+
+            onNode(isHeading() and hasText("Your kites")).performScrollTo().assertIsDisplayed()
+            onNodeWithTag("profile.rental")
+                .performScrollTo()
+                .assert(hasText("I rent kites"))
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+                .assertIsOff()
+                .performClick()
+            onNodeWithTag("profile.kite.9").assertIsDisplayed()
+            onNodeWithTag("profile.rental.hint").assertDoesNotExist()
+
+            assertEquals(listOf<ProfileIntent>(ProfileIntent.SetRentalKites(on = true)), intents)
+        }
+
+    @Test
+    fun `while rental kites are on the chips give way to one line and a tap turns it off`() =
+        runComposeUiTest {
+            show(ProfilePreviewData.rental)
+
+            onNodeWithTag("profile.rental").performScrollTo().assertIsOn()
+            onNodeWithTag("profile.rental.hint")
+                .performScrollTo()
+                .assert(hasText("The common sizes from 5 to 17 m² all count as available", substring = true))
+            onNodeWithTag("profile.kite.9").assertDoesNotExist()
+            onNodeWithTag("profile.rental").performClick()
+
+            assertEquals(listOf<ProfileIntent>(ProfileIntent.SetRentalKites(on = false)), intents)
+        }
+
+    @Test
+    fun `rental kites speak Russian`() =
+        runComposeUiTest {
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            show(ProfilePreviewData.rental)
+
+            onNodeWithTag("profile.rental").performScrollTo().assert(hasText("Беру в аренду"))
+            onNodeWithTag("profile.rental.hint")
+                .performScrollTo()
+                .assert(hasText("Считаем, что есть все ходовые размеры от 5 до 17 м²", substring = true))
+        }
+
+    @Test
+    fun `rental kites fit at twice the font size on a phone`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(ProfilePreviewData.rental, fontScale = 2f)
+
+            val fit = checkTexts()
+
+            assertTrue("I rent kites" in fit.checked, "The switch was never measured: ${fit.checked}")
+            assertEquals(emptySet(), fit.cutOff)
+        }
+
+    @Test
     fun `the alerts are a switch named by its row and a tap asks to turn them on`() =
         runComposeUiTest {
             show(ProfilePreviewData.saved)

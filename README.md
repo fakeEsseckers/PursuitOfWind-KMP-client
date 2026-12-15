@@ -77,6 +77,8 @@ A new rider starts at a welcome screen that says what the app answers, then sets
 - **About you:** name, weight, level, the kites they own (chips, up to ten) and the unit for wind. "More settings" holds the riding hours (9:00 to 21:00 unless the rider changes them), the shortest session worth the drive, the longest drive and a personal wind range; the defaults suit most riders. Fields are checked against the limits in the API contract, and errors appear under their fields once the rider tries to continue.
 - **Your spots:** the spot catalog, each spot with a checkbox, its coordinates with a button that copies them (to work out the drive to an unfamiliar spot in a navigation app) and, once chosen, the drive from home in 15-minute steps (a newly chosen spot starts at one hour, never more than the longest drive in the profile; the same on the map where a spot is added). "Map | List" shows the catalog on a map first, opened where every spot is in sight, the chosen ones standing out, or as the list; a tap on a spot brings up its row under the map, as in the list. "Done" floats at the bottom centre over the list and the map, and appears once a spot is chosen; it follows the chosen spots as favorites. There is no way on without a spot: a rider who has a profile but follows no spot starts the app on the picker, also on a first launch without a connection, where it stays with its "Retry" until the catalog arrives (system back still returns to the previous step).
 
+A rider without their own kites, at a resort for example, turns on "I rent kites" under "Your kites". While it is on, the app counts the common sizes from 5 to 17 m² (twelve of them) as available and recommends the one to take; the rider's own kites are kept, hidden, and come back when it is turned off. It applies at once, is kept on the phone only and is never sent to the server, which always has the rider's own kites ([ADR 0021](docs/adr/0021-rental-kites-are-a-device-setting.md)).
+
 The app speaks English and Russian. It follows the phone, and the profile has a language choice (each language by its own name) that applies at once and stays on the device. Strings come from Compose Multiplatform resources, which read the platform's locale, so a new language composes the screens again; the back stack and every screen's ViewModel live above that, and the rider stays where they were, with what they typed.
 
 After that the app opens on Today, with Today, Spots and Profile as tabs (the Crew tab is hidden for now, see [Crew](#crew)). The Profile tab is the same form, saved in place: "Save" is on only when something changed, and a failed save says why and keeps what was typed. Today's empty states lead to the profile or the spot picker.
@@ -219,6 +221,7 @@ A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full che
 | [0018](docs/adr/0018-every-build-talks-to-a-server.md) | Every build talks to a server |
 | [0019](docs/adr/0019-deleting-an-account.md) | Deleting an account |
 | [0020](docs/adr/0020-route-to-a-spot-with-a-web-link.md) | Route to a spot with a web link |
+| [0021](docs/adr/0021-rental-kites-are-a-device-setting.md) | Rental kites are a device setting |
 
 ## Roadmap
 

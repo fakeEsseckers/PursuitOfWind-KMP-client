@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
  * profile, and confirms with [ProfileEffect.Saved]. A failed save is part of the state, so the rider can try again.
  * The app's language is not part of the draft: picking one stores it at once. Neither are the alerts about new session
  * windows: turning them on asks the system through [ProfileEffect.AskForNotifications], and its yes stores the choice.
+ * Nor is "I rent kites", a choice of this device that is stored as soon as it is switched.
  */
 internal class ProfileViewModel(
     private val repository: ProfileEditRepository,
@@ -37,6 +38,9 @@ internal class ProfileViewModel(
 
             // The choice is stored and comes back through [bind]; the whole app switches as it is stored.
             is ProfileIntent.ChooseLanguage -> viewModelScope.launch { repository.setLanguage(intent.language) }
+
+            // Like the language, the stored choice comes back through [bind]; the switch never moves before the store answers.
+            is ProfileIntent.SetRentalKites -> viewModelScope.launch { repository.setRentalKites(intent.on) }
 
             is ProfileIntent.SetAlerts -> if (intent.on) askForAlerts() else dropAlerts()
 
@@ -57,6 +61,7 @@ internal class ProfileViewModel(
             repository.profile.map { ProfileResult.Loaded(it) },
             repository.language.map { ProfileResult.LanguageChanged(it) },
             repository.alerts.map { ProfileResult.AlertsChosen(it) },
+            repository.rentalKites.map { ProfileResult.RentalKitesChanged(it) },
         )
 
     /** One question at a time: a second tap while the system is being asked does nothing. */

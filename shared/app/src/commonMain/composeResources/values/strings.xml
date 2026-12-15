@@ -194,6 +194,8 @@
     <string name="level_intermediate">Intermediate</string>
     <string name="level_advanced">Advanced</string>
     <string name="profile_kites">Your kites</string>
+    <string name="profile_rental_switch">I rent kites</string>
+    <string name="profile_rental_hint">The common sizes from %1$s to %2$s m² all count as available, and each window comes with the one to take. Your own kites are kept and come back when you turn this off.</string>
     <string name="profile_kites_hint">Tap the sizes you own, up to %1$d. Every window comes with the one to take.</string>
     <string name="kite_size">%1$s m²</string>
     <string name="profile_unit">Show wind in</string>

@@ -90,7 +90,7 @@ class UnknownCachedValueTest {
         runTest {
             world {
                 val alex = device()
-                alex.profiles.save(ALEX.copy(rider = ALEX.rider.copy(ridingHours = RidingHours(fromHour = 7, toHour = 22)))).value()
+                alex.profiles.save(ALEX.copy(own = ALEX.own.copy(ridingHours = RidingHours(fromHour = 7, toHour = 22)))).value()
                 alex.settingsFile.edit { stored ->
                     stored[PROFILE] = stored[PROFILE]!!.replace(Regex(",?\"riding(From|To)Hour\":\\d+"), "")
                 }

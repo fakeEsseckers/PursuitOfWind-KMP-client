@@ -125,7 +125,7 @@ class SpotPickerViewModelTest {
     @Test
     fun `a rider who drives at most half an hour sees and follows a chosen spot at that drive`() =
         runTest(dispatcher) {
-            koin.get<ProfileRepository>().save(alex().let { it.copy(rider = it.rider.copy(maxDrive = 30.minutes)) }).value()
+            koin.get<ProfileRepository>().save(alex().let { it.copy(own = it.own.copy(maxDrive = 30.minutes)) }).value()
             spots.follow(NORDSTRAND, 2.hours, favorite = true).value()
             val viewModel = viewModel()
             viewModel.state.test(timeout = TURBINE_TIMEOUT) {

@@ -21,6 +21,11 @@ internal sealed interface ProfileIntent {
         val on: Boolean,
     ) : ProfileIntent
 
+    /** The rider rents kites where they are, or stopped. Stored on this device at once; not part of the draft. */
+    data class SetRentalKites(
+        val on: Boolean,
+    ) : ProfileIntent
+
     /**
      * Whether the system shows the app's notifications right now: its answer to [ProfileEffect.AskForNotifications],
      * and what it says each time the screen comes back, also from the system's own dialog or settings.

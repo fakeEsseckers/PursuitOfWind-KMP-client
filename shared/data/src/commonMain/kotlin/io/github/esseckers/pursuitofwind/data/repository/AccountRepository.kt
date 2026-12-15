@@ -39,10 +39,10 @@ public class AccountRepository internal constructor(
      *
      * Once the server confirmed, the device forgets in an order that leaves nothing able to act for the deleted user
      * if a step fails: the session and the installation id (so no token or credential is left), then the user's
-     * settings (the window alerts go off) and the user's rows in the cache. The app's language and the answer to the
-     * location question stay, as they are the phone's. A step the device's storage fails at is logged and not reported:
-     * the account is gone, and "could not delete" would be false. The next call signs in as a new user (`201`), and
-     * what was left of the old one is dropped then. Nothing else here holds a user's state:
+     * settings (the window alerts and the rental choice go off) and the user's rows in the cache. The app's language
+     * and the answer to the location question stay, as they are the phone's. A step the device's storage fails at is
+     * logged and not reported: the account is gone, and "could not delete" would be false. The next call signs in as
+     * a new user (`201`), and what was left of the old one is dropped then. Nothing else here holds a user's state:
      * [CrewStore][io.github.esseckers.pursuitofwind.data.internal.sync.CrewStore] and
      * [CrewFeedSync][io.github.esseckers.pursuitofwind.data.internal.sync.CrewFeedSync] keep it only in the cache.
      *

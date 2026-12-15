@@ -17,7 +17,7 @@ fun savedAlex(
 ): Profile =
     Profile(
         displayName = "Alex",
-        rider =
+        own =
             RiderProfile(
                 weightKg = 80.0,
                 level = SkillLevel.INTERMEDIATE,

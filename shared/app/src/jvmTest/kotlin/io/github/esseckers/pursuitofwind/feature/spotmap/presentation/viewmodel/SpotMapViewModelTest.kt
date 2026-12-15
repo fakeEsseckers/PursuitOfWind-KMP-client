@@ -161,7 +161,7 @@ class SpotMapViewModelTest {
     @Test
     fun `a rider who drives at most half an hour follows a tapped spot at that drive`() =
         runTest(dispatcher) {
-            koin.get<ProfileRepository>().save(alex().let { it.copy(rider = it.rider.copy(maxDrive = 30.minutes)) }).value()
+            koin.get<ProfileRepository>().save(alex().let { it.copy(own = it.own.copy(maxDrive = 30.minutes)) }).value()
             val viewModel = viewModel()
             viewModel.state.test(timeout = TURBINE_TIMEOUT) {
                 awaitLoaded()
@@ -176,7 +176,7 @@ class SpotMapViewModelTest {
     @Test
     fun `a rider who drives at most half an hour adds a placed spot at that drive`() =
         runTest(dispatcher) {
-            koin.get<ProfileRepository>().save(alex().let { it.copy(rider = it.rider.copy(maxDrive = 30.minutes)) }).value()
+            koin.get<ProfileRepository>().save(alex().let { it.copy(own = it.own.copy(maxDrive = 30.minutes)) }).value()
             val adding = viewModel()
             adding.state.test(timeout = TURBINE_TIMEOUT) {
                 awaitLoaded()

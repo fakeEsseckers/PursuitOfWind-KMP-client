@@ -27,6 +27,11 @@ internal sealed interface ProfileResult {
         val language: AppLanguage,
     ) : ProfileResult
 
+    /** Whether the rider rents kites, as stored. */
+    data class RentalKitesChanged(
+        val on: Boolean,
+    ) : ProfileResult
+
     /** What the alerts switch follows: the rider's choice, and the system's say on notifications. */
     sealed interface Alerts : ProfileResult
 

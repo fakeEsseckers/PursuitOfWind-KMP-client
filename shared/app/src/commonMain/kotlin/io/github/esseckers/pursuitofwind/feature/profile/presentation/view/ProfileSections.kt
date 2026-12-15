@@ -56,6 +56,8 @@ import io.github.esseckers.pursuitofwind.core.resources.profile_min_session_shor
 import io.github.esseckers.pursuitofwind.core.resources.profile_min_wind
 import io.github.esseckers.pursuitofwind.core.resources.profile_more
 import io.github.esseckers.pursuitofwind.core.resources.profile_name
+import io.github.esseckers.pursuitofwind.core.resources.profile_rental_hint
+import io.github.esseckers.pursuitofwind.core.resources.profile_rental_switch
 import io.github.esseckers.pursuitofwind.core.resources.profile_riding_from
 import io.github.esseckers.pursuitofwind.core.resources.profile_riding_from_earlier
 import io.github.esseckers.pursuitofwind.core.resources.profile_riding_from_later
@@ -149,21 +151,43 @@ internal fun LevelChoice(
 @Composable
 internal fun KiteChoices(
     kites: List<KiteChoice>,
+    rentalKites: Boolean,
     onEdit: (ProfileEdit) -> Unit,
+    onSetRentalKites: (Boolean) -> Unit,
 ) {
     val separator = stringResource(Res.string.decimal_separator).first()
-    ChoiceGroup(
-        title = stringResource(Res.string.profile_kites),
-        hint = stringResource(Res.string.profile_kites_hint, ProfileLimits.MAX_KITES),
-    ) {
-        kites.forEach { kite ->
-            ChoiceChip(
-                label = stringResource(Res.string.kite_size, formatKiteSize(kite.sizeM2, separator)),
-                selected = kite.owned,
-                enabled = kite.enabled,
-                onClick = { onEdit(ProfileEdit.Kite(kite.sizeM2, owned = !kite.owned)) },
-                modifier = Modifier.testTag("profile.kite.${formatKiteSize(kite.sizeM2)}"),
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        SectionTitle(text = stringResource(Res.string.profile_kites))
+        SwitchRow(
+            label = stringResource(Res.string.profile_rental_switch),
+            checked = rentalKites,
+            onChange = onSetRentalKites,
+            modifier = Modifier.testTag("profile.rental"),
+        )
+        if (rentalKites) {
+            // The rider's own kites stay in the draft, out of sight, and come back with the chips.
+            Hint(
+                text =
+                    stringResource(
+                        Res.string.profile_rental_hint,
+                        formatKiteSize(ProfileLimits.KITE_SIZES_M2.min(), separator),
+                        formatKiteSize(ProfileLimits.KITE_SIZES_M2.max(), separator),
+                    ),
+                modifier = Modifier.testTag("profile.rental.hint"),
             )
+        } else {
+            Hint(text = stringResource(Res.string.profile_kites_hint, ProfileLimits.MAX_KITES))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                kites.forEach { kite ->
+                    ChoiceChip(
+                        label = stringResource(Res.string.kite_size, formatKiteSize(kite.sizeM2, separator)),
+                        selected = kite.owned,
+                        enabled = kite.enabled,
+                        onClick = { onEdit(ProfileEdit.Kite(kite.sizeM2, owned = !kite.owned)) },
+                        modifier = Modifier.testTag("profile.kite.${formatKiteSize(kite.sizeM2)}"),
+                    )
+                }
+            }
         }
     }
 }
@@ -360,6 +384,9 @@ private fun ChoiceGroup(
 }
 
 @Composable
-internal fun Hint(text: String) {
-    Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun Hint(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
 }

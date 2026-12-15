@@ -60,6 +60,10 @@ private fun ProfileAlertsBlockedDarkPreview() = ProfilePreview(ProfilePreviewDat
 
 @Preview
 @Composable
+private fun ProfileRentalDarkPreview() = ProfilePreview(ProfilePreviewData.rental, darkTheme = true)
+
+@Preview
+@Composable
 private fun ProfileDeleteAskedPreview() = ProfilePreview(ProfilePreviewData.deleteAsked)
 
 @Preview

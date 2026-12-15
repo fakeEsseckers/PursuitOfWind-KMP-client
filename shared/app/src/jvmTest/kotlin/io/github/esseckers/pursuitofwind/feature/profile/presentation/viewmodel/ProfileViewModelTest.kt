@@ -322,6 +322,87 @@ class ProfileViewModelTest {
         }
 
     @Test
+    fun `rental kites switched on before a profile exists are stored at once and change nothing in the form`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                val before = awaitState { !it.loading }
+                viewModel.onIntent(ProfileIntent.SetRentalKites(on = true))
+                val rented = awaitState { it.rentalKites }
+
+                assertEquals(before.form, rented.form)
+                assertEquals(before.hasChanges, rented.hasChanges)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(true, profiles.rentalKites.first())
+            assertNull(profiles.profile.first().value)
+        }
+
+    @Test
+    fun `rental kites keep the own kites in the form and are no change to save`() =
+        runTest(dispatcher) {
+            profiles.save(alex()).value()
+            // Any request would fail now, so the confirmation proves nothing was sent.
+            server.networkMode = NetworkMode.OFFLINE
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { !it.loading }
+                viewModel.onIntent(ProfileIntent.SetRentalKites(on = true))
+                val rented = awaitState { it.rentalKites }
+
+                assertEquals(setOf(7.0, 9.0, 12.0), rented.form.kitesM2)
+                assertFalse(rented.hasChanges)
+                viewModel.onIntent(ProfileIntent.Save)
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) { assertEquals(ProfileEffect.Saved, awaitItem()) }
+        }
+
+    @Test
+    fun `a save while renting succeeds with the own kites and save is off again afterwards`() =
+        runTest(dispatcher) {
+            profiles.save(alex()).value()
+            profiles.setRentalKites(true).value()
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { !it.loading && it.rentalKites }
+                viewModel.edit(ProfileEdit.Name("Alexander"))
+                assertEquals(true, awaitState { it.hasChanges }.hasChanges)
+                viewModel.onIntent(ProfileIntent.Save)
+                val saved = awaitState { !it.saving && !it.hasChanges && it.inputs.saved?.displayName == "Alexander" }
+
+                assertNull(saved.saveError)
+                assertEquals(true, saved.rentalKites)
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) { assertEquals(ProfileEffect.Saved, awaitItem()) }
+            profiles.refresh().value()
+            val stored = profiles.profile.first().value
+            assertEquals("Alexander", stored?.displayName)
+            assertEquals(listOf(7.0, 9.0, 12.0), stored?.own?.quiverM2)
+        }
+
+    @Test
+    fun `switching rental kites off brings the own kites back`() =
+        runTest(dispatcher) {
+            profiles.save(alex()).value()
+            profiles.setRentalKites(true).value()
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                assertEquals(true, awaitState { !it.loading && it.rentalKites }.rentalKites)
+                viewModel.onIntent(ProfileIntent.SetRentalKites(on = false))
+                val own = awaitState { !it.rentalKites }
+
+                assertEquals(setOf(7.0, 9.0, 12.0), own.form.kitesM2)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(false, profiles.rentalKites.first())
+        }
+
+    @Test
     fun `the app graph creates the view model of the profile form`() =
         runTest(dispatcher) {
             val fromGraph = ViewModelProvider.create(viewModels, viewModelFactory { initializer { koin.get<ProfileViewModel>() } })
