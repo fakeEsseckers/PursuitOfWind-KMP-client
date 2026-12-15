@@ -6,6 +6,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.map.MapZoom
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -31,8 +32,9 @@ internal fun ComposeUiTest.mapControls(prefix: String): MapControlsAt =
 
 /**
  * The controls read as one column at the end of the map: each at least 48 dp ([density] px per dp) both ways, "zoom in"
- * over "zoom out" over "My location" with a common left edge, at the end edge of the [map] and centred in what the
- * screen leaves uncovered ([coveredBottomPx] of the map's bottom is covered).
+ * over "zoom out" over "My location" with a common left edge, at the end edge of the [map]. Its place is the rule of
+ * `MapControls`: at the middle of the whole [map], whatever the screen covers, unless the covered part ([coveredBottomPx]
+ * of the map's bottom) is within the clearance of it, and then exactly the clearance above that part.
  */
 internal fun MapControlsAt.assertColumnOn(
     map: Rect,
@@ -48,8 +50,10 @@ internal fun MapControlsAt.assertColumnOn(
     assertEquals(zoomIn.left, zoomOut.left, 1f)
     assertEquals(zoomIn.left, myLocation.left, 1f)
     assertTrue(column.right <= map.right && column.right > map.right - map.width / 4, "column $column is not at the end of $map")
-    val uncovered = (map.top + map.bottom - coveredBottomPx) / 2f
-    assertEquals(uncovered, column.center.y, 1f, "column $column is not centred in the uncovered part of $map")
+    val middle = (map.top + map.bottom) / 2f
+    val lowestBottom = map.bottom - coveredBottomPx - Sizes.mapOrnamentClearance.value * density
+    val expected = minOf(middle - column.height / 2f, lowestBottom - column.height)
+    assertEquals(expected, column.top, 1f, "column $column is not where the rule puts it in $map with $coveredBottomPx covered")
 }
 
 /** Presses "zoom in", "zoom out" and "zoom in" again on the screen under [prefix] and checks the map was asked for them. */

@@ -45,25 +45,12 @@ internal fun AlertsChoice(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         SectionTitle(text = stringResource(Res.string.profile_alerts))
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = Sizes.touchTarget)
-                    .clip(MaterialTheme.shapes.small)
-                    .toggleable(value = alerts.on, role = Role.Switch, onValueChange = onSet)
-                    .testTag("profile.alerts"),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(Res.string.profile_alerts_switch),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
-            // The row handles the tap; the switch only shows the state.
-            Switch(checked = alerts.on, onCheckedChange = null)
-        }
+        SwitchRow(
+            label = stringResource(Res.string.profile_alerts_switch),
+            checked = alerts.on,
+            onChange = onSet,
+            modifier = Modifier.testTag("profile.alerts"),
+        )
         Hint(text = stringResource(Res.string.profile_alerts_hint))
         if (alerts.blocked) {
             Text(
@@ -78,5 +65,31 @@ internal fun AlertsChoice(
                 modifier = Modifier.testTag("profile.alerts.settings"),
             )
         }
+    }
+}
+
+/**
+ * A row that is one switch: the label is its name for screen readers and the whole width is the target. The row handles
+ * the tap; the [Switch] only shows the state.
+ */
+@Composable
+internal fun SwitchRow(
+    label: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = Sizes.touchTarget)
+                .clip(MaterialTheme.shapes.small)
+                .toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

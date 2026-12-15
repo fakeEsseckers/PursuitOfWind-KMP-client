@@ -21,7 +21,7 @@ internal object ProfileFormMapper {
 
     /** The form showing [profile] as saved. */
     fun formOf(profile: Profile): ProfileForm {
-        val rider = profile.rider
+        val rider = profile.own
         val limitUnit = limitUnit(profile.windUnit)
         return ProfileForm(
             name = profile.displayName,
@@ -117,7 +117,7 @@ internal object ProfileFormMapper {
         return ProfileCheck.Valid(
             Profile(
                 displayName = name,
-                rider =
+                own =
                     RiderProfile(
                         weightKg = weight,
                         level = form.level,

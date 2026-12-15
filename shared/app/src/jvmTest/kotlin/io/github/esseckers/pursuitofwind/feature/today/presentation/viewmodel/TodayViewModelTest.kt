@@ -15,6 +15,7 @@ import io.github.esseckers.pursuitofwind.core.ui.DayLabel
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
 import io.github.esseckers.pursuitofwind.data.fake.NetworkMode
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.repository.CrewRepository
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
@@ -129,6 +130,25 @@ class TodayViewModelTest {
                 koin.get<SpotRepository>().follow(SpotId("nordstrand-bay"), 2.hours, favorite = true).value()
 
                 assertEquals(3, awaitState { it.days().size == 3 }.days().size)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a rider without kites gets the size to take on every day the moment they switch to rental kites`() =
+        runTest(dispatcher) {
+            val noKites = alex().let { it.copy(own = it.own.copy(quiverM2 = emptyList())) }
+            koin.get<ProfileRepository>().save(noKites).value()
+            koin.get<SpotRepository>().follow(SpotId("nordstrand-bay"), 2.hours, favorite = true).value()
+
+            viewModel().state.test(timeout = TURBINE_TIMEOUT) {
+                val without = awaitState { it.days().size == 3 }.days().map { assertIs<DayUi.Go>(it) }
+                assertTrue(without.all { it.kiteM2 == null }, without.map { it.kiteM2 }.toString())
+
+                koin.get<ProfileRepository>().setRentalKites(true).value()
+
+                val days = awaitState { state -> state.days().let { d -> d.size == 3 && d.all { it is DayUi.Go && it.kiteM2 != null } } }
+                assertTrue(days.days().all { it is DayUi.Go })
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -249,6 +269,18 @@ class TodayViewModelTest {
 
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
                 assertEquals(TodayEffect.OpenSpot(SpotId("nordstrand-bay"), SATURDAY), awaitItem())
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `asking for a route asks the app to open it once, with the spot's place`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            viewModel.onIntent(TodayIntent.OpenRoute(GeoPoint(54.5, 8.8)))
+
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
+                assertEquals(TodayEffect.OpenRoute(GeoPoint(54.5, 8.8)), awaitItem())
                 expectNoEvents()
             }
         }

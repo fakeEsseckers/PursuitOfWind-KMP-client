@@ -10,7 +10,10 @@ import kotlinx.coroutines.flow.Flow
  * session windows. The cache is the source of truth; the form on screen is a draft.
  */
 internal interface ProfileEditRepository {
-    /** The saved profile, null while the rider has none. Emits again after every save. */
+    /**
+     * The saved profile, null while the rider has none. Emits again after every save. The form never sees the rental
+     * choice: [Profile.rentalKites] is always false here, and the choice is the separate [rentalKites] flow.
+     */
     val profile: Flow<Profile?>
 
     /** The app's language, a choice of this device that applies at once. */
@@ -18,6 +21,9 @@ internal interface ProfileEditRepository {
 
     /** Whether the rider asked to be told about new session windows; a choice of this device too. */
     val alerts: Flow<Boolean>
+
+    /** Whether the rider rents kites where they are; a choice of this device that applies at once. */
+    val rentalKites: Flow<Boolean>
 
     /** Whether the crew is switched on, which decides what deleting the account takes with it. */
     val crewOn: Boolean
@@ -28,6 +34,9 @@ internal interface ProfileEditRepository {
     suspend fun setLanguage(language: AppLanguage): Outcome<Unit>
 
     suspend fun setAlerts(on: Boolean): Outcome<Unit>
+
+    /** Stores whether the rider rents kites, on this device only. */
+    suspend fun setRentalKites(on: Boolean): Outcome<Unit>
 
     /**
      * Deletes the rider's account on the server, and on success the device forgets the rider. Fails, with nothing

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -45,6 +46,8 @@ import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
 import io.github.esseckers.pursuitofwind.core.map.rememberMapZoom
 import io.github.esseckers.pursuitofwind.core.resources.Res
+import io.github.esseckers.pursuitofwind.core.resources.action_route
+import io.github.esseckers.pursuitofwind.core.resources.action_route_description
 import io.github.esseckers.pursuitofwind.core.resources.decimal_separator
 import io.github.esseckers.pursuitofwind.core.resources.details_temperature
 import io.github.esseckers.pursuitofwind.core.resources.details_wind
@@ -55,6 +58,7 @@ import io.github.esseckers.pursuitofwind.core.resources.spot_preview_open
 import io.github.esseckers.pursuitofwind.core.resources.today_kite
 import io.github.esseckers.pursuitofwind.core.ui.formatKiteSize
 import io.github.esseckers.pursuitofwind.core.ui.reasonLabel
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.engine.model.Verdict
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.AddUi
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.HourDetailsUi
@@ -172,14 +176,19 @@ internal fun SpotMapPreview(
 }
 
 /**
- * "Add to mine", floating at the bottom centre over the content, clear of the navigation bar and the cutouts; the reason
- * the last attempt failed is announced right above it. Busy while the spot is added: it says so and takes no taps. The
- * screen measures it, through [modifier], to leave the content's end clear of it.
+ * The buttons floating at the bottom centre over the content, clear of the navigation bar and the cutouts: "Add to mine"
+ * for a spot the rider does not follow ([add]; the reason the last attempt failed is announced right above it, and while the
+ * spot is added it says so and takes no taps) and "Route" ([route], where the spot is) under it. They stand one under the
+ * other, so each keeps its full label at twice the font size on a narrow phone. The screen measures them, through
+ * [modifier], to leave the content's end clear of them.
  */
 @Composable
-internal fun AddToMine(
-    add: AddUi,
+internal fun SpotActions(
+    add: AddUi?,
+    route: GeoPoint?,
+    spotName: String,
     onAdd: () -> Unit,
+    onRoute: (GeoPoint) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -191,30 +200,61 @@ internal fun AddToMine(
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        add.error?.let {
-            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) {
-                Text(
-                    text = stringResource(it),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.padding(Spacing.m).semantics { liveRegion = LiveRegionMode.Polite }.testTag("spot.addError"),
+        add?.let { AddToMine(it, onAdd) }
+        route?.let { RouteButton(it, spotName, onRoute, primary = add == null) }
+    }
+}
+
+@Composable
+private fun AddToMine(
+    add: AddUi,
+    onAdd: () -> Unit,
+) {
+    add.error?.let {
+        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) {
+            Text(
+                text = stringResource(it),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.padding(Spacing.m).semantics { liveRegion = LiveRegionMode.Polite }.testTag("spot.addError"),
+            )
+        }
+    }
+    ExtendedFloatingActionButton(
+        onClick = { if (!add.busy) onAdd() },
+        modifier = Modifier.semantics { if (add.busy) disabled() }.testTag("spot.add"),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+            if (add.busy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(Sizes.iconSmall),
+                    color = LocalContentColor.current,
+                    strokeWidth = Sizes.progressStroke,
                 )
             }
+            Text(text = stringResource(Res.string.spot_add), style = MaterialTheme.typography.labelLarge)
         }
-        ExtendedFloatingActionButton(
-            onClick = { if (!add.busy) onAdd() },
-            modifier = Modifier.semantics { if (add.busy) disabled() }.testTag("spot.add"),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
-                if (add.busy) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(Sizes.iconSmall),
-                        color = LocalContentColor.current,
-                        strokeWidth = Sizes.progressStroke,
-                    )
-                }
-                Text(text = stringResource(Res.string.spot_add), style = MaterialTheme.typography.labelLarge)
-            }
+    }
+}
+
+/** "Route" to the spot: the main button of the screen when it stands alone, the quieter one under "Add to mine". */
+@Composable
+private fun RouteButton(
+    destination: GeoPoint,
+    spotName: String,
+    onRoute: (GeoPoint) -> Unit,
+    primary: Boolean,
+) {
+    val description = stringResource(Res.string.action_route_description, spotName)
+    ExtendedFloatingActionButton(
+        onClick = { onRoute(destination) },
+        modifier = Modifier.semantics { contentDescription = description }.testTag("spot.route"),
+        containerColor = if (primary) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = if (primary) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+            Icon(imageVector = AppIcons.Route, contentDescription = null, modifier = Modifier.size(Sizes.icon))
+            Text(text = stringResource(Res.string.action_route), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

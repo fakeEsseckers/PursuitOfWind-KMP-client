@@ -52,6 +52,10 @@ internal object ProfileReducer : Reducer<ProfileState, ProfileResult> {
                     state.copy(language = result.language)
                 }
 
+                is ProfileResult.RentalKitesChanged -> {
+                    state.copy(rentalKites = result.on)
+                }
+
                 is ProfileResult.Alerts -> {
                     state.copy(inputs = inputs.with(result))
                 }

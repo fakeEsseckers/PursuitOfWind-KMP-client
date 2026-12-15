@@ -3,6 +3,7 @@ package io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model
 import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.ui.DayLabel
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.feature.spotdetail.domain.entity.SpotEvaluationEntity
 import org.jetbrains.compose.resources.StringResource
 import kotlin.time.Duration
@@ -15,6 +16,7 @@ import kotlin.time.Duration
  * @property notice why the chart may not be current, shown above it.
  * @property baseMapFailed the map preview's base map did not load: a placeholder takes its place.
  * @property add the "Add to mine" button of a spot the rider does not follow; null when there is no such button.
+ * @property route the spot's place, where the "Route" button leads; null while the spot or the rider's profile is missing.
  * @property inputs what the reducer computes the rest from. The view does not read it.
  * @property evaluation the engine's answer for the chart on screen, kept so that choosing an hour only works out that
  *   hour; null while no chart is shown. The view does not read it.
@@ -29,6 +31,7 @@ internal data class SpotDetailState(
     val baseMapFailed: Boolean = false,
     val evaluation: SpotEvaluationEntity? = null,
     val add: AddUi? = null,
+    val route: GeoPoint? = null,
 ) {
     sealed interface Content {
         data object Loading : Content

@@ -289,7 +289,7 @@ class SpotDetailViewModelTest {
     @Test
     fun `a rider who drives at most half an hour adds a spot with that drive and sees windows for it`() =
         runTest(dispatcher) {
-            koin.get<ProfileRepository>().save(alex().let { it.copy(rider = it.rider.copy(maxDrive = 30.minutes)) }).value()
+            koin.get<ProfileRepository>().save(alex().let { it.copy(own = it.own.copy(maxDrive = 30.minutes)) }).value()
             koin.get<SpotRepository>().follow(NORDSTRAND, 20.minutes, favorite = true).value()
             val viewModel = viewModel(spotId = saltLagoon)
 

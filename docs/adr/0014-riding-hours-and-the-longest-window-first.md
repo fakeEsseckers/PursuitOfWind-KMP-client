@@ -31,3 +31,4 @@ The engine counted every daylight hour. On a summer morning that meant a GO from
 - Negative: a day with many spots and broken-up wind lists many alternatives on Today.
 - Negative: `SessionWindow.score` is removed and `Reason` gains a value: a breaking change for the engine's users (the future server) before its first release.
 - Revisit when: riders ask for different hours on different days, such as weekends, or for a session length they prefer over "as long as possible".
+- Later (2026-12-15): Today no longer lists the alternatives as lines with their times. The owner asked for the other spots of a GO day as chips with the name only, so the card shows each other spot once, and a second window of the day's own spot is not on the card: it is on that spot's hour chart, one press away. The engine still returns every qualifying window, best first.

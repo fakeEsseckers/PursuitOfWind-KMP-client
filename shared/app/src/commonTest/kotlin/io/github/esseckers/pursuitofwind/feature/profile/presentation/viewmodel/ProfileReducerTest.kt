@@ -129,7 +129,7 @@ class ProfileReducerTest {
     @Test
     fun `a saved profile counts at once so save is not offered again before the cache catches up`() {
         val edited = reduce(ProfileResult.Loaded(savedAlex()), ProfileResult.Edited(ProfileEdit.Weight("78")), ProfileResult.SaveStarted)
-        val stored = savedAlex().copy(rider = savedAlex().rider.copy(weightKg = 78.0))
+        val stored = savedAlex().copy(own = savedAlex().own.copy(weightKg = 78.0))
         val saved = reduce(ProfileResult.SaveFinished(error = null, saved = stored), from = edited)
 
         assertTrue(edited.hasChanges)
@@ -145,6 +145,29 @@ class ProfileReducerTest {
         assertEquals(AppLanguage.SYSTEM, loaded.language)
         assertEquals(AppLanguage.RUSSIAN, russian.language)
         assertFalse(russian.hasChanges)
+    }
+
+    @Test
+    fun `rental kites are shown as stored and a toggle alone never enables save`() {
+        val loaded = reduce(ProfileResult.Loaded(savedAlex()))
+        val rented = reduce(ProfileResult.RentalKitesChanged(on = true), from = loaded)
+
+        assertFalse(loaded.rentalKites)
+        assertTrue(rented.rentalKites)
+        assertEquals(loaded.form, rented.form)
+        assertEquals(loaded.kites, rented.kites)
+        assertFalse(rented.hasChanges)
+        assertEquals(loaded.inputs.saved, rented.inputs.saved)
+    }
+
+    @Test
+    fun `rental kites switched on before a profile exists change nothing else`() {
+        val empty = reduce(ProfileResult.Loaded(null))
+        val rented = reduce(ProfileResult.RentalKitesChanged(on = true), from = empty)
+
+        assertTrue(rented.rentalKites)
+        assertEquals(empty.form, rented.form)
+        assertEquals(empty.hasChanges, rented.hasChanges)
     }
 
     @Test

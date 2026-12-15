@@ -20,6 +20,8 @@ import org.jetbrains.compose.resources.StringResource
  * @property saveError why the last save failed; cleared when the next one starts.
  * @property language the app's language; it is not part of the draft and applies as soon as it is picked.
  * @property alerts whether the app tells the rider about new session windows; not part of the draft either.
+ * @property rentalKites the rider rents kites where they are: the size chips give way to a line, and the rider's own
+ *   kites stay in the draft. Not part of the draft, and applies as soon as it is switched.
  * @property deletion the dialog that asks whether to delete the account, null while it is closed.
  * @property inputs what the reducer computes the rest from. The view does not read it.
  */
@@ -39,6 +41,7 @@ internal data class ProfileState(
     val saveError: StringResource? = null,
     val language: AppLanguage = AppLanguage.SYSTEM,
     val alerts: AlertsUi = AlertsUi(),
+    val rentalKites: Boolean = false,
     val deletion: AccountDeletionUi? = null,
     val inputs: ProfileInputs = ProfileInputs(),
 )

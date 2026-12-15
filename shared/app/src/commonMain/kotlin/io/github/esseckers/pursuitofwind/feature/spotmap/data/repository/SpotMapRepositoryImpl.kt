@@ -66,7 +66,12 @@ internal class SpotMapRepositoryImpl(
     ): AppError? = withContext(NonCancellable) { spots.follow(spotId, drive, favorite = true).errorOrNull() }
 
     override suspend fun change(edit: SpotEditEntity): AppError? =
-        withContext(NonCancellable) { spots.changeSpot(edit.spotId, edit.name, edit.location, edit.water).errorOrNull() }
+        withContext(NonCancellable) {
+            // The spot first, then the drive. If the spot fails the drive is not sent; if the drive fails the spot is already
+            // saved and the error is shown. Both calls repeat safely, so the retry sends the whole change again.
+            spots.changeSpot(edit.spotId, edit.name, edit.location, edit.water).errorOrNull()
+                ?: edit.drive?.let { spots.follow(edit.spotId, it, edit.favorite).errorOrNull() }
+        }
 
     /** The API takes a region id (`Europe/Berlin`) or UTC; a device set to a fixed offset sends UTC, which the server corrects. */
     private fun zoneForServer(zone: TimeZone): TimeZone = if ('/' in zone.id || zone == TimeZone.UTC) zone else TimeZone.UTC

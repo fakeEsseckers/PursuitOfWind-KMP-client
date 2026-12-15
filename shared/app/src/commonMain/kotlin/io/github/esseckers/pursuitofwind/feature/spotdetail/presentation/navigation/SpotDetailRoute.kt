@@ -1,9 +1,12 @@
 package io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.navigation
 
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.esseckers.pursuitofwind.core.link.rememberRouteOpener
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.view.SpotDetailScreen
@@ -16,7 +19,7 @@ import org.koin.core.parameter.parametersOf
 /**
  * Connects [SpotDetailScreen] to its [SpotDetailViewModel] for [spotId], opened at [date] (local to the spot) if given,
  * and to the platform's [map], which draws the preview. [onBack] leaves the screen; [onOpenMap] opens the map on this spot.
- * No layout here.
+ * "Route" opens a maps app and, when none can, says so in a snackbar. No layout here.
  */
 @Composable
 internal fun SpotDetailRoute(
@@ -29,5 +32,15 @@ internal fun SpotDetailRoute(
     viewModel: SpotDetailViewModel = koinViewModel { parametersOf(spotId, date) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    SpotDetailScreen(state = state, map = map, onIntent = viewModel::onIntent, onBack = onBack, onOpenMap = onOpenMap, modifier = modifier)
+    val snackbarHostState = remember { SnackbarHostState() }
+    SpotDetailScreen(
+        state = state,
+        map = map,
+        onIntent = viewModel::onIntent,
+        onBack = onBack,
+        onOpenMap = onOpenMap,
+        onRoute = rememberRouteOpener(snackbarHostState),
+        modifier = modifier,
+        snackbarHostState = snackbarHostState,
+    )
 }

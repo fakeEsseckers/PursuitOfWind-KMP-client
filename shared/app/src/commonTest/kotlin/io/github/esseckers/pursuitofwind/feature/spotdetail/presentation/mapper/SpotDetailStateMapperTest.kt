@@ -146,7 +146,7 @@ class SpotDetailStateMapperTest {
 
     @Test
     fun `a rider who drives less than an hour at most judges and adds a spot of the catalog with that drive`() {
-        val shortDriver = alex().let { it.copy(rider = it.rider.copy(maxDrive = 30.minutes)) }
+        val shortDriver = alex().let { it.copy(own = it.own.copy(maxDrive = 30.minutes)) }
         val catalog = state(snapshot(fetched, spot = null, catalogSpot = nordstrand().spot, profile = shortDriver))
 
         val ready = assertIs<Content.Ready>(catalog.content)

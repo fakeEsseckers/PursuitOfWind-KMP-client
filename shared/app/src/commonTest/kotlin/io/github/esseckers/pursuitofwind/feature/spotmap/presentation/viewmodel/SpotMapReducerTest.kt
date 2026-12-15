@@ -225,9 +225,76 @@ class SpotMapReducerTest {
         assertTrue(state.map!!.markers.none { it.id == dune.id })
         assertEquals("Dune Point", draft.name)
         assertEquals(Compass.NW, draft.water)
-        assertNull(draft.drive)
+        assertEquals(StepperUi(value = 60, canDecrease = true, canIncrease = true), draft.drive)
         assertTrue(draft.editing)
         assertTrue(draft.canSave)
+    }
+
+    @Test
+    fun `a followed spot opened to be changed shows the drive the rider has to it and a later profile leaves it`() {
+        val editing = SpotMapPreviewData.editing
+        val data =
+            SpotMapResult.DataChanged(
+                SpotMapSnapshotEntity(
+                    Cached(listOf(dune, nordstrand, saltLagoon), FETCHED_AT),
+                    listOf(MySpot(dune, 90.minutes, favorite = true)),
+                    RIDER,
+                    maxDrive = null,
+                ),
+            )
+        val first = reduce(SpotMapState(inputs = SpotMapInputs(editing = dune.id, editOnly = true)), data)
+        val profile = reduce(first, data.copy(snapshot = data.snapshot.copy(maxDrive = 30.minutes)))
+
+        assertEquals(60, editing.draft().drive?.value)
+        assertEquals(90, first.draft().drive?.value)
+        assertEquals(90, profile.draft().drive?.value)
+    }
+
+    @Test
+    fun `the form that changes a followed spot follows the stored drive until the rider moves it`() {
+        fun stored(drive: Duration) =
+            SpotMapResult.DataChanged(
+                SpotMapSnapshotEntity(
+                    Cached(listOf(dune, nordstrand, saltLagoon), FETCHED_AT),
+                    listOf(MySpot(dune, drive, favorite = true)),
+                    RIDER,
+                ),
+            )
+        val opened = reduce(SpotMapState(inputs = SpotMapInputs(editing = dune.id, editOnly = true)), stored(90.minutes))
+        // As a change made on the Spots tab that was still on its way when the form opened.
+        val savedElsewhere = reduce(opened, stored(2.hours))
+        val moved = reduce(savedElsewhere, SpotMapResult.Placing.DriveChanged(Step.UP))
+        val later = reduce(moved, stored(1.hours))
+
+        assertEquals(90, opened.draft().drive?.value)
+        assertEquals(120, savedElsewhere.draft().drive?.value)
+        assertFalse(savedElsewhere.inputs.driveMoved)
+        assertEquals(135, moved.draft().drive?.value)
+        assertTrue(moved.inputs.driveMoved)
+        assertEquals(135, later.draft().drive?.value)
+    }
+
+    @Test
+    fun `a drive moved on a selected spot does not come along into the form that changes it`() {
+        val moved = reduce(SpotMapPreviewData.selectedMine, SpotMapResult.Placing.DriveChanged(Step.UP))
+        val editing = reduce(moved, SpotMapResult.Choosing.EditStarted)
+        val cancelled = reduce(reduce(editing, SpotMapResult.Placing.DriveChanged(Step.UP)), SpotMapResult.Placing.Cancelled)
+
+        assertEquals(75, moved.selected().drive.value)
+        assertEquals(60, editing.draft().drive?.value)
+        assertFalse(editing.inputs.driveMoved)
+        assertEquals(60, cancelled.selected().drive.value)
+        assertFalse(cancelled.inputs.driveMoved)
+    }
+
+    @Test
+    fun `a spot the rider does not follow shows no drive when it is changed`() {
+        val data =
+            SpotMapResult.DataChanged(SpotMapSnapshotEntity(Cached(listOf(dune, nordstrand), FETCHED_AT), emptyList(), RIDER))
+        val opened = reduce(SpotMapState(inputs = SpotMapInputs(editing = dune.id, editOnly = true)), data)
+
+        assertNull(opened.draft().drive)
+        assertTrue(opened.draft().editing)
     }
 
     @Test

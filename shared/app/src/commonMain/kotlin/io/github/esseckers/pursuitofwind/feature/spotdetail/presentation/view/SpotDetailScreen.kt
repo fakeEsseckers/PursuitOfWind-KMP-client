@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -29,7 +30,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ActionButton
+import io.github.esseckers.pursuitofwind.core.designsystem.component.AppSnackbarHost
 import io.github.esseckers.pursuitofwind.core.designsystem.component.BarIconButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.Disclaimer
 import io.github.esseckers.pursuitofwind.core.designsystem.component.MessageState
@@ -61,6 +64,7 @@ import io.github.esseckers.pursuitofwind.core.resources.spot_missing_title
 import io.github.esseckers.pursuitofwind.core.ui.dayLabel
 import io.github.esseckers.pursuitofwind.core.ui.driveText
 import io.github.esseckers.pursuitofwind.core.ui.updatedText
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailIntent
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState.Content
@@ -74,7 +78,9 @@ import kotlin.time.Duration
  * One spot on one day: its map, the wind chart and the chosen hour in a line under it. Stateless; `SpotDetailRoute`
  * connects it to its ViewModel; [map] draws the preview of the spot and [onOpenMap] opens the app's map on it. The top bar
  * has a back button and a refresh button, so neither gesture (system back, pull to refresh) is the only way. A spot the
- * rider does not follow has "Add to mine" floating at the bottom centre, over the content, which ends clear of it.
+ * rider does not follow has "Add to mine" floating at the bottom centre, over the content, and every known spot
+ * has "Route" there, under it; the content ends clear of both. [onRoute] opens the way to the spot's place in a maps app;
+ * [snackbarHostState] says when no app could.
  */
 @Composable
 internal fun SpotDetailScreen(
@@ -83,26 +89,25 @@ internal fun SpotDetailScreen(
     onIntent: (SpotDetailIntent) -> Unit,
     onBack: () -> Unit,
     onOpenMap: () -> Unit,
+    onRoute: (GeoPoint) -> Unit,
     modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val refresh = { onIntent(SpotDetailIntent.Refresh) }
+    // What the floating buttons and the navigation bar cover at the bottom: the content and the snackbars end clear of it.
+    val hasActions = state.add != null || state.route != null
+    var actionsHeight by remember { mutableIntStateOf(0) }
+    // The height last measured is not read while no button shows, so nothing has to reset it.
+    val actionsClear = if (hasActions) with(LocalDensity.current) { actionsHeight.toDp() } else 0.dp
     Scaffold(
         modifier = modifier,
         topBar = { SpotTopBar(state.header, state.updatedAgo, onBack, refresh) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState, modifier = Modifier.padding(bottom = actionsClear)) },
         contentWindowInsets = screenInsets(),
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            // What the floating button and the navigation bar cover at the bottom: the content ends clear of it.
-            var addHeight by remember { mutableIntStateOf(0) }
             val navigationBar = contentEndInsets().asPaddingValues().calculateBottomPadding()
-            val bottomClear =
-                if (state.add !=
-                    null
-                ) {
-                    maxOf(with(LocalDensity.current) { addHeight.toDp() }, navigationBar + Sizes.fabClearance)
-                } else {
-                    Spacing.xs
-                }
+            val bottomClear = if (hasActions) maxOf(actionsClear, navigationBar + Sizes.fabClearance) else Spacing.xs
             PullToRefreshBox(
                 // While nothing is shown yet, the placeholders are the progress indicator.
                 isRefreshing = state.isRefreshing && state.content != Content.Loading,
@@ -117,11 +122,14 @@ internal fun SpotDetailScreen(
                 }
             }
             NavigationBarScrim(modifier = Modifier.align(Alignment.BottomCenter))
-            state.add?.let {
-                AddToMine(
-                    add = it,
+            if (hasActions) {
+                SpotActions(
+                    add = state.add,
+                    route = state.route,
+                    spotName = state.header?.name.orEmpty(),
                     onAdd = { onIntent(SpotDetailIntent.Add) },
-                    modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { size -> addHeight = size.height },
+                    onRoute = onRoute,
+                    modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { size -> actionsHeight = size.height },
                 )
             }
         }

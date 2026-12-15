@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
 import io.github.esseckers.pursuitofwind.core.map.MyPositionUi
@@ -220,14 +221,18 @@ class SpotMapScreenTest {
         }
 
     @Test
-    fun `a spot being changed has no drive and no cancel`() =
+    fun `a spot being changed has its drive and no cancel`() =
         runComposeUiTest {
             show(SpotMapPreviewData.editing)
 
             onNode(isHeading() and hasText("Change the spot")).assertIsDisplayed()
             onNodeWithTag("spotmap.water").assert(hasAnyDescendant(hasText("Water to the northwest")))
-            onNodeWithTag("spotmap.drive").assertDoesNotExist()
+            onNodeWithTag("spotmap.drive").performScrollTo().assert(hasAnyDescendant(hasText("1 h")))
+            onNodeWithContentDescription("Longer drive to Dune Point").performClick()
+            onNodeWithContentDescription("Shorter drive to Dune Point").performClick()
             onNodeWithTag("spotmap.cancel").assertDoesNotExist()
+
+            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.ChangeDrive(Step.UP), SpotMapIntent.ChangeDrive(Step.DOWN)), intents)
         }
 
     @Test
@@ -243,14 +248,41 @@ class SpotMapScreenTest {
         }
 
     @Test
-    fun `old spots say so and refresh again`() =
+    fun `old spots say so and their notice fetches them again`() =
         runComposeUiTest {
             show(SpotMapPreviewData.offline)
 
             onNodeWithTag("spotmap.retry").performClick()
-            onNodeWithTag("spotmap.refresh").performClick()
 
-            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.Refresh, SpotMapIntent.Refresh), intents)
+            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.Refresh), intents)
+        }
+
+    @Test
+    fun `the save button stands clear of what is above it`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.editing)
+
+            val above =
+                listOf("spotmap.name", "spotmap.drive", "spotmap.error").mapNotNull { tag ->
+                    onAllNodes(hasTestTag(tag))
+                        .fetchSemanticsNodes()
+                        .firstOrNull()
+                        ?.boundsInRoot
+                        ?.bottom
+                }
+            val save = onNodeWithTag("spotmap.save").fetchSemanticsNode().boundsInRoot
+            val gap = with(density) { (save.top - above.max()).toDp() }
+
+            assertTrue(gap >= 15.9.dp, "The save button is $gap below the form")
+        }
+
+    @Test
+    fun `the bar has a way back and no refresh button`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.browsing)
+
+            onNodeWithContentDescription("Back").assertExists()
+            onNodeWithContentDescription("Refresh").assertDoesNotExist()
         }
 
     @Test
@@ -282,6 +314,24 @@ class SpotMapScreenTest {
             }
 
             assertTrue("Cancel" in checked, "The end of the panel was never measured: $checked")
+            assertEquals(emptySet(), cutOff)
+        }
+
+    @Test
+    fun `the form that changes a spot with its drive is not cut off at twice the font size`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(SpotMapPreviewData.editing, fontScale = 2f)
+
+            val checked = mutableSetOf<String>()
+            val cutOff = mutableSetOf<String>()
+            listOf("spotmap.water", "spotmap.name", "spotmap.drive", "spotmap.save").forEach { tag ->
+                onNodeWithTag(tag).performScrollTo()
+                val fit = checkTexts()
+                checked += fit.checked
+                cutOff += fit.cutOff
+            }
+
+            assertTrue("Drive from home" in checked, "The drive was never measured: $checked")
             assertEquals(emptySet(), cutOff)
         }
 

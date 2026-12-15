@@ -57,7 +57,7 @@ internal object SpotDetailStateMapper {
                 val evaluation = SpotEvaluationMapper.evaluate(profile, spot, snapshot.forecast.value, now, inputs.date)
                 val forecast = SpotForecastMapper(profile, evaluation, now)
                 if (forecast.isEmpty) {
-                    loading.copy(content = waitingContent(snapshot, inputs.refresh), header = header, add = add)
+                    loading.copy(content = waitingContent(snapshot, inputs.refresh), header = header, add = add, route = spot.spot.location)
                 } else {
                     val age = snapshot.forecast.updatedAt?.let { (now - it).coerceAtLeast(Duration.ZERO) }
                     loading.copy(
@@ -67,6 +67,7 @@ internal object SpotDetailStateMapper {
                         notice = RefreshNoticeMapper.notice(inputs.refresh.error, age),
                         evaluation = evaluation,
                         add = add,
+                        route = spot.spot.location,
                     )
                 }
             }

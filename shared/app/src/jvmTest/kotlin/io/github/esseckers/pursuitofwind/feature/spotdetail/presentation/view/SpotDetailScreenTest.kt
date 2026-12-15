@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -31,19 +32,25 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
+import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.Selection
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailIntent
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.preview.SpotDetailPreviewData
 import io.github.esseckers.pursuitofwind.testing.ScriptedSpotMap
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -57,6 +64,8 @@ class SpotDetailScreenTest {
     private val intents = mutableListOf<SpotDetailIntent>()
     private var backs = 0
     private var mapOpened = 0
+    private val routes = mutableListOf<GeoPoint>()
+    private val record: (GeoPoint) -> Unit = { routes += it }
     private val map = ScriptedSpotMap()
     private val systemLocale = Locale.getDefault()
     private val data = SpotDetailPreviewData
@@ -91,6 +100,7 @@ class SpotDetailScreenTest {
                         onIntent = { intents += it },
                         onBack = { backs++ },
                         onOpenMap = { mapOpened++ },
+                        onRoute = record,
                     )
                 }
             }
@@ -113,7 +123,7 @@ class SpotDetailScreenTest {
             var state by mutableStateOf(data.ready)
             setContent {
                 PursuitOfWindTheme {
-                    SpotDetailScreen(state = state, map = map, onIntent = {}, onBack = {}, onOpenMap = {})
+                    SpotDetailScreen(state = state, map = map, onIntent = {}, onBack = {}, onOpenMap = {}, onRoute = {})
                 }
             }
 
@@ -231,7 +241,7 @@ class SpotDetailScreenTest {
             var state by mutableStateOf(data.ready)
             setContent {
                 PursuitOfWindTheme {
-                    SpotDetailScreen(state = state, map = map, onIntent = { intents += it }, onBack = {}, onOpenMap = {})
+                    SpotDetailScreen(state = state, map = map, onIntent = { intents += it }, onBack = {}, onOpenMap = {}, onRoute = {})
                 }
             }
 
@@ -274,7 +284,7 @@ class SpotDetailScreenTest {
             var state by mutableStateOf(data.adding)
             setContent {
                 PursuitOfWindTheme {
-                    SpotDetailScreen(state = state, map = map, onIntent = { intents += it }, onBack = {}, onOpenMap = {})
+                    SpotDetailScreen(state = state, map = map, onIntent = { intents += it }, onBack = {}, onOpenMap = {}, onRoute = {})
                 }
             }
 
@@ -306,11 +316,97 @@ class SpotDetailScreenTest {
         }
 
     @Test
+    fun `every spot with a forecast has a Route button at the bottom, which is a big button that sends the spot's place`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(data.ready)
+
+            onNodeWithTag("spot.add").assertDoesNotExist()
+            onNodeWithTag("spot.route")
+                .assertIsDisplayed()
+                .assert(hasText("Route"))
+                .assert(hasContentDescription("Show the route to Nordstrand Bay in maps"))
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+                .performClick()
+
+            assertEquals(listOf(data.ready.route), routes)
+            assertEquals(GeoPoint(54.50, 8.80), routes.single())
+            val button = onNodeWithTag("spot.route").getUnclippedBoundsInRoot()
+            assertTrue(button.height >= Sizes.touchTarget && button.width >= Sizes.touchTarget, "$button")
+            // Bottom centre, above the bottom edge.
+            val bounds = onNodeWithTag("spot.route").fetchSemanticsNode().boundsInRoot
+            assertEquals(onRoot().fetchSemanticsNode().size.width / 2f, bounds.center.x, 1f)
+            assertTrue(bounds.bottom <= onRoot().fetchSemanticsNode().size.height)
+        }
+
+    @Test
+    fun `a spot of the catalog has both buttons, Add to mine above Route, and the content scrolls clear of both`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(data.catalogSpot)
+
+            onNodeWithTag("spot.route").assertIsDisplayed().performClick()
+            assertEquals(listOf(GeoPoint(54.50, 8.80)), routes)
+            onNodeWithTag("spot.ready").performTouchInput { repeat(4) { swipeUp() } }
+            val disclaimer = onNode(hasText("is not safety advice", substring = true)).getUnclippedBoundsInRoot()
+            val add = onNodeWithTag("spot.add").getUnclippedBoundsInRoot()
+            val route = onNodeWithTag("spot.route").getUnclippedBoundsInRoot()
+            assertTrue(add.bottom <= route.top, "$add $route")
+            assertTrue(disclaimer.bottom <= add.top, "$disclaimer $add")
+        }
+
+    @Test
+    fun `both buttons and a failure above them fit a narrow phone at twice the font size`() =
+        runSkikoComposeUiTest(size = Size(NARROW_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(data.addFailed, fontScale = 2f)
+
+            val width = onRoot().fetchSemanticsNode().size.width
+            val height = onRoot().fetchSemanticsNode().size.height
+            listOf("spot.addError", "spot.add", "spot.route").forEach { tag ->
+                val bounds = onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                assertTrue(bounds.left >= 0f && bounds.right <= width && bounds.bottom <= height, "$tag $bounds")
+            }
+            onAllNodes(hasText("Route") or hasText("Add to mine"), useUnmergedTree = true).fetchSemanticsNodes().forEach { node ->
+                val layouts = mutableListOf<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                assertTrue(
+                    layouts.none { it.didOverflowHeight } && node.boundsInRoot.left >= 0f && node.boundsInRoot.right <= width,
+                    "${node.config}",
+                )
+            }
+        }
+
+    @Test
+    fun `a spot that is known has Route even while its forecast loads or failed, an unknown one has none`() =
+        runComposeUiTest {
+            var state by mutableStateOf(data.loading)
+            setContent {
+                PursuitOfWindTheme {
+                    SpotDetailScreen(state = state, map = map, onIntent = {}, onBack = {}, onOpenMap = {}, onRoute = record)
+                }
+            }
+
+            onNodeWithTag("spot.route").assertIsDisplayed()
+            state = data.error
+            onNodeWithTag("spot.route").assertIsDisplayed().performClick()
+            assertEquals(listOf(GeoPoint(54.5, 8.8)), routes)
+            state = data.notFound
+            onNodeWithTag("spot.route").assertDoesNotExist()
+        }
+
+    @Test
     fun `time runs left to right in right to left languages too`() =
         runComposeUiTest {
             setContent {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    PursuitOfWindTheme { SpotDetailScreen(state = data.ready, map = map, onIntent = {}, onBack = {}, onOpenMap = {}) }
+                    PursuitOfWindTheme {
+                        SpotDetailScreen(
+                            state = data.ready,
+                            map = map,
+                            onIntent = {},
+                            onBack = {},
+                            onOpenMap = {},
+                            onRoute = {},
+                        )
+                    }
                 }
             }
 
@@ -348,7 +444,16 @@ class SpotDetailScreenTest {
         runComposeUiTest {
             var state by mutableStateOf(data.loading)
             setContent {
-                PursuitOfWindTheme { SpotDetailScreen(state = state, map = map, onIntent = { intents += it }, onBack = {}, onOpenMap = {}) }
+                PursuitOfWindTheme {
+                    SpotDetailScreen(
+                        state = state,
+                        map = map,
+                        onIntent = { intents += it },
+                        onBack = {},
+                        onOpenMap = {},
+                        onRoute = {},
+                    )
+                }
             }
 
             onNodeWithTag("spot.loading").assert(hasContentDescription("Loading the forecast"))
@@ -374,6 +479,9 @@ class SpotDetailScreenTest {
             onNodeWithTag("spot.details").assert(hasText("ветер юго-западный", substring = true))
             onNodeWithTag("spot.map").assert(hasContentDescription("Карта: Nordstrand Bay"))
             onNodeWithTag("spot.add").assert(hasText("Добавить к моим"))
+            onNodeWithTag(
+                "spot.route",
+            ).assert(hasText("Маршрут")).assert(hasContentDescription("Показать маршрут до Nordstrand Bay на карте"))
             onNodeWithTag("spot.day").assert(hasText("Сегодня"))
         }
 
@@ -417,10 +525,80 @@ class SpotDetailScreenTest {
             onNodeWithTag("spot.details").assert(hasText("12:00")).assert(hasText("GO")).assert(hasText("14 °C"))
         }
 
+    private fun ComposeUiTest.hourBounds(index: Int) = onNodeWithTag("spot.hour.$index").fetchSemanticsNode().boundsInRoot
+
+    @Test
+    fun `with eight hours left the hours share the width to the right edge and the chart does not scroll`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(data.lateToday)
+
+            val chart = onNodeWithTag("spot.chart").fetchSemanticsNode().boundsInRoot
+            val widths = (0 until LATE_HOURS).map { hourBounds(it).width }
+            assertTrue(widths.all { abs(it - widths.first()) <= 1f }, "$widths")
+            val minimum = Sizes.chartHour.value * PHONE_DENSITY
+            assertTrue(widths.first() > minimum, "${widths.first()} is not wider than $minimum")
+            assertEquals(chart.right, hourBounds(LATE_HOURS - 1).right, 1f)
+            assertEquals(hourBounds(0).right, hourBounds(1).left, 1f)
+
+            val before = hourBounds(0).left
+            onNodeWithTag("spot.chart").performTouchInput { swipeLeft() }
+            assertEquals(before, hourBounds(0).left, 0.5f)
+
+            onNodeWithTag("spot.hour.${LATE_HOURS - 1}").performClick()
+            assertEquals(listOf<SpotDetailIntent>(SpotDetailIntent.SelectHour(data.saturday8am + 15.hours)), intents)
+        }
+
+    @Test
+    fun `the selection frame stands on its hour at the stretched width`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(data.lateToday)
+
+            val selected =
+                (0 until LATE_HOURS).single {
+                    onNodeWithTag("spot.hour.$it").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) ==
+                        true
+                }
+            val frame = onNodeWithTag("spot.chart.selection").fetchSemanticsNode().boundsInRoot
+            val cell = hourBounds(selected)
+            assertEquals(cell.left, frame.left, 1f)
+            assertEquals(cell.width, frame.width, 1.5f)
+        }
+
+    @Test
+    fun `two hours left are two wide slots with the chart still ending at the edge`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(data.almostMidnight)
+
+            val chart = onNodeWithTag("spot.chart").fetchSemanticsNode().boundsInRoot
+            assertEquals(chart.right, hourBounds(1).right, 1f)
+            assertEquals(hourBounds(0).width, hourBounds(1).width, 1f)
+            onNodeWithTag("spot.hour.2").assertDoesNotExist()
+        }
+
+    @Test
+    fun `a whole day keeps the hours at their width and the chart scrolls`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(data.tomorrow)
+
+            val minimum = Sizes.chartHour.value * PHONE_DENSITY
+            assertEquals(minimum, hourBounds(0).width, 1f)
+            val chart = onNodeWithTag("spot.chart").fetchSemanticsNode().boundsInRoot
+            val before = onNodeWithTag("spot.hour.0").fetchSemanticsNode().boundsInRoot.left
+            onNodeWithTag("spot.chart").performTouchInput { swipeLeft() }
+            val after = onNodeWithTag("spot.hour.0").fetchSemanticsNode().boundsInRoot.left
+            assertTrue(after < before, "$before -> $after in $chart")
+        }
+
     private companion object {
         // A 411 × 891 dp phone at 420 dpi.
         const val PHONE_WIDTH_PX = 1080f
         const val PHONE_HEIGHT_PX = 2340f
         const val PHONE_DENSITY = 2.625f
+
+        // A 320 dp wide phone.
+        const val NARROW_WIDTH_PX = 840f
+
+        // 16:11 leaves the hours from 16:00 to midnight.
+        const val LATE_HOURS = 8
     }
 }

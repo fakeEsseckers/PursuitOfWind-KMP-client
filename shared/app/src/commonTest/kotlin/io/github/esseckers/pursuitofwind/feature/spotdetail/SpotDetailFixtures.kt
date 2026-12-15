@@ -45,7 +45,7 @@ fun at(
 
 /** The sample rider: 80 kg, intermediate, kites 7 / 9 / 12 m². */
 fun alex(unit: WindUnit = WindUnit.KNOTS): Profile =
-    Profile(displayName = "Alex", rider = RiderProfile(80.0, SkillLevel.INTERMEDIATE, listOf(7.0, 9.0, 12.0)), windUnit = unit)
+    Profile(displayName = "Alex", own = RiderProfile(80.0, SkillLevel.INTERMEDIATE, listOf(7.0, 9.0, 12.0)), windUnit = unit)
 
 /** Nordstrand Bay, two hours' drive away, rideable with wind from 180° to 300°. */
 fun nordstrand(): MySpot =

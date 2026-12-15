@@ -1,12 +1,15 @@
 package io.github.esseckers.pursuitofwind.feature.today.presentation.navigation
 
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.esseckers.pursuitofwind.core.CollectEffects
+import io.github.esseckers.pursuitofwind.core.link.rememberRouteOpener
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideOfferUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayEffect
@@ -18,7 +21,8 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Connects [TodayScreen] to its [TodayViewModel]. [onOpenSpot] navigates to a spot's forecast, [onOpenProfile] to the
- * profile, [onPickSpots] to the spot picker and [onOfferRide] to the form that offers the crew a ride. No layout here.
+ * profile, [onPickSpots] to the spot picker and [onOfferRide] to the form that offers the crew a ride. "Route" opens a maps
+ * app and, when none can, says so in a snackbar. No layout here.
  */
 @Composable
 internal fun TodayRoute(
@@ -30,9 +34,12 @@ internal fun TodayRoute(
     viewModel: TodayViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val openRoute = rememberRouteOpener(snackbarHostState)
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
             is TodayEffect.OpenSpot -> onOpenSpot(effect.spotId, effect.date)
+            is TodayEffect.OpenRoute -> openRoute(effect.destination)
             TodayEffect.OpenProfile -> onOpenProfile()
             TodayEffect.PickSpots -> onPickSpots()
             is TodayEffect.OfferRide -> onOfferRide(effect.offer)
@@ -45,6 +52,7 @@ internal fun TodayRoute(
             // A second tap while the screen is already leaving would wait in the ViewModel and navigate again after back.
             if (intent == TodayIntent.Refresh || lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) viewModel.onIntent(intent)
         },
+        snackbarHostState = snackbarHostState,
         modifier = modifier,
     )
 }

@@ -139,7 +139,12 @@ private fun ProfileForm(
             }
             AboutYouFields(form = state.form, version = state.formVersion, errors = state.errors, onEdit = onEdit)
             LevelChoice(level = state.form.level, onEdit = onEdit)
-            KiteChoices(kites = state.kites, onEdit = onEdit)
+            KiteChoices(
+                kites = state.kites,
+                rentalKites = state.rentalKites,
+                onEdit = onEdit,
+                onSetRentalKites = { onIntent(ProfileIntent.SetRentalKites(it)) },
+            )
             UnitChoice(unit = state.form.unit, onEdit = onEdit)
             LanguageChoice(language = state.language, onChoose = { onIntent(ProfileIntent.ChooseLanguage(it)) })
             if (alertsOffered) {

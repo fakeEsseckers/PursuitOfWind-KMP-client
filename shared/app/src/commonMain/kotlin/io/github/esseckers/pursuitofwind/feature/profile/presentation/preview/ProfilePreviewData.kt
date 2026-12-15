@@ -20,7 +20,7 @@ internal object ProfilePreviewData {
     val alex =
         Profile(
             displayName = "Alex",
-            rider = RiderProfile(weightKg = 80.0, level = SkillLevel.INTERMEDIATE, quiverM2 = listOf(7.0, 9.0, 12.0)),
+            own = RiderProfile(weightKg = 80.0, level = SkillLevel.INTERMEDIATE, quiverM2 = listOf(7.0, 9.0, 12.0)),
             windUnit = WindUnit.KNOTS,
         )
 
@@ -74,6 +74,9 @@ internal object ProfilePreviewData {
             ProfileResult.AlertsWished(AlertsWish.REFUSED),
             ProfileResult.NotificationsChecked(allowed = false),
         )
+
+    /** Alex rents kites where they are: no chips, one line, and the own kites stay in the form. */
+    val rental = reduce(ProfileResult.Loaded(alex), ProfileResult.RentalKitesChanged(on = true))
 
     /** Alex was asked whether to delete the account. */
     val deleteAsked = reduce(ProfileResult.Loaded(alex), ProfileResult.DeleteAsked(mentionsCrew = false))

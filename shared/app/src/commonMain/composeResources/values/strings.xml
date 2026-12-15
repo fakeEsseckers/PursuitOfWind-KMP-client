@@ -32,6 +32,8 @@
     <string name="reason_outside_riding_hours">Outside your riding hours</string>
     <!-- A day whose wind is good only outside the rider's riding hours -->
     <string name="reason_day_outside_riding_hours">Wind only outside your riding hours</string>
+    <string name="reason_day_dark_today">Too late today: no daylight left</string>
+    <string name="reason_day_dark_later">The forecast has no daylight hours yet</string>
 
     <!-- Days -->
     <string name="day_today">Today</string>
@@ -69,8 +71,6 @@
     <string name="today_kite">Kite %1$s m²</string>
     <string name="today_leave_by">Leave by %1$s</string>
     <string name="today_leave_now">Leave now</string>
-    <string name="today_alternative">Also good: %1$s, %2$s</string>
-    <string name="today_spot_reason">%1$s: %2$s</string>
     <string name="today_next_go">Next good day: %1$s</string>
     <string name="today_no_next_go">No good day in this forecast</string>
     <string name="today_no_rides">No one from your crew is driving there yet</string>
@@ -112,6 +112,9 @@
     <string name="error_title">Couldn’t load the forecast</string>
 
     <string name="open_spot">Open the forecast for %1$s</string>
+    <string name="action_route">Route</string>
+    <string name="action_route_description">Show the route to %1$s in maps</string>
+    <string name="route_failed">No app could open the route</string>
 
     <!-- Spot detail -->
     <string name="action_back">Back</string>
@@ -191,6 +194,8 @@
     <string name="level_intermediate">Intermediate</string>
     <string name="level_advanced">Advanced</string>
     <string name="profile_kites">Your kites</string>
+    <string name="profile_rental_switch">I rent kites</string>
+    <string name="profile_rental_hint">The common sizes from %1$s to %2$s m² all count as available, and each window comes with the one to take. Your own kites are kept and come back when you turn this off.</string>
     <string name="profile_kites_hint">Tap the sizes you own, up to %1$d. Every window comes with the one to take.</string>
     <string name="kite_size">%1$s m²</string>
     <string name="profile_unit">Show wind in</string>

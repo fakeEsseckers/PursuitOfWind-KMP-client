@@ -158,9 +158,11 @@ class SpotPickerMapScreenTest {
             // The map's room is the floating buttons' and the navigation bar's, never a padded or stale panel.
             val covered = checkNotNull(map.covered).calculateBottomPadding()
             assertEquals(Sizes.fabClearance, covered)
-            // The controls are centred in what the floating buttons leave of the map.
+            // With the panel gone nothing reaches the controls: they are back at the middle of the whole map.
             val shown = onNodeWithTag("map").fetchSemanticsNode().boundsInRoot
-            mapControls("spots").assertColumnOn(shown, covered.value * PHONE_DENSITY.density, PHONE_DENSITY.density)
+            val controls = mapControls("spots")
+            controls.assertColumnOn(shown, covered.value * PHONE_DENSITY.density, PHONE_DENSITY.density)
+            assertEquals(shown.center.y, controls.column.center.y, 1f)
         }
 
     @Test

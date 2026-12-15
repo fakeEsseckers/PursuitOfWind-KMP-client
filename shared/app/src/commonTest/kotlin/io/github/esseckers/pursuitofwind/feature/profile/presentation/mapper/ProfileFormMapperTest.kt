@@ -1,6 +1,7 @@
 package io.github.esseckers.pursuitofwind.feature.profile.presentation.mapper
 
 import io.github.esseckers.pursuitofwind.core.ui.Step
+import io.github.esseckers.pursuitofwind.data.model.Profile
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
 import io.github.esseckers.pursuitofwind.engine.model.RidingHours
 import io.github.esseckers.pursuitofwind.engine.model.SkillLevel
@@ -33,6 +34,17 @@ class ProfileFormMapperTest {
         assertEquals("14", form.minWind)
         assertEquals("30", form.maxWind)
         assertEquals(saved, (ProfileFormMapper.check(form) as ProfileCheck.Valid).profile)
+    }
+
+    @Test
+    fun `a profile with rental kites fills the form with the own kites and checks back to them`() {
+        val rented = savedAlex().copy(rentalKites = true)
+        val form = ProfileFormMapper.formOf(rented)
+        val checked = (ProfileFormMapper.check(form) as ProfileCheck.Valid).profile
+
+        assertEquals(setOf(7.0, 9.0, 12.0), form.kitesM2)
+        assertEquals(rented.own, checked.own)
+        assertEquals(Profile.RENTAL_KITES_M2, rented.rider.quiverM2)
     }
 
     @Test

@@ -47,6 +47,9 @@ internal object AppIcons {
             "M15.5 4.6a3.5 3.5 0 0 1 0 6.8",
             "M17.5 14.7c2.4 0.6 4 2.6 4 5.3",
         )
+
+    /** A navigation arrow: "show me the way". */
+    val Route: ImageVector = icon("Route", "M20.5 3.5L4 10.5l6.5 3l3 6.5Z")
     val Pin: ImageVector =
         icon(
             "Pin",

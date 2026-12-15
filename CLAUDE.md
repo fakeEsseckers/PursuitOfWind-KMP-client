@@ -41,9 +41,9 @@ Toolchain versions and why: `gradle/libs.versions.toml` and `docs/adr/0003-depen
 | `:shared:contract` | API DTOs mirroring `api/openapi.yaml` (android, ios, jvm) |
 | `:shared:data` | Ktor client, Room, DataStore, repositories, `AppError`; `FakePursuitOfWindServer` and `Environment.Fake` for tests (compiled in, nothing can turn them on) |
 | `:testing:openapi` | JVM, test-only: validates requests and responses against `api/openapi.yaml` |
-| `:shared:app` | screens as `feature.<name>` packages (domain / data / presentation with MVI / di), `core` (MVI base, design system), `app` (root composable, Navigation 3, Koin graph); platform services as interfaces in `core/platform` with the Android implementations in `androidMain` (WorkManager worker, notifications); iOS framework `PursuitOfWindKit` |
+| `:shared:app` | screens as `feature.<name>` packages (domain / data / presentation with MVI / di), `core` (MVI base, design system), `app` (root composable, Navigation 3, Koin graph); platform services as interfaces in `core/platform` with the Android implementations in `androidMain` (WorkManager worker, notifications) and the iOS ones in `iosMain` (background refresh task, notifications; `startPursuitOfWindIos()` starts the shared code); iOS framework `PursuitOfWindKit` |
 | `:androidApp` | Android entry point: application (passes the build's server address, `BuildConfig.API_BASE_URL`, which the build requires), activity (hands links into the app to `openLink`), manifest, R8 and release signing from the environment |
-| `iosApp/` | Xcode project, SwiftUI host (BG tasks and URL scheme are not built yet); takes the server address from `Config.local.xcconfig`, and a build phase stops the build while it is empty (not yet built with Xcode) |
+| `iosApp/` | Xcode project, SwiftUI host with an app delegate that starts the shared code at launch, the `pursuitofwind` URL scheme and the background refresh task's identifier in `Info.plist`; takes the server address from `Config.local.xcconfig`, and a build phase stops the build while it is empty (not yet built with Xcode) |
 
 Dependencies point one way: `androidApp → app → data → (windengine, contract)`; `app` may also use `windengine` and `contract` directly. `windengine` and `contract` depend on nothing project-internal. `:testing:*` modules may be used from tests only. `checkModuleGraph` enforces this.
 

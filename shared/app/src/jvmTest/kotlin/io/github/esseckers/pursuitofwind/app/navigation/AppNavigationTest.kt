@@ -193,7 +193,7 @@ class AppNavigationTest {
             onNodeWithTag("spot.map").performClick()
 
             val map = graph.koin.get<SpotMap>() as ScriptedSpotMap
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spotmap.refresh")).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spotmap.bottom")).fetchSemanticsNodes().isNotEmpty() }
             waitUntil(timeoutMillis = TIMEOUT_MS) { runOnIdle { map.shown?.markers?.any { it.selected } == true } }
             assertEquals(
                 listOf(NORDSTRAND),

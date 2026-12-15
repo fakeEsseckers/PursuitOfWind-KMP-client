@@ -6,6 +6,8 @@ import io.github.esseckers.pursuitofwind.core.location.MyLocation
 import io.github.esseckers.pursuitofwind.core.location.MyLocationDriver
 import io.github.esseckers.pursuitofwind.core.mvi.MviViewModel
 import io.github.esseckers.pursuitofwind.data.model.AppError
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
+import io.github.esseckers.pursuitofwind.engine.model.Bearing
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotmap.domain.entity.AddedSpotEntity
 import io.github.esseckers.pursuitofwind.feature.spotmap.domain.entity.NewSpotEntity
@@ -133,7 +135,7 @@ internal class SpotMapViewModel(
         if (editing != null) {
             viewModelScope.launchFinishing(
                 unfinished = AppError.Unknown("Saving did not finish"),
-                work = { repository.change(SpotEditEntity(editing, name, draft.pin, water)) },
+                work = { repository.change(edit(inputs, editing, name, draft.pin, water)) },
             ) { error -> finish(error) }
         } else {
             viewModelScope.launchFinishing(
@@ -145,6 +147,22 @@ internal class SpotMapViewModel(
                 finish(added.error)
             }
         }
+    }
+
+    /**
+     * The change to send. The drive goes only when the rider moved it on this form, and off the stored one: a drive
+     * saved elsewhere while the form was open is never sent back as it was when the form opened.
+     */
+    private fun edit(
+        inputs: SpotMapInputs,
+        editing: SpotId,
+        name: String,
+        pin: GeoPoint,
+        water: Bearing,
+    ): SpotEditEntity {
+        val stored = inputs.followed(editing)
+        val drive = inputs.driveMinutes.minutes.takeIf { stored != null && inputs.driveMoved && it != stored.drive }
+        return SpotEditEntity(editing, name, pin, water, drive, favorite = stored?.favorite ?: true)
     }
 
     private fun finish(error: AppError?) {

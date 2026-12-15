@@ -50,7 +50,7 @@ class ProfileAndSpotRepositoryTest {
         runTest {
             world {
                 val alex = device()
-                val early = ALEX.copy(rider = ALEX.rider.copy(ridingHours = RidingHours(fromHour = 6, toHour = 14)))
+                val early = ALEX.copy(own = ALEX.own.copy(ridingHours = RidingHours(fromHour = 6, toHour = 14)))
 
                 alex.profiles.save(early).value()
                 alex.profiles.refresh().value()

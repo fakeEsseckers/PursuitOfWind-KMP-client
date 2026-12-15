@@ -49,21 +49,22 @@ fun at(
 
 /** The sample rider: 80 kg, intermediate, kites 7 / 9 / 12 m². */
 fun alex(unit: WindUnit = WindUnit.KNOTS): Profile =
-    Profile(displayName = "Alex", rider = RiderProfile(80.0, SkillLevel.INTERMEDIATE, listOf(7.0, 9.0, 12.0)), windUnit = unit)
+    Profile(displayName = "Alex", own = RiderProfile(80.0, SkillLevel.INTERMEDIATE, listOf(7.0, 9.0, 12.0)), windUnit = unit)
 
-/** A spot, in Berlin's time zone unless [zone] says otherwise, that works with wind from 180° to 300°. */
+/** A spot at [location], in Berlin's time zone unless [zone] says otherwise, that works with wind from 180° to 300°. */
 fun mySpot(
     id: String,
     name: String = id,
     favorite: Boolean = true,
     zone: TimeZone = BERLIN,
+    location: GeoPoint = GeoPoint(54.5, 8.8),
 ): MySpot =
     MySpot(
         spot =
             Spot(
                 id = SpotId(id),
                 name = name,
-                location = GeoPoint(54.5, 8.8),
+                location = location,
                 timeZone = zone,
                 rideableSectors = listOf(Sector.of(180.0, 300.0)),
                 dangerSectors = emptyList(),

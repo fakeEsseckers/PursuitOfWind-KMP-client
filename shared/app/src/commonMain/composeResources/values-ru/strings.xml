@@ -31,6 +31,8 @@
     <string name="reason_window_too_short">Окно слишком короткое с учётом дороги</string>
     <string name="reason_outside_riding_hours">Вне твоих часов катания</string>
     <string name="reason_day_outside_riding_hours">Ветер только вне твоих часов катания</string>
+    <string name="reason_day_dark_today">Сегодня уже поздно: светлого времени не осталось</string>
+    <string name="reason_day_dark_later">В прогнозе пока нет светлых часов</string>
 
     <!-- Days -->
     <string name="day_today">Сегодня</string>
@@ -68,8 +70,6 @@
     <string name="today_kite">Кайт %1$s м²</string>
     <string name="today_leave_by">Выезжай до %1$s</string>
     <string name="today_leave_now">Выезжай сейчас</string>
-    <string name="today_alternative">Ещё вариант: %1$s, %2$s</string>
-    <string name="today_spot_reason">%1$s: %2$s</string>
     <string name="today_next_go">Ближайший хороший день: %1$s</string>
     <string name="today_no_next_go">В этом прогнозе хороших дней нет</string>
     <string name="today_no_rides">Из компании туда пока никто не едет</string>
@@ -119,6 +119,9 @@
     <string name="error_title">Не удалось загрузить прогноз</string>
 
     <string name="open_spot">Открыть прогноз: %1$s</string>
+    <string name="action_route">Маршрут</string>
+    <string name="action_route_description">Показать маршрут до %1$s на карте</string>
+    <string name="route_failed">Ни одно приложение не смогло открыть маршрут</string>
 
     <!-- Spot detail -->
     <string name="action_back">Назад</string>
@@ -202,6 +205,8 @@
     <string name="level_intermediate">Средний</string>
     <string name="level_advanced">Продвинутый</string>
     <string name="profile_kites">Твои кайты</string>
+    <string name="profile_rental_switch">Беру в аренду</string>
+    <string name="profile_rental_hint">Считаем, что есть все ходовые размеры от %1$s до %2$s м²: к каждому окну подскажем нужный. Твои кайты сохранены и вернутся, когда выключишь.</string>
     <string name="profile_kites_hint">Отметь размеры, которые у тебя есть, не больше %1$d. К каждому окну приложение подберёт нужный.</string>
     <string name="kite_size">%1$s м²</string>
     <string name="profile_unit">Единицы ветра</string>

@@ -12,7 +12,7 @@ description: Module layout, source sets, dependency rules and platform-code poli
 | `:shared:windengine` | android, ios (arm64, simulatorArm64), jvm | engine types and pure functions | any I/O, DI, serialization, platform API |
 | `:shared:contract` | android, ios, jvm | `@Serializable` DTOs mirroring `api/openapi.yaml`, error body, enums | business logic, mapping to domain |
 | `:shared:data` | android, ios, jvm (tests only) | Ktor client, `FakePursuitOfWindServer`, Room 3 (KSP), DataStore, repositories, `AppError`, DTO↔domain mappers, platform service interfaces, `dataModule(environment)` | Compose, ViewModels |
-| `:shared:app` | android, ios, jvm (tests only) | screens as `feature.<name>` packages with MVI ViewModels and Compose UI, `core` (MVI base, design system), navigation, DI graph (`appModules`, started by `startPursuitOfWind` on Android and `MainViewController` on iOS); Android implementations of platform services (`androidMain`: notifier, permission, WorkManager scheduler and worker); exports iOS framework `PursuitOfWindKit` | Ktor or Room types in public APIs |
+| `:shared:app` | android, ios, jvm (tests only) | screens as `feature.<name>` packages with MVI ViewModels and Compose UI, `core` (MVI base, design system), navigation, DI graph (`appModules`, started by `startPursuitOfWind` on Android and `startPursuitOfWindIos` on iOS); Android implementations of platform services (`androidMain`: notifier, permission, WorkManager scheduler and worker); exports iOS framework `PursuitOfWindKit` | Ktor or Room types in public APIs |
 | `:androidApp` | android | `Application`, `MainActivity` (hands `pursuitofwind://` links to `openLink`), manifest (the `POST_NOTIFICATIONS` permission, the link intent filter); signing later | shared business logic |
 | `iosApp/` | — | Xcode project, SwiftUI `App`, `Info.plist`, BG task registration | business logic |
 | `:testing:openapi` | jvm (plain Kotlin/JVM) | `OpenApiSpec`: loads `api/openapi.yaml`, validates JSON against its schemas, checks recorded requests and responses | anything production code needs |
@@ -38,9 +38,10 @@ Allowed dependency direction: `contract` and `windengine` are independent leaves
 1. **Interface + DI first.** Platform services are interfaces in `commonMain` of `:shared:data` (or `:shared:app` if UI-only), implemented in `androidMain` / `iosMain`, bound in Koin platform modules:
    - `LocalNotifier` — shows a local notification (`:shared:app` `core/platform`; `AndroidLocalNotifier` in `androidMain` with one channel; bound in `startPursuitOfWind`)
    - `NotificationPermission` — whether notifications show, the system's dialog, the system's settings (`AndroidNotificationPermission` asks through `VisibleActivity`)
-   - `BackgroundRefreshScheduler` — schedules the hourly check for new windows and says whether the device runs it (`available`). `WorkManagerRefreshScheduler` and `WindowAlertsWorker` in `:shared:app` `androidMain`; on iOS only `IosBackgroundRefreshScheduler` with `available = false` until `BGTaskScheduler` lands. Tests bind `RecordingLocalNotifier`, `RecordingNotificationPermission` and `RecordingBackgroundRefreshScheduler` (`RecordingNotifications.kt`)
+   - `BackgroundRefreshScheduler` — schedules the hourly check for new windows and says whether the device runs it (`available`). `WorkManagerRefreshScheduler` and `WindowAlertsWorker` in `:shared:app` `androidMain`; on iOS `IosBackgroundRefreshScheduler` on `BGTaskScheduler` (an app refresh task, best effort), with `IosLocalNotifier` and `IosNotificationPermission` on `UNUserNotificationCenter`, bound in `startPursuitOfWindIos` (`iosMain` `app/IosStart.kt`). Tests bind `RecordingLocalNotifier`, `RecordingNotificationPermission` and `RecordingBackgroundRefreshScheduler` (`RecordingNotifications.kt`)
    - `SecureTokenStore` — Keystore AES-GCM + DataStore on Android, Keychain on iOS
-   - `ShareLauncher` — the system share sheet for an invitation (`:shared:app` `core/platform`, bound in `startPursuitOfWind` and `MainViewController`)
+   - `ShareLauncher` — the system share sheet for an invitation (`:shared:app` `core/platform`, bound in `startPursuitOfWind` and `startPursuitOfWindIos`)
+   - `LinkLauncher` — opens a web link outside the app, such as the route to a spot in Google Maps (`:shared:app` `core/platform`, bound in the same places; says whether anything opened it, which iOS cannot tell; `RecordingLinkLauncher` in tests)
    - `AppLocale` — the app's language for resources (`:shared:app` `app/language`, bound in the same places; `RecordingAppLocale` in tests)
    - `TextClipboard` — copies text such as a spot's coordinates (`:shared:app` `core/platform`, bound in the same places; says whether the system showed what was copied, as Android 13+ does, so the app shows a snackbar only where it did not; `RecordingTextClipboard` in tests)
    - `SpotMap` — the map of spots (`:shared:app` `core/map`). `MapLibreSpotMap` draws it from common code and is bound in the same places; MapLibre's JVM artifact cannot run in JVM tests, so `testGraph` binds a `ScriptedSpotMap`
@@ -48,7 +49,7 @@ Allowed dependency direction: `contract` and `windengine` are independent leaves
    - `PushTokenSource` — the device's push token for the server (`:shared:app` `core/platform`). No push service is wired yet, so every platform binds `NoPushToken`; `PushTokenRegistrar` (`app`) sends a token to the server at start when there is one
 2. **expect/actual only for small factories**: Room database builder, Ktor engine, DataStore path, platform name. No `expect class` with logic.
 3. Never put Android or iOS types in `commonMain` signatures.
-4. iOS-specific Kotlin lives in `iosMain` and calls platform frameworks directly (today `platform.Security` for the Keychain, `platform.UIKit` for the share sheet and clipboard). Swift code in `iosApp` stays thin: the app entry hosting `MainViewController()`, and later BG task registration and URL handling forwarded to Kotlin.
+4. iOS-specific Kotlin lives in `iosMain` and calls platform frameworks directly (today `platform.Security` for the Keychain, `platform.UIKit` for the share sheet and clipboard). Swift code in `iosApp` stays thin: the app entry hosting `MainViewController()`, an app delegate that calls `startPursuitOfWindIos()` at launch (the graph, the notification delegate and the background task's handler are Kotlin), and `.onOpenURL` handing a link to `openLink`.
 
 ## Package layout inside a module
 
@@ -72,7 +73,8 @@ io.github.esseckers.pursuitofwind/
     domain/                 # rules several features share (RideRulesMapper) and their *Entity types
     refresh/                # a screen's refresh status and the notice above its content
     designsystem/           # theme/, component/, icon/
-    platform/               # platform UI services: ShareLauncher, TextClipboard
+    platform/               # platform UI services: ShareLauncher, TextClipboard, LinkLauncher
+    link/                   # links the app hands to other apps: routeLink (Google Maps), rememberRouteOpener
     map/                    # SpotMap and its MapLibre implementation
     ui/                     # formatting and labels shared by screens
     resources/              # generated Res (packageOfResClass)

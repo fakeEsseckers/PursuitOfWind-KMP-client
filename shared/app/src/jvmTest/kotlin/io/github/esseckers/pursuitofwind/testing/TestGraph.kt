@@ -6,6 +6,7 @@ import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.location.ScriptedPermission
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.platform.BackgroundRefreshScheduler
+import io.github.esseckers.pursuitofwind.core.platform.LinkLauncher
 import io.github.esseckers.pursuitofwind.core.platform.LocalNotifier
 import io.github.esseckers.pursuitofwind.core.platform.LocationPermission
 import io.github.esseckers.pursuitofwind.core.platform.NoPushToken
@@ -46,6 +47,7 @@ internal fun testGraph(
             module {
                 single { FakePursuitOfWindServer(get(), steadyBreeze(clock)) }
                 single<ShareLauncher> { RecordingShareLauncher() }
+                single<LinkLauncher> { RecordingLinkLauncher() }
                 single<AppLocale> { RecordingAppLocale() }
                 single<SpotMap> { ScriptedSpotMap() }
                 single<TextClipboard> { RecordingTextClipboard() }

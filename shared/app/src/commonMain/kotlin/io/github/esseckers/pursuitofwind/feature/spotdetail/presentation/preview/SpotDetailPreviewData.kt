@@ -56,11 +56,21 @@ internal object SpotDetailPreviewData {
     val error: SpotDetailState = state(hours = emptyList(), refresh = RefreshStatus(finished = true, error = AppError.Network))
     val notFound: SpotDetailState =
         state(spot = null, catalogSpot = null, refresh = RefreshStatus(finished = true, startedAt = saturday8am))
+
+    /** 16:11 on Saturday: the forecast starts at the current hour, so eight hours of the day are left. */
+    val lateToday: SpotDetailState = leftAt(hoursGone = 8)
+
+    /** 22:11 on Saturday: two hours of the day are left. */
+    val almostMidnight: SpotDetailState = leftAt(hoursGone = 14)
+
     val tomorrow: SpotDetailState = state { it.copy(date = LocalDate(2026, 10, 25)) }
     val mapOffline: SpotDetailState = state { it.copy(baseMapFailed = true) }
     val catalogSpot: SpotDetailState = state(spot = null, catalogSpot = spot().spot)
     val adding: SpotDetailState = state(spot = null, catalogSpot = spot().spot) { it.copy(adding = true) }
     val addFailed: SpotDetailState = state(spot = null, catalogSpot = spot().spot) { it.copy(addError = AppError.Network) }
+
+    private fun leftAt(hoursGone: Int): SpotDetailState =
+        state(hours = hours.drop(hoursGone)) { it.copy(now = saturday8am + hoursGone.hours + 11.minutes) }
 
     fun spot(): MySpot =
         MySpot(
