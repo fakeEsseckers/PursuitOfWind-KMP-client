@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
 import io.github.esseckers.pursuitofwind.core.map.MyPositionUi
@@ -250,6 +251,25 @@ class SpotMapScreenTest {
             onNodeWithTag("spotmap.retry").performClick()
 
             assertEquals(listOf<SpotMapIntent>(SpotMapIntent.Refresh), intents)
+        }
+
+    @Test
+    fun `the save button stands clear of what is above it`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.editing)
+
+            val above =
+                listOf("spotmap.name", "spotmap.drive", "spotmap.error").mapNotNull { tag ->
+                    onAllNodes(hasTestTag(tag))
+                        .fetchSemanticsNodes()
+                        .firstOrNull()
+                        ?.boundsInRoot
+                        ?.bottom
+                }
+            val save = onNodeWithTag("spotmap.save").fetchSemanticsNode().boundsInRoot
+            val gap = with(density) { (save.top - above.max()).toDp() }
+
+            assertTrue(gap >= 15.9.dp, "The save button is $gap below the form")
         }
 
     @Test

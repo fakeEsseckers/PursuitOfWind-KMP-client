@@ -148,7 +148,8 @@ private fun ColumnScope.DraftPanel(
         onClick = { onIntent(SpotMapIntent.Save) },
         enabled = panel.canSave,
         busy = panel.saving,
-        modifier = Modifier.testTag("spotmap.save"),
+        // Further from the field above it than the lines of the form are from each other, so it reads as the form's end.
+        modifier = Modifier.padding(top = Spacing.s).testTag("spotmap.save"),
     )
     if (panel.cancellable) {
         ActionButton(
