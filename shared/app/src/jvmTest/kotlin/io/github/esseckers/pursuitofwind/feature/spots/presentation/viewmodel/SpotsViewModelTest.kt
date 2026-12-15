@@ -507,10 +507,6 @@ class SpotsViewModelTest {
 
     private fun SpotsState.salt(): MySpotUi = spots().single { it.id == saltLagoon }
 
-    /**
-     * The list after the first refresh, with nothing waiting to be saved, and the map made from the catalog the test
-     * cached first: no state from before it is left in the queue to be taken for a later one.
-     */
     @Test
     fun `a map that opens with the position allowed shows the rider and goes to them`() =
         runTest(dispatcher) {
@@ -693,12 +689,20 @@ class SpotsViewModelTest {
             }
         }
 
+    /**
+     * The list after the first refresh, with nothing waiting to be saved, and the map made from the catalog the test
+     * cached first: no state from before it is left in the queue to be taken for a later one. The followed spots have to
+     * be the ones that refresh cached, which is what dates them. The refresh can end before the tab has read what it
+     * wrote; the state it ends in is then followed by one with the date, and a later wait for a spot that is not being
+     * saved takes that one, from before the test's taps. The write reaches the tab as several readings in no fixed order
+     * (the rows, their date and the catalog are queries of their own), but only the date changes a value: every other
+     * reading makes a state equal to the one before it, which the state flow does not emit.
+     */
     private suspend fun ReceiveTurbine<SpotsState>.awaitSettled(): SpotsState =
         awaitState {
-            it.inputs.refresh.finished && it.inputs.location.opened && !it.isRefreshing && it.content is Content.Ready && it.map
-                ?.markers
-                .orEmpty()
-                .size > 2
+            val refreshed = it.inputs.refresh.finished && !it.isRefreshing && it.inputs.cached?.updatedAt != null
+            val markers = it.map?.markers.orEmpty()
+            refreshed && it.inputs.location.opened && it.content is Content.Ready && markers.size > 2
         }
 
     private suspend fun ReceiveTurbine<SpotsState>.awaitState(predicate: (SpotsState) -> Boolean): SpotsState {
