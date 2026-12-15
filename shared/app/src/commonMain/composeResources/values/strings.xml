@@ -261,7 +261,6 @@
     <string name="spots_open_map">Add a spot</string>
     <string name="spots_view_list">List</string>
     <string name="spots_view_map">Map</string>
-    <string name="spots_map_hint">Tap a spot to choose it.</string>
     <string name="spots_copy_coordinates">Copy the coordinates of %1$s</string>
     <!-- The name of the copied text, where the system shows one -->
     <string name="spots_coordinates_label">Coordinates</string>
@@ -367,6 +366,8 @@
     <string name="offer_no_crew_body">Create a crew or join one on the Crew tab to offer rides.</string>
     <!-- The map of spots -->
     <string name="action_my_location">My location</string>
+    <string name="action_zoom_in">Zoom in</string>
+    <string name="action_zoom_out">Zoom out</string>
     <string name="my_location_off">Location access is turned off for this app in the phone’s settings.</string>
     <string name="my_location_unavailable">Your position is not available. Check that location is turned on on the phone.</string>
     <string name="spot_map_title">Spots on the map</string>

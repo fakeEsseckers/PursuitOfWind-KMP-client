@@ -2,6 +2,8 @@ package io.github.esseckers.pursuitofwind.data.di
 
 import androidx.room3.Room
 import androidx.room3.useWriterConnection
+import androidx.sqlite.SQLiteDriver
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import co.touchlab.kermit.Logger
 import io.github.esseckers.pursuitofwind.contract.PlatformDto
 import io.github.esseckers.pursuitofwind.data.auth.InMemorySecureTokenStore
@@ -27,8 +29,7 @@ internal actual fun platformDataModule(storageName: String): Module =
     module {
         single<SecureTokenStore> { InMemorySecureTokenStore() }
         single<InstallationIdSource> { RandomInstallationIdSource }
-        single { PursuitOfWindDatabase.build(Room.inMemoryDatabaseBuilder<PursuitOfWindDatabase>()) } withOptions
-            { onClose { it?.closeWhenIdle() } }
+        single { inMemoryDatabase() } withOptions { onClose { it?.closeWhenIdle() } }
         single { LocalSettings.open(Files.createTempDirectory(storageName).resolve("$storageName.preferences_pb").toString()) } withOptions
             { onClose { it?.close() } }
     }
@@ -37,6 +38,22 @@ internal actual fun remoteHttpEngine(): HttpClientEngine = OkHttp.create()
 
 /** The contract knows Android and iOS only; JVM tests sign in as Android. */
 internal actual val currentPlatform: PlatformDto = PlatformDto.ANDROID
+
+/**
+ * The tests' database, in memory, with its one connection open before anything uses it.
+ *
+ * Room 3.0.3 loses a connection when the coroutine that asked for it is cancelled while the pool opens and sets the
+ * connection up (the tables are created then): the pool drops it and opens another for the next caller. For a file that
+ * is a second connection to the same tables. In memory it is a new, empty database, and Room, which has already set the
+ * database up once, does not create its tables again: every query from then on fails with "no such table". A test that
+ * ends a screen right after starting it cancels that screen's first query, which runs on an IO thread; once in many
+ * runs that most likely happened at just such a moment. So the connection is opened here, in a coroutine of its own,
+ * which the end of no screen cancels.
+ */
+internal fun inMemoryDatabase(driver: SQLiteDriver = BundledSQLiteDriver()): PursuitOfWindDatabase =
+    PursuitOfWindDatabase
+        .build(Room.inMemoryDatabaseBuilder<PursuitOfWindDatabase>(), driver = driver)
+        .also { database -> runBlocking { database.useWriterConnection { } } }
 
 /**
  * Closes the database once no query holds its connection, or after [IDLE_WAIT] (logged). Tests close the graph while

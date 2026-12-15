@@ -69,8 +69,14 @@ internal object Sizes {
     /** Room left below a list for a floating action button, so the last item can scroll above it. */
     val fabClearance = 88.dp
 
-    /** Room at the top end of a map for the map's own compass, which the "My location" button sits under. */
-    val mapCompassClearance = 56.dp
+    /** The light shadow of the controls drawn over a map (zoom, "My location"): a control on the map, not a call to action. */
+    val mapControlElevation = 2.dp
+
+    /**
+     * What the map's own ornaments take at the end edge, above and below the app's controls: the compass at the top end and
+     * the credits button at the bottom end (an 8 dp margin and up to 48 dp).
+     */
+    val mapOrnamentClearance = 56.dp
 
     /** Height of a placeholder card while a day's answer loads. */
     val cardPlaceholder = 196.dp

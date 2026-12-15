@@ -67,6 +67,7 @@ internal class MapLibreSpotMap(
     override fun Show(
         map: SpotMapUi,
         covered: PaddingValues,
+        zoom: MapZoom,
         onLongPress: (GeoPoint) -> Unit,
         onTap: (GeoPoint) -> Unit,
         onSpot: (SpotId) -> Unit,
@@ -91,6 +92,7 @@ internal class MapLibreSpotMap(
                     SpotLayers(currentMap, colors, currentOnSpot, location)
                 }
             FitOnce(state, map.start.fit)
+            if (!map.preview) ZoomOnSteps(state, zoom)
             CenterOnRider(state, location, centering = map.position.centering, byRider = map.position.byRider, onCentered = onCentered)
             val loadState = state.style.loadState
             LaunchedEffect(loadState) {
@@ -100,7 +102,8 @@ internal class MapLibreSpotMap(
                     else -> Unit
                 }
             }
-            // The credits OpenStreetMap's licence asks for, and MapLibre's controls, stay above what the screen draws over.
+            // The credits OpenStreetMap's licence asks for, and MapLibre's scale bar and compass, stay above what the screen
+            // draws over. The zoom buttons are the app's own ([MapControls]), so the library's are not included.
             MaplibreMap(
                 modifier = modifier,
                 state = state,
@@ -108,7 +111,7 @@ internal class MapLibreSpotMap(
                 interactions = interactions,
                 uiOptions = if (map.preview) previewOptions else MapUiOptions.Standard,
                 overlay = {
-                    include(if (map.preview) MapOverlay.AttributionOnly else MapOverlay.Full)
+                    include(if (map.preview) MapOverlay.AttributionOnly else MapOverlay.Default)
                     Shore(currentMap, state, colors)
                 },
             )

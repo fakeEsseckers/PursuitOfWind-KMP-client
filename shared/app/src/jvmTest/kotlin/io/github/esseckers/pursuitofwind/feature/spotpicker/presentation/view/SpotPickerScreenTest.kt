@@ -240,12 +240,55 @@ class SpotPickerScreenTest {
         }
 
     @Test
-    fun `the add button is one small button in every view and not a line of text`() =
+    fun `the add button is one button in every view and not a line of text`() =
         runComposeUiTest {
             show(SpotPickerPreviewData.chosen)
             onNodeWithTag("spots.map").assertExists()
             onNode(hasText("Your spot is not here?", substring = true)).assertDoesNotExist()
             onNode(hasText("Add a spot")).assertDoesNotExist()
+        }
+
+    @Test
+    fun `add a spot is as tall as done and on one line with it`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(SpotPickerPreviewData.chosen)
+
+            val add = onNodeWithTag("spots.map").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val done = onNodeWithTag("spots.done").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+
+            assertEquals(done.height, add.height, 0.5f)
+            assertEquals(done.bottom, add.bottom, 0.5f)
+            assertEquals(done.top, add.top, 0.5f)
+            assertEquals(FAB_HEIGHT * PHONE_DENSITY.density, add.height, 0.5f)
+        }
+
+    @Test
+    fun `at twice the font size the two are still the same height and on one line`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(SpotPickerPreviewData.chosen, fontScale = 2f)
+
+            val add = onNodeWithTag("spots.map").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val done = onNodeWithTag("spots.done").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+
+            assertEquals(done.height, add.height, 0.5f)
+            assertEquals(done.bottom, add.bottom, 0.5f)
+            // One row: one ends before the other starts.
+            assertTrue(done.right <= add.left || add.right <= done.left, "The buttons $done and $add are not side by side")
+        }
+
+    @Test
+    fun `alone each of them is the same height too`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(SpotPickerPreviewData.empty)
+            val add = onNodeWithTag("spots.map").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertEquals(FAB_HEIGHT * PHONE_DENSITY.density, add.height, 0.5f)
+            val list = onNodeWithTag("spots.empty").fetchSemanticsNode().boundsInRoot
+            assertTrue(add.bottom <= list.bottom && add.right <= list.right, "The add button $add is not at the bottom right of $list")
+
+            show(SpotPickerPreviewData.chosen.copy(content = SpotPickerState.Content.Loading))
+            onNodeWithTag("spots.map").assertDoesNotExist()
+            val done = onNodeWithTag("spots.done").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertEquals(FAB_HEIGHT * PHONE_DENSITY.density, done.height, 0.5f)
         }
 
     @Test
@@ -373,5 +416,8 @@ class SpotPickerScreenTest {
         /** Pixels: narrower than a phone, so that "Done" at twice the font size leaves no room beside it. */
         const val NARROW_WIDTH = 540f
         const val LAST_ITEM = 4
+
+        /** The height of a regular floating action button, in dp. */
+        const val FAB_HEIGHT = 56f
     }
 }

@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -32,15 +29,17 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.esseckers.pursuitofwind.core.designsystem.component.RefreshNoticeBanner
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
-import io.github.esseckers.pursuitofwind.core.location.MyLocationButton
 import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
 import io.github.esseckers.pursuitofwind.core.location.MyLocationNotice
 import io.github.esseckers.pursuitofwind.core.location.MyLocationNoticeBanner
+import io.github.esseckers.pursuitofwind.core.map.MapControls
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
+import io.github.esseckers.pursuitofwind.core.map.rememberMapZoom
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.banner_spots_failed
@@ -48,7 +47,6 @@ import io.github.esseckers.pursuitofwind.core.resources.banner_spots_offline
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_description
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_offline
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_select
-import io.github.esseckers.pursuitofwind.core.resources.spots_map_hint
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.PickSpotUi
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerIntent
 import org.jetbrains.compose.resources.stringResource
@@ -61,7 +59,10 @@ internal data class MapNotices(
     val catalog: RefreshNotice?,
     val baseMapFailed: Boolean,
     val location: MyLocationNotice? = null,
-)
+) {
+    /** Whether any notice is to be said; with none, and no spot picked, the panel is not there. */
+    val hasAny: Boolean get() = catalog != null || baseMapFailed || location != null
+}
 
 /**
  * The catalog on the map, with what was picked on it under the map as in the list ([spot]): a tap on a spot picks it,
@@ -81,7 +82,13 @@ internal fun SpotsOnMap(
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         var panelHeight by remember { mutableIntStateOf(0) }
-        val covered = PaddingValues(bottom = with(LocalDensity.current) { panelHeight.toDp() } + bottomClear)
+        // With nothing to say the panel is not composed, so it covers nothing; its last height must not linger.
+        val covered =
+            PaddingValues(
+                bottom =
+                    (if (notices.hasAny || spot != null) with(LocalDensity.current) { panelHeight.toDp() } else 0.dp) + bottomClear,
+            )
+        val zoom = rememberMapZoom()
         val description = stringResource(Res.string.spot_map_description)
         // One label per spot, made once for this map and language, not on every composition.
         val selectTemplate = stringResource(Res.string.spot_map_select, NAME_MARK)
@@ -97,6 +104,7 @@ internal fun SpotsOnMap(
         map.Show(
             map = shown,
             covered = covered,
+            zoom = zoom,
             onLongPress = {},
             onTap = { onIntent(SpotPickerIntent.TapMap) },
             onSpot = { onIntent(SpotPickerIntent.PickOnMap(it)) },
@@ -108,25 +116,32 @@ internal fun SpotsOnMap(
                     customActions = actions
                 },
         )
-        MyLocationButton(onClick = { onIntent(SpotPickerIntent.Location(MyLocationIntent.Tap)) }, tagPrefix = "spots")
-        MapPanel(
-            spot = spot,
-            notices = notices,
-            onIntent = onIntent,
-            modifier =
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    // The room for the button is outside the cap, so it never takes the panel's own room.
-                    .padding(bottom = bottomClear)
-                    .heightIn(max = maxHeight * PANEL_MAX_SHARE)
-                    .onSizeChanged { panelHeight = it.height },
+        MapControls(
+            zoom = zoom,
+            onMyLocation = { onIntent(SpotPickerIntent.Location(MyLocationIntent.Tap)) },
+            covered = covered,
+            tagPrefix = "spots",
         )
+        if (notices.hasAny || spot != null) {
+            MapPanel(
+                spot = spot,
+                notices = notices,
+                onIntent = onIntent,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        // The room for the button is outside the cap, so it never takes the panel's own room.
+                        .padding(bottom = bottomClear)
+                        .heightIn(max = maxHeight * PANEL_MAX_SHARE)
+                        .onSizeChanged { panelHeight = it.height },
+            )
+        }
     }
 }
 
 /**
- * Under the map: a catalog that did not refresh and a base map that did not load, then the spot picked on it or, until
- * one is, how to pick one. Screen readers hear the spot once it is picked.
+ * Under the map: a catalog that did not refresh and a base map that did not load, then the spot picked on it. Screen readers
+ * hear the spot once it is picked. The caller composes the panel only when it has something to say.
  */
 @Composable
 private fun MapPanel(
@@ -166,10 +181,8 @@ private fun MapPanel(
                 onRetry = { onIntent(SpotPickerIntent.RetryBaseMap) },
             )
         }
-        Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-            if (spot == null) {
-                MapHint()
-            } else {
+        if (spot != null) {
+            Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                 SpotRow(
                     spot = spot,
                     onToggle = { onIntent(SpotPickerIntent.Toggle(spot.id)) },
@@ -178,22 +191,6 @@ private fun MapPanel(
                 )
             }
         }
-    }
-}
-
-/** Until a spot is picked: how to pick one. */
-@Composable
-private fun MapHint() {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.testTag("spots.mapHint"),
-    ) {
-        Text(
-            text = stringResource(Res.string.spots_map_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.fillMaxWidth().padding(Spacing.m),
-        )
     }
 }
 

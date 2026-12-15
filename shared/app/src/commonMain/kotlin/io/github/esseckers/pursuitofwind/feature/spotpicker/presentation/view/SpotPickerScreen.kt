@@ -18,15 +18,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -230,12 +229,15 @@ private fun SpotList(
     }
 }
 
-/** The small button at the bottom right: a spot that is not in the catalog is added on the map. */
+/**
+ * The button at the bottom right, as tall as "Done" (a regular floating action button, 56 dp, which is also over the
+ * 48 dp touch target): a spot that is not in the catalog is added on the map.
+ */
 @Composable
 private fun AddSpotButton(onOpenMap: () -> Unit) {
-    SmallFloatingActionButton(
+    FloatingActionButton(
         onClick = onOpenMap,
-        modifier = Modifier.minimumInteractiveComponentSize().testTag("spots.map"),
+        modifier = Modifier.testTag("spots.map"),
     ) {
         Icon(
             imageVector = AppIcons.AddSpot,

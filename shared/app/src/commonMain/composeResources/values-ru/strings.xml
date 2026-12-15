@@ -272,7 +272,6 @@
     <string name="spots_open_map">Добавить спот</string>
     <string name="spots_view_list">Список</string>
     <string name="spots_view_map">Карта</string>
-    <string name="spots_map_hint">Нажми на спот, чтобы выбрать его.</string>
     <string name="spots_copy_coordinates">Скопировать координаты: %1$s</string>
     <string name="spots_coordinates_label">Координаты</string>
     <string name="spots_coordinates_copied">Координаты скопированы</string>
@@ -379,6 +378,8 @@
     <string name="offer_no_crew_body">Создай компанию или вступи в неё на вкладке «Компания», чтобы предлагать поездки.</string>
     <!-- Карта спотов -->
     <string name="action_my_location">Моё местоположение</string>
+    <string name="action_zoom_in">Приблизить</string>
+    <string name="action_zoom_out">Отдалить</string>
     <string name="my_location_off">Доступ к местоположению выключен для приложения в настройках телефона.</string>
     <string name="my_location_unavailable">Не удалось определить, где ты. Проверь, что на телефоне включена геолокация.</string>
     <string name="spot_map_title">Споты на карте</string>

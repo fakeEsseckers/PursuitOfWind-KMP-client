@@ -4,10 +4,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import io.github.esseckers.pursuitofwind.core.map.MapZoom
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
@@ -15,7 +17,8 @@ import io.github.esseckers.pursuitofwind.engine.model.SpotId
 
 /**
  * The map in tests, where MapLibre cannot run: an empty box tagged `map` that keeps what it was last asked to draw
- * ([shown]) and how much of it the screen covers ([covered]), and lets a test press, tap and pick spots as a rider
+ * ([shown]) and how much of it the screen covers ([covered]), and the zoom steps it was asked for ([zoomSteps]), and
+ * lets a test press, tap and pick spots as a rider
  * would, say whether the base map loaded and answer a request to go to the rider. Call those on the UI thread (`runOnIdle`).
  * A preview ([SpotMapUi.preview]) is tagged `map.preview` instead and
  * keeps what it was asked to draw apart ([preview]), so it never overwrites the full map's state or callbacks. Like the
@@ -32,6 +35,11 @@ internal class ScriptedSpotMap : SpotMap {
     var preview: SpotMapUi? = null
         private set
     private var previewOnBaseMap: (Boolean) -> Unit = {}
+    private val zoomed = mutableListOf<Int>()
+
+    /** The zoom steps the full map was asked for, in order: [MapZoom.IN] or [MapZoom.OUT] for each press. */
+    val zoomSteps: List<Int> get() = zoomed.toList()
+
     private var onLongPress: (GeoPoint) -> Unit = {}
     private var onTap: (GeoPoint) -> Unit = {}
     private var onSpot: (SpotId) -> Unit = {}
@@ -42,6 +50,7 @@ internal class ScriptedSpotMap : SpotMap {
     override fun Show(
         map: SpotMapUi,
         covered: PaddingValues,
+        zoom: MapZoom,
         onLongPress: (GeoPoint) -> Unit,
         onTap: (GeoPoint) -> Unit,
         onSpot: (SpotId) -> Unit,
@@ -66,6 +75,7 @@ internal class ScriptedSpotMap : SpotMap {
             )
             return
         }
+        LaunchedEffect(zoom) { zoom.steps.collect { zoomed += it } }
         SideEffect {
             shown = map
             this.covered = covered
