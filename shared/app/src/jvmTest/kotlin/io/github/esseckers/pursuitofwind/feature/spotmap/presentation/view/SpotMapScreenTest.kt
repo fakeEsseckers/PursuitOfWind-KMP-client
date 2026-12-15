@@ -221,14 +221,18 @@ class SpotMapScreenTest {
         }
 
     @Test
-    fun `a spot being changed has no drive and no cancel`() =
+    fun `a spot being changed has its drive and no cancel`() =
         runComposeUiTest {
             show(SpotMapPreviewData.editing)
 
             onNode(isHeading() and hasText("Change the spot")).assertIsDisplayed()
             onNodeWithTag("spotmap.water").assert(hasAnyDescendant(hasText("Water to the northwest")))
-            onNodeWithTag("spotmap.drive").assertDoesNotExist()
+            onNodeWithTag("spotmap.drive").performScrollTo().assert(hasAnyDescendant(hasText("1 h")))
+            onNodeWithContentDescription("Longer drive to Dune Point").performClick()
+            onNodeWithContentDescription("Shorter drive to Dune Point").performClick()
             onNodeWithTag("spotmap.cancel").assertDoesNotExist()
+
+            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.ChangeDrive(Step.UP), SpotMapIntent.ChangeDrive(Step.DOWN)), intents)
         }
 
     @Test
@@ -310,6 +314,24 @@ class SpotMapScreenTest {
             }
 
             assertTrue("Cancel" in checked, "The end of the panel was never measured: $checked")
+            assertEquals(emptySet(), cutOff)
+        }
+
+    @Test
+    fun `the form that changes a spot with its drive is not cut off at twice the font size`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(SpotMapPreviewData.editing, fontScale = 2f)
+
+            val checked = mutableSetOf<String>()
+            val cutOff = mutableSetOf<String>()
+            listOf("spotmap.water", "spotmap.name", "spotmap.drive", "spotmap.save").forEach { tag ->
+                onNodeWithTag(tag).performScrollTo()
+                val fit = checkTexts()
+                checked += fit.checked
+                cutOff += fit.cutOff
+            }
+
+            assertTrue("Drive from home" in checked, "The drive was never measured: $checked")
             assertEquals(emptySet(), cutOff)
         }
 

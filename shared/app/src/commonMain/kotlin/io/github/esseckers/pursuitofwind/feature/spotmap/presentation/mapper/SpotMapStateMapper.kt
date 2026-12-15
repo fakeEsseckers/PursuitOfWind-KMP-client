@@ -160,18 +160,21 @@ internal object SpotMapStateMapper {
     private fun draftPanel(
         inputs: SpotMapInputs,
         draft: SpotDraft,
-    ): SpotMapPanel.Draft =
-        SpotMapPanel.Draft(
+    ): SpotMapPanel.Draft {
+        // A new spot is followed with a drive; a spot being changed has one only when the rider follows it.
+        val drivable = inputs.editing == null || inputs.followed(inputs.editing) != null
+        return SpotMapPanel.Draft(
             name = draft.name,
             nameVersion = draft.nameVersion,
             water = draft.water?.let { Compass.of(it.degrees) },
-            drive = if (inputs.editing == null) SPOT_DRIVE_STEPS.stepper(inputs.driveMinutes) else null,
+            drive = SPOT_DRIVE_STEPS.stepper(inputs.formDrive).takeIf { drivable },
             editing = inputs.editing != null,
             cancellable = !inputs.editOnly,
             canSave = draft.water != null && draft.name.isNotBlank() && !inputs.saving,
             saving = inputs.saving,
             error = inputs.saveError?.message(),
         )
+    }
 
     private fun roundedMeters(meters: Double): Int = (meters / ROUND_METERS).roundToInt() * ROUND_METERS
 }

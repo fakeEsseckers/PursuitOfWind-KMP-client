@@ -85,7 +85,7 @@ internal object SpotMapPreviewData {
     /** Dune Point tapped: the rider's own spot, followed. */
     val selectedMine = reduce(loaded, refreshed(), SpotMapResult.Choosing.Selected(dune.id))
 
-    /** Dune Point opened to be changed. */
+    /** Dune Point, which the rider follows, opened to be changed: the stepper shows the drive to it (1 h). */
     val editing = reduceFrom(SpotMapState(inputs = SpotMapInputs(editing = dune.id, editOnly = true)), loaded, refreshed())
 
     /** Salt Lagoon shown from its own screen: the camera on it, and chosen as if its marker had been tapped. */

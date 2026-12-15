@@ -39,8 +39,9 @@ internal sealed interface SpotMapPanel {
     ) : SpotMapPanel
 
     /**
-     * A spot being placed or changed. [water] is null until the rider taps the water; [drive] is null when [editing],
-     * since the drive belongs to following a spot, not to the spot. [canSave] once there is water and a name;
+     * A spot being placed or changed. [water] is null until the rider taps the water; [drive] is null when [editing] a
+     * spot the rider does not follow (the drive belongs to following; a followed spot shows the rider's drive to it, and
+     * "Save" sets it, with the name and the place, once the rider moved it). [canSave] once there is water and a name;
      * [cancellable] unless the map was opened to change this spot.
      */
     data class Draft(

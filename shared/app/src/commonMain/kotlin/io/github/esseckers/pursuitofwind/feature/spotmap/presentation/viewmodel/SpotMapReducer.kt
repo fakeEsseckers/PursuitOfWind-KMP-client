@@ -84,8 +84,13 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
                 inputs.copy(draft = inputs.draft?.copy(name = result.name))
             }
 
+            // From the drive the form shows: for a followed spot being changed that is the stored one until this first step.
             is SpotMapResult.Placing.DriveChanged -> {
-                inputs.copy(driveMinutes = SPOT_DRIVE_STEPS.next(inputs.driveMinutes, result.step), driveChosen = true)
+                inputs.copy(
+                    driveMinutes = SPOT_DRIVE_STEPS.next(inputs.formDrive, result.step),
+                    driveChosen = true,
+                    driveMoved = inputs.editing != null,
+                )
             }
 
             SpotMapResult.Placing.AddedHere -> {
@@ -117,7 +122,7 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
         val editing = inputs.editing
         return when {
             inputs.editOnly -> inputs
-            editing != null -> select(inputs.copy(editing = null), editing)
+            editing != null -> select(inputs.copy(editing = null, driveMoved = false), editing)
             else -> inputs.copy(draft = null, selected = null, nearbyDismissed = false, saveError = null)
         }
     }
@@ -142,7 +147,13 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
                 if (spot == null || !mine) {
                     inputs
                 } else {
-                    inputs.copy(editing = spot.id, draft = SpotMapStateMapper.draftOf(spot, version = 1), selected = null, saveError = null)
+                    inputs.copy(
+                        editing = spot.id,
+                        draft = SpotMapStateMapper.draftOf(spot, version = 1),
+                        selected = null,
+                        saveError = null,
+                        driveMoved = false,
+                    )
                 }
             }
         }

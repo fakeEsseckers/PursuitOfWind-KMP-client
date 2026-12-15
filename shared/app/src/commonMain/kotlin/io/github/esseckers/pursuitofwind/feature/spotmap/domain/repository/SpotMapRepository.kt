@@ -37,6 +37,10 @@ internal interface SpotMapRepository {
         drive: Duration,
     ): AppError?
 
-    /** Renames or moves a spot the rider added, or turns its water. */
+    /**
+     * Renames or moves a spot the rider added, or turns its water, and then sets the drive to it when the change has one.
+     * Two calls, the spot first: when either fails, the error comes back and the rest is not sent; both can be sent again,
+     * so a retry of the whole change finishes what is not saved.
+     */
     suspend fun change(edit: SpotEditEntity): AppError?
 }

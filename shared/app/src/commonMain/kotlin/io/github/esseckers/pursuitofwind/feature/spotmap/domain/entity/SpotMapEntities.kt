@@ -28,12 +28,17 @@ internal data class NewSpotEntity(
     val drive: Duration,
 )
 
-/** A change to a spot the rider added: its new [name], place and [water]. */
+/**
+ * A change to a spot the rider added: its new [name], place and [water], and, for a spot the rider follows, the new
+ * [drive] to it ([favorite] is the flag the spot has now, which the change keeps). [drive] is null when it is not changed.
+ */
 internal data class SpotEditEntity(
     val spotId: SpotId,
     val name: String,
     val location: GeoPoint,
     val water: Bearing,
+    val drive: Duration? = null,
+    val favorite: Boolean = true,
 )
 
 /**
