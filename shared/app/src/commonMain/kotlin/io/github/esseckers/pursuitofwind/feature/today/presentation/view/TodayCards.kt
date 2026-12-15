@@ -199,12 +199,15 @@ private fun NoGoCard(
         Text(text = stringResource(dayReasonLabel(day.reason)), style = MaterialTheme.typography.titleMedium)
         // One spot's reason is the main reason; listing it again would add nothing.
         if (day.spots.size > 1) {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 day.spots.forEach { spot ->
                     LinkRow(
                         text = stringResource(Res.string.today_spot_reason, spot.spotName, stringResource(dayReasonLabel(spot.reason))),
                         onClickLabel = stringResource(Res.string.open_spot, spot.spotName),
                         onClick = { onOpenSpot(spot.spotId) },
+                        // Bolder than the hint under the list, on a fill of its own: it reads as something to press.
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                        container = LocalContentColor.current.copy(alpha = SPOT_FILL_ALPHA),
                         modifier = Modifier.testTag("today.spot.${day.date}.${spot.spotId.value}"),
                     )
                 }
@@ -218,7 +221,8 @@ private fun NoGoCard(
                         dayLabel(it, inSentence = true),
                     )
                 } ?: stringResource(Res.string.today_no_next_go),
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+            // A hint: smaller than the spot lines and regular, still in the full content color so it stays readable.
+            style = MaterialTheme.typography.bodySmall,
             color = verdictPalette(Verdict.NO_GO).onContainer,
         )
     }
@@ -242,3 +246,6 @@ private fun CardHeader(
 }
 
 private const val DIVIDER_ALPHA = 0.2f
+
+/** The content color at this alpha over the card: a quiet fill that keeps the text above 8:1 in both themes. */
+private const val SPOT_FILL_ALPHA = 0.12f

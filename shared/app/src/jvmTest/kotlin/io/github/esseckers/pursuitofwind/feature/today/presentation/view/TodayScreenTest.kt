@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -28,9 +30,12 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
+import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
 import io.github.esseckers.pursuitofwind.engine.model.Reason
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.today.at
@@ -306,6 +311,39 @@ class TodayScreenTest {
 
             onNodeWithTag("today.header").assert(isHeading())
             onNodeWithTag("today.day.2026-10-22").assert(isHeading())
+        }
+
+    @Test
+    fun `the spot lines of a NO-GO card are separate buttons and bolder than the next good day hint`() =
+        runComposeUiTest {
+            show(TodayPreviewData.ready)
+
+            val lines = listOf("lake-weiss", "nordstrand-bay").map { onNodeWithTag("today.spot.2026-10-22.$it") }
+            lines.forEach { line ->
+                line.assert(hasClickAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+                assertTrue(line.getUnclippedBoundsInRoot().let { it.bottom - it.top } >= Sizes.touchTarget)
+            }
+            val (first, second) = lines.map { it.getUnclippedBoundsInRoot() }
+            assertTrue(second.top > first.bottom, "The lines touch: $first $second")
+            // A filled line keeps its text clear of the fill's edge; a line with no fill starts at its own edge.
+            val text = onNode(hasText("Lake Weiss: Too gusty"), useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue(text.left - first.left >= Spacing.s, "The text is at the edge of its line: $text $first")
+
+            fun styleOf(matcher: SemanticsMatcher): TextStyle {
+                val layouts = mutableListOf<TextLayoutResult>()
+                onNode(
+                    matcher and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
+                    useUnmergedTree = true,
+                ).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                return layouts.single().layoutInput.style
+            }
+            val spot = styleOf(hasText("Lake Weiss: Too gusty") and hasAnyAncestor(hasTestTag("today.spot.2026-10-22.lake-weiss")))
+            val hint = styleOf(hasText("Next good day: Saturday") and hasAnyAncestor(hasTestTag("today.day.2026-10-22")))
+            val reason = styleOf(hasText("Too gusty") and hasAnyAncestor(hasTestTag("today.day.2026-10-22")))
+            assertTrue(assertNotNull(spot.fontWeight) > assertNotNull(hint.fontWeight), "$spot $hint")
+            assertEquals(FontWeight.Normal, hint.fontWeight ?: FontWeight.Normal)
+            assertTrue(hint.fontSize < spot.fontSize, "$hint $spot")
+            assertTrue(spot.fontSize < reason.fontSize, "$spot $reason")
         }
 
     @Test
