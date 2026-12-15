@@ -15,7 +15,7 @@ internal interface SpotMap {
      * Shows [map]. [onLongPress] and [onTap] get the place the rider pressed; a tap on a spot's marker goes to
      * [onSpot] instead, unless a spot is being placed ([SpotMapUi.pin]): then every tap is a tap on the map. [covered]
      * is the part of the map the screen draws over, kept clear for the map's own credits and controls.
-     * The screen's zoom buttons ([MapControls]) lie in what is left and press on [zoom], which the map follows, one
+     * The screen's zoom buttons ([MapControls]) stay clear of it and press on [zoom], which the map follows, one
      * level per press; a preview has none. [onBaseMap] says whether the base map (streets, water, names) loaded;
      * without a connection it does not, and nothing shows. The map opens at [SpotMapUi.start], fitting
      * [MapCameraUi.fit] once it knows its size, and then belongs to the rider: later states do not move it, but a
