@@ -50,7 +50,7 @@ internal sealed interface SpotMapIntent {
     /** Drop the pin or the selection and start over; a change started on the map goes back to its spot. */
     data object Cancel : SpotMapIntent
 
-    /** Fetch the spots again, or retry after an error; also loads the base map again if it did not load. */
+    /** Fetch the spots again after a fetch that failed; also loads the base map again if it did not load. */
     data object Refresh : SpotMapIntent
 
     /** The base map loaded ([loaded]), or could not load, most likely without a connection. */

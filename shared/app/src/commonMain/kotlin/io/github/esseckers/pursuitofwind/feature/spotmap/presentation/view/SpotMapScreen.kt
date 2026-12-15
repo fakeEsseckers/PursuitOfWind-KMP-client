@@ -30,12 +30,10 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import io.github.esseckers.pursuitofwind.core.designsystem.component.BarIconButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.RefreshNoticeBanner
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ScreenTopBar
 import io.github.esseckers.pursuitofwind.core.designsystem.component.contentEndInsets
 import io.github.esseckers.pursuitofwind.core.designsystem.component.screenInsets
-import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
 import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
@@ -47,7 +45,6 @@ import io.github.esseckers.pursuitofwind.core.map.rememberMapZoom
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.action_back
-import io.github.esseckers.pursuitofwind.core.resources.action_refresh
 import io.github.esseckers.pursuitofwind.core.resources.banner_spots_failed
 import io.github.esseckers.pursuitofwind.core.resources.banner_spots_offline
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_description
@@ -63,6 +60,9 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The map of spots with the panel under it that says what to do next. Stateless; `SpotMapRoute` connects it to its
  * ViewModel. [map] draws the map, MapLibre on a phone and a scripted one in tests.
+ *
+ * The bar has no "Refresh": the spots are fetched when the screen opens, and the notice of a fetch that failed has its
+ * own "Retry".
  */
 @Composable
 internal fun SpotMapScreen(
@@ -80,14 +80,6 @@ internal fun SpotMapScreen(
                 title = stringResource(if (editing) Res.string.spot_map_title_edit else Res.string.spot_map_title),
                 backLabel = stringResource(Res.string.action_back),
                 onBack = onBack,
-                actions = {
-                    BarIconButton(
-                        icon = AppIcons.Refresh,
-                        label = stringResource(Res.string.action_refresh),
-                        onClick = { onIntent(SpotMapIntent.Refresh) },
-                        modifier = Modifier.testTag("spotmap.refresh"),
-                    )
-                },
             )
         },
         contentWindowInsets = screenInsets(),

@@ -243,14 +243,22 @@ class SpotMapScreenTest {
         }
 
     @Test
-    fun `old spots say so and refresh again`() =
+    fun `old spots say so and their notice fetches them again`() =
         runComposeUiTest {
             show(SpotMapPreviewData.offline)
 
             onNodeWithTag("spotmap.retry").performClick()
-            onNodeWithTag("spotmap.refresh").performClick()
 
-            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.Refresh, SpotMapIntent.Refresh), intents)
+            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.Refresh), intents)
+        }
+
+    @Test
+    fun `the bar has a way back and no refresh button`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.browsing)
+
+            onNodeWithContentDescription("Back").assertExists()
+            onNodeWithContentDescription("Refresh").assertDoesNotExist()
         }
 
     @Test
