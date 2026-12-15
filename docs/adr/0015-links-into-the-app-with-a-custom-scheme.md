@@ -25,7 +25,7 @@ Two things need to open the app at a place: an invitation a rider sends to a fri
 ## Consequences
 
 - Positive: invitations and notifications open the right screen on Android with one small, tested parser between the outside and the navigation.
-- Positive: the link logic is common code; iOS needs its URL scheme in `Info.plist` and one call to `openLink`.
+- Positive: the link logic is common code; on iOS it is the URL scheme in `Info.plist` and one call to `openLink` from `.onOpenURL` (written 2026-12-15, not yet run on a device).
 - Negative: any app can register the same scheme and receive a link the rider taps outside the app. The link carries an invite code and nothing else of value; notifications address this app's package, so they cannot be intercepted this way.
 - Negative: the link in a shared invitation is not tappable in every messenger.
 - Negative: a join dialog that an invitation opened is gone if the system ends the process while it is open; the link was used up when the dialog showed.
