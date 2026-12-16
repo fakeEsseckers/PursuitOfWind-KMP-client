@@ -90,6 +90,7 @@ internal data class GridLineUi(
  *
  * @property index the hour's index on the chart.
  * @property reason why it is not a GO, the most severe reason; null for GO.
+ * @property rentalKites the rider rents kites, which changes how a reason about kites reads.
  */
 internal data class HourDetailsUi(
     val index: Int,
@@ -97,6 +98,7 @@ internal data class HourDetailsUi(
     val time: String,
     val verdict: Verdict,
     val reason: Reason?,
+    val rentalKites: Boolean,
     val mean: Int,
     val gust: Int,
     val unit: WindUnit,

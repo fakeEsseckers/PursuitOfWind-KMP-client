@@ -211,6 +211,15 @@ class SpotForecastMapperTest {
     }
 
     @Test
+    fun `the details of an hour say whether the rider rents kites so that a reason about kites is worded for it`() {
+        val renter = alex().copy(rentalKites = true)
+        val rented = SpotForecastMapper(renter, SpotEvaluationMapper.evaluate(renter, nordstrand(), saturdayOn(), saturday820), saturday820)
+
+        assertEquals(false, mapper().details(0).rentalKites)
+        assertEquals(true, rented.details(0).rentalKites)
+    }
+
+    @Test
     fun `wind is rounded in the unit of the rider`() {
         val forecast = mapper(unit = WindUnit.METERS_PER_SECOND)
         val details = forecast.details(forecast.indexAt(at(SATURDAY, 14)))

@@ -12,12 +12,14 @@ import io.github.esseckers.pursuitofwind.core.resources.reason_gusty
 import io.github.esseckers.pursuitofwind.core.resources.reason_offshore_danger
 import io.github.esseckers.pursuitofwind.core.resources.reason_outside_riding_hours
 import io.github.esseckers.pursuitofwind.core.resources.reason_overpowered_for_quiver
+import io.github.esseckers.pursuitofwind.core.resources.reason_overpowered_renting
 import io.github.esseckers.pursuitofwind.core.resources.reason_rain
 import io.github.esseckers.pursuitofwind.core.resources.reason_thunderstorm
 import io.github.esseckers.pursuitofwind.core.resources.reason_too_far
 import io.github.esseckers.pursuitofwind.core.resources.reason_too_light
 import io.github.esseckers.pursuitofwind.core.resources.reason_too_strong
 import io.github.esseckers.pursuitofwind.core.resources.reason_underpowered_for_quiver
+import io.github.esseckers.pursuitofwind.core.resources.reason_underpowered_renting
 import io.github.esseckers.pursuitofwind.core.resources.reason_window_too_short
 import io.github.esseckers.pursuitofwind.core.resources.unit_beaufort
 import io.github.esseckers.pursuitofwind.core.resources.unit_kilometers_per_hour
@@ -30,9 +32,23 @@ import io.github.esseckers.pursuitofwind.engine.model.Reason
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Why an hour is not a GO, in plain words. */
+/**
+ * Why an hour is not a GO, in plain words. With [rentalKites] the two reasons about the rider's kites speak of the sizes
+ * there are to rent: every common size counts as the rider's then (`Profile.rider`), so "your kites" would name kites
+ * the rider never chose.
+ */
+internal fun reasonLabel(
+    reason: Reason,
+    rentalKites: Boolean,
+): StringResource =
+    when {
+        rentalKites && reason == Reason.OVERPOWERED_FOR_QUIVER -> Res.string.reason_overpowered_renting
+        rentalKites && reason == Reason.UNDERPOWERED_FOR_QUIVER -> Res.string.reason_underpowered_renting
+        else -> ownKitesReasonLabel(reason)
+    }
+
 @Suppress("CyclomaticComplexMethod") // One branch per reason: the exhaustive when keeps a new reason from going without copy.
-internal fun reasonLabel(reason: Reason): StringResource =
+private fun ownKitesReasonLabel(reason: Reason): StringResource =
     when (reason) {
         Reason.THUNDERSTORM -> Res.string.reason_thunderstorm
         Reason.OFFSHORE_DANGER -> Res.string.reason_offshore_danger
@@ -55,17 +71,18 @@ internal fun reasonLabel(reason: Reason): StringResource =
  * hours, so it says that. A day is DARK when none of its hours is daylight: today that is the evening (an hour counts
  * as daylight only when it ends 30 minutes before sunset, and the forecast starts at the current hour), so it says it
  * is too late; another date has no daylight hour among those fetched for it, so it says the forecast has none yet.
- * Every other reason reads as for an hour.
+ * Every other reason reads as for an hour, [rentalKites] included.
  */
 internal fun dayReasonLabel(
     reason: Reason,
     isToday: Boolean,
+    rentalKites: Boolean,
 ): StringResource =
     when {
         reason == Reason.OUTSIDE_RIDING_HOURS -> Res.string.reason_day_outside_riding_hours
         reason == Reason.DARK && isToday -> Res.string.reason_day_dark_today
         reason == Reason.DARK -> Res.string.reason_day_dark_later
-        else -> reasonLabel(reason)
+        else -> reasonLabel(reason, rentalKites)
     }
 
 internal fun windUnitLabel(unit: WindUnit): StringResource =

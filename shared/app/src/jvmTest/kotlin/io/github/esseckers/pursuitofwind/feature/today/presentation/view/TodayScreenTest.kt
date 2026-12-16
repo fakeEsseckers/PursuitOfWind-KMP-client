@@ -365,6 +365,17 @@ class TodayScreenTest {
         }
 
     @Test
+    fun `a rider who rents reads a reason about kites as one about the sizes there are to rent`() =
+        runComposeUiTest {
+            val own = TodayPreviewData.gustyToday.copy(reason = Reason.UNDERPOWERED_FOR_QUIVER)
+            val rented = TodayPreviewData.tooShortTomorrow.copy(reason = Reason.OVERPOWERED_FOR_QUIVER, rentalKites = true)
+            show(TodayPreviewData.ready.copy(content = TodayState.Content.Ready(listOf(own, rented))))
+
+            onNodeWithTag("today.day.2026-10-22").assert(hasText("Your kites are too small"))
+            onNodeWithTag("today.day.2026-10-23").assert(hasText("Too strong even for the smallest kite"))
+        }
+
+    @Test
     fun `a day with no daylight left says so in russian`() =
         runComposeUiTest {
             Locale.setDefault(Locale.forLanguageTag("ru"))

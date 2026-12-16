@@ -139,8 +139,8 @@ Forecast hours are instants in UTC. Day boundaries and labels use the spot's IAN
 | RAIN | Rain |
 | COLD | Cold |
 | DARK | After dark (day: "Too late today: no daylight left" for today, "The forecast has no daylight hours yet" for another date) |
-| UNDERPOWERED_FOR_QUIVER | Your kites are too small |
-| OVERPOWERED_FOR_QUIVER | Your kites are too big |
+| UNDERPOWERED_FOR_QUIVER | Your kites are too small (a rider who rents: "Too light even for the biggest kite") |
+| OVERPOWERED_FOR_QUIVER | Your kites are too big (a rider who rents: "Too strong even for the smallest kite") |
 | TOO_FAR | Beyond your max drive |
 | WINDOW_TOO_SHORT | Window too short after the drive |
 | OUTSIDE_RIDING_HOURS | Outside your riding hours (day: wind only outside your riding hours) |

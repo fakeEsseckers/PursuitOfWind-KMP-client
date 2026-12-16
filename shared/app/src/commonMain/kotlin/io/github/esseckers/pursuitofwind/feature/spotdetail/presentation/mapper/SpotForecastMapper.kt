@@ -96,6 +96,7 @@ internal class SpotForecastMapper(
             time = localHourLabel(hour.start, zone),
             verdict = verdict.verdict,
             reason = verdict.reasons.firstOrNull(),
+            rentalKites = profile.rentalKites,
             mean = verdict.wind.mean.rounded(unit),
             gust = verdict.wind.gust.rounded(unit),
             unit = unit,

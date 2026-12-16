@@ -41,11 +41,15 @@ internal sealed interface DayUi {
         val offer: RideOfferUi? = null,
     ) : DayUi
 
-    /** [spots] holds every favorite spot, each shown as a chip when there are several. */
+    /**
+     * [spots] holds every favorite spot, each shown as a chip when there are several. [rentalKites] is the rider's
+     * choice to rent kites, which changes how a reason about kites reads.
+     */
     data class NoGo(
         override val date: LocalDate,
         override val label: DayLabel,
         val reason: Reason,
+        val rentalKites: Boolean,
         val spots: List<SpotChipUi>,
         val nextGoDay: DayLabel?,
     ) : DayUi

@@ -21,10 +21,12 @@
     <string name="reason_dark">Уже темно</string>
     <string name="reason_too_strong">Слишком сильно для твоего уровня</string>
     <string name="reason_overpowered_for_quiver">Твои кайты слишком большие</string>
+    <string name="reason_overpowered_renting">Слишком сильно даже для самого маленького кайта</string>
     <string name="reason_gusty">Слишком порывисто</string>
     <string name="reason_direction_unrideable">Неподходящее направление для спота</string>
     <string name="reason_too_light">Слишком слабый ветер</string>
     <string name="reason_underpowered_for_quiver">Твои кайты слишком маленькие</string>
+    <string name="reason_underpowered_renting">Слишком слабо даже для самого большого кайта</string>
     <string name="reason_rain">Дождь</string>
     <string name="reason_cold">Холодно</string>
     <string name="reason_too_far">Дальше, чем ты готов ехать</string>

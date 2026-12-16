@@ -239,7 +239,7 @@ private fun NoGoCard(
     ) {
         CardHeader(verdict = Verdict.NO_GO, label = day.label)
         Text(
-            text = stringResource(dayReasonLabel(day.reason, isToday = day.label == DayLabel.Today)),
+            text = stringResource(dayReasonLabel(day.reason, isToday = day.label == DayLabel.Today, rentalKites = day.rentalKites)),
             style = MaterialTheme.typography.titleMedium,
         )
         // One spot is not a chip: the whole card opens it.

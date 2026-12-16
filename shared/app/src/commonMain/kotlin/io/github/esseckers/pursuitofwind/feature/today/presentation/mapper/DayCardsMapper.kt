@@ -95,6 +95,7 @@ internal class DayCardsMapper(
             date = date,
             label = label(date),
             reason = primaryReason,
+            rentalKites = profile.rentalKites,
             spots = details.map { SpotChipUi(it.spotId, nameOf(it.spotId)) },
             nextGoDay = nextGoDay?.let(::label),
         )

@@ -127,8 +127,8 @@ candidates  = quiver sizes within [0.8 × idealM2, 1.15 × idealM2]
 | RAIN | Rain |
 | COLD | Cold |
 | DARK | After dark |
-| UNDERPOWERED_FOR_QUIVER | Your kites are too small |
-| OVERPOWERED_FOR_QUIVER | Your kites are too big |
+| UNDERPOWERED_FOR_QUIVER | Your kites are too small (a rider who rents: "Too light even for the biggest kite") |
+| OVERPOWERED_FOR_QUIVER | Your kites are too big (a rider who rents: "Too strong even for the smallest kite") |
 | TOO_FAR | Beyond your max drive |
 | WINDOW_TOO_SHORT | Window too short after the drive |
 | OUTSIDE_RIDING_HOURS | Outside your riding hours (day: wind only outside your riding hours) |

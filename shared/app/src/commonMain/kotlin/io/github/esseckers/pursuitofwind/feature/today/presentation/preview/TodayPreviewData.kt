@@ -39,6 +39,7 @@ internal object TodayPreviewData {
             date = LocalDate(2026, 10, 22),
             label = DayLabel.Today,
             reason = Reason.GUSTY,
+            rentalKites = false,
             spots =
                 listOf(
                     SpotChipUi(SpotId("lake-weiss"), "Lake Weiss"),
@@ -52,6 +53,7 @@ internal object TodayPreviewData {
             date = LocalDate(2026, 10, 23),
             label = DayLabel.Tomorrow,
             reason = Reason.WINDOW_TOO_SHORT,
+            rentalKites = false,
             spots = listOf(SpotChipUi(SpotId("nordstrand-bay"), "Nordstrand Bay")),
             nextGoDay = saturday,
         )
