@@ -15,7 +15,15 @@ private fun SpotDetailPreview(
     darkTheme: Boolean = false,
 ) {
     PursuitOfWindTheme(darkTheme = darkTheme) {
-        SpotDetailScreen(state = state, map = MapLibreSpotMap(), onIntent = {}, onBack = {}, onOpenMap = {}, onRoute = {})
+        SpotDetailScreen(
+            state = state,
+            map = MapLibreSpotMap(),
+            onIntent = {},
+            onBack = {},
+            onOpenMap = {},
+            onRoute = {},
+            onOpenForecastSource = {},
+        )
     }
 }
 

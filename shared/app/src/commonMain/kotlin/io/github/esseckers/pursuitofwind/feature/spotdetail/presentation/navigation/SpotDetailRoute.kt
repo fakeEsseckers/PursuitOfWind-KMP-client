@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.esseckers.pursuitofwind.core.link.rememberForecastSourceOpener
 import io.github.esseckers.pursuitofwind.core.link.rememberRouteOpener
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
@@ -40,6 +41,7 @@ internal fun SpotDetailRoute(
         onBack = onBack,
         onOpenMap = onOpenMap,
         onRoute = rememberRouteOpener(snackbarHostState),
+        onOpenForecastSource = rememberForecastSourceOpener(snackbarHostState),
         modifier = modifier,
         snackbarHostState = snackbarHostState,
     )

@@ -397,12 +397,32 @@ class TodayScreenTest {
         }
 
     @Test
-    fun `the disclaimer follows the answers`() =
+    fun `the disclaimer follows the answers and ends with the credit to the forecast's source, which asks to open its site`() =
         runComposeUiTest {
             show(TodayPreviewData.ready)
 
-            onNodeWithTag("today.days").performScrollToNode(hasText("is not safety advice", substring = true))
+            scrollTo("forecast.source")
             onNodeWithText("is not safety advice", substring = true).assertIsDisplayed()
+            onNodeWithTag("forecast.source")
+                .assertIsDisplayed()
+                .assert(hasText("Weather data by Open-Meteo.com"))
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+                .performClick()
+
+            assertEquals(listOf<TodayIntent>(TodayIntent.OpenForecastSource), intents)
+            // One small line, as tall as a touch target.
+            val credit = onNodeWithTag("forecast.source").getUnclippedBoundsInRoot()
+            assertTrue(credit.height >= Sizes.touchTarget, "$credit")
+        }
+
+    @Test
+    fun `the credit to the forecast's source reads in russian`() =
+        runComposeUiTest {
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            show(TodayPreviewData.ready)
+
+            scrollTo("forecast.source")
+            onNodeWithTag("forecast.source").assertIsDisplayed().assert(hasText("Данные о погоде: Open-Meteo.com"))
         }
 
     @Test

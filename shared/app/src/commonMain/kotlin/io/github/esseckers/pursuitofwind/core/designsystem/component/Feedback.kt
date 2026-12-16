@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,11 +35,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
@@ -48,6 +52,8 @@ import io.github.esseckers.pursuitofwind.core.resources.action_refresh
 import io.github.esseckers.pursuitofwind.core.resources.action_retry
 import io.github.esseckers.pursuitofwind.core.resources.banner_stale
 import io.github.esseckers.pursuitofwind.core.resources.disclaimer
+import io.github.esseckers.pursuitofwind.core.resources.forecast_source
+import io.github.esseckers.pursuitofwind.core.resources.forecast_source_open
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -197,9 +203,16 @@ internal fun ActionButton(
     }
 }
 
-/** The decision-support disclaimer. It stays visible on Welcome, on Today and on a spot's forecast. */
+/**
+ * The decision-support disclaimer. It stays visible on Welcome, on Today and on a spot's forecast. Where a forecast is
+ * shown, the caller gives [onOpenSource] and the disclaimer ends with the credit to the forecast's source
+ * ([ForecastCredit]); Welcome shows no forecast and gives none.
+ */
 @Composable
-internal fun Disclaimer(modifier: Modifier = Modifier) {
+internal fun Disclaimer(
+    modifier: Modifier = Modifier,
+    onOpenSource: (() -> Unit)? = null,
+) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
@@ -210,12 +223,34 @@ internal fun Disclaimer(modifier: Modifier = Modifier) {
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(Sizes.iconSmall),
         )
-        Text(
-            text = stringResource(Res.string.disclaimer),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Column {
+            Text(
+                text = stringResource(Res.string.disclaimer),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            onOpenSource?.let { ForecastCredit(onOpen = it) }
+        }
     }
+}
+
+/**
+ * Whose forecast the app shows, as the licence of the source asks next to its data: one quiet underlined line that opens
+ * the source's site with [onOpen]. As tall as a touch target, although the line itself is small.
+ */
+@Composable
+private fun ForecastCredit(onOpen: () -> Unit) {
+    Text(
+        text = stringResource(Res.string.forecast_source),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textDecoration = TextDecoration.Underline,
+        modifier =
+            Modifier
+                .clickable(onClickLabel = stringResource(Res.string.forecast_source_open), role = Role.Button, onClick = onOpen)
+                .minimumInteractiveComponentSize()
+                .testTag("forecast.source"),
+    )
 }
 
 /**

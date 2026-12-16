@@ -12,6 +12,9 @@
     <string name="confidence_low_hint">Погодные модели расходятся</string>
     <string name="confidence_unknown_hint">Доступна только одна погодная модель</string>
     <string name="disclaimer">Pursuit Of Wind помогает принять решение, но не заменяет оценку условий на споте и не является рекомендацией по безопасности.</string>
+    <string name="forecast_source">Данные о погоде: Open-Meteo.com</string>
+    <string name="forecast_source_open">открыть сайт</string>
+    <string name="link_failed">Ни одно приложение не смогло открыть ссылку</string>
     <string name="action_refresh">Обновить</string>
     <string name="action_retry">Повторить</string>
 

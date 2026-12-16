@@ -81,7 +81,8 @@ import kotlin.time.Duration
  * with an old one and when the rider pulls down; screen readers get a "Refresh" action on the title instead. A spot the
  * rider does not follow has "Add to mine" floating at the bottom centre, over the content, and every known spot
  * has "Route" there, under it; the content ends clear of both. [onRoute] opens the way to the spot's place in a maps app;
- * [snackbarHostState] says when no app could.
+ * [snackbarHostState] says when no app could. [onOpenForecastSource] opens the site of the forecast's source, from the
+ * credit under the disclaimer.
  */
 @Composable
 internal fun SpotDetailScreen(
@@ -91,6 +92,7 @@ internal fun SpotDetailScreen(
     onBack: () -> Unit,
     onOpenMap: () -> Unit,
     onRoute: (GeoPoint) -> Unit,
+    onOpenForecastSource: () -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -129,7 +131,7 @@ internal fun SpotDetailScreen(
                     Content.Loading -> LoadingChart()
                     is Content.Missing -> MissingContent(content.missing)
                     is Content.Error -> ErrorContent(content.message, bottomClear, refresh)
-                    is Content.Ready -> ReadyContent(content, state, map, bottomClear, onIntent, onOpenMap)
+                    is Content.Ready -> ReadyContent(content, state, map, bottomClear, onIntent, onOpenMap, onOpenForecastSource)
                 }
             }
             NavigationBarScrim(modifier = Modifier.align(Alignment.BottomCenter))
@@ -173,6 +175,7 @@ private fun ReadyContent(
     bottomClear: Dp,
     onIntent: (SpotDetailIntent) -> Unit,
     onOpenMap: () -> Unit,
+    onOpenForecastSource: () -> Unit,
 ) {
     Column(
         modifier =
@@ -217,7 +220,7 @@ private fun ReadyContent(
             modifier = inset,
         )
         HourDetailsLine(details = content.selected, modifier = inset)
-        Disclaimer(modifier = inset.padding(top = Spacing.s))
+        Disclaimer(modifier = inset.padding(top = Spacing.s), onOpenSource = onOpenForecastSource)
     }
 }
 

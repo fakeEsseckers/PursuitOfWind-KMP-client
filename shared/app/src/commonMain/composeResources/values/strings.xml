@@ -12,6 +12,9 @@
     <string name="confidence_low_hint">The weather models disagree</string>
     <string name="confidence_unknown_hint">Only one weather model available</string>
     <string name="disclaimer">Pursuit Of Wind helps you decide. It does not replace judging the conditions on the spot and is not safety advice.</string>
+    <string name="forecast_source">Weather data by Open-Meteo.com</string>
+    <string name="forecast_source_open">open the website</string>
+    <string name="link_failed">No app could open the link</string>
     <string name="action_refresh">Refresh</string>
     <string name="action_retry">Retry</string>
 

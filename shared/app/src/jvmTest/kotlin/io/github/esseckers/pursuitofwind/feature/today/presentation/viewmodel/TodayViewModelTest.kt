@@ -286,6 +286,18 @@ class TodayViewModelTest {
         }
 
     @Test
+    fun `the credit to the forecast's source asks the app to open its site once`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            viewModel.onIntent(TodayIntent.OpenForecastSource)
+
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
+                assertEquals(TodayEffect.OpenForecastSource, awaitItem())
+                expectNoEvents()
+            }
+        }
+
+    @Test
     fun `what is missing opens where to add it`() =
         runTest(dispatcher) {
             val viewModel = viewModel()
