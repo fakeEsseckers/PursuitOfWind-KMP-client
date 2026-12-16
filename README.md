@@ -4,7 +4,7 @@
 
 Kitesurfers who live hours from the water lose whole days to forecasts that looked fine on paper. Pursuit Of Wind turns the raw forecast into one answer — *go or no-go, when, where, with which kite and when to leave* — and shows who from your crew is driving with free seats.
 
-> **Status:** client phase. The decision engine, the API contract, the data layer, a server that implements it (separate repository), onboarding with the profile and the spot picker, the app language, the Today screen, the Spots tab and the Crew tab (hidden for now), the spot's hourly wind chart and notifications about new session windows are done on Android; the iOS half of the notifications and of links into the app is written and compiles, and has not yet been built with Xcode or run on a device. See the [roadmap](#roadmap).
+> **Status:** client phase. The decision engine, the API contract, the data layer, a server that implements it (separate repository), onboarding with the profile and the spot picker, the app language, the Today screen, the Spots tab and the Crew tab (hidden for now), the spot's hourly wind chart and notifications about new session windows are done on Android; the iOS half of the notifications and of links into the app is written and built for the simulator in CI, and the app has not yet been run with it on a simulator or a device. See the [roadmap](#roadmap).
 
 ## What is in this repository
 
@@ -233,9 +233,9 @@ A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full che
 5. Design system and the Today screen — done
 6. Spot detail with the hourly wind chart, and navigation — done
 7. Screens: onboarding, Profile with the app language, Spots, Crew with "I'm going" — done (its former Settings contents live in the profile)
-8. Background evaluation, local notifications and links into the app — Android done; iOS written and compiled, not yet built with Xcode or run on a device
+8. Background evaluation, local notifications and links into the app — Android done; iOS written and built for the simulator in CI, the app not yet run on a simulator or a device
 9. Ready for a server: a build takes its address, the engine and the contract are published for it, release builds with R8 — done; store listings and push are with the server phase
-10. Every build talks to a server; the fake backend is for tests only — done (the iOS half is not yet built on a Mac)
+10. Every build talks to a server; the fake backend is for tests only — done (the iOS half is built only in CI, which gives the address on the command line; `Config.local.xcconfig` is not yet tried on a Mac)
 11. Deleting an account: the contract (`DELETE /v1/me`, version 1.1.0), the data layer, the Profile action and the tests are done, and the action is switched off in the app until the server has its half, which is next, after a client release
 12. Server phase, in its [own repository](https://github.com/fakeEsseckers/PursuitOfWind-backend): the API and a staging are running; push, store listings, guided tours and spotlight hints are still to come
 
