@@ -71,6 +71,7 @@ class DayCardsMapperTest {
         // Where the route to this spot leads.
         assertEquals(PLACES.getValue("nordstrand-bay"), saturday.location)
         assertEquals(TimeRange("13:00", "17:00"), saturday.window)
+        assertEquals(emptyList(), saturday.moreWindows)
         assertEquals(WindRange(18, 22, WindUnit.KNOTS), saturday.wind)
         assertEquals(9.0, saturday.kiteM2)
         assertEquals("10:30", saturday.leaveBy)
@@ -150,6 +151,22 @@ class DayCardsMapperTest {
             listOf(SpotChipUi(SpotId("salt-lagoon"), "Salt Lagoon"), SpotChipUi(SpotId("lake-weiss"), "Lake Weiss")),
             saturday.alternatives,
         )
+        // The day's own second window is a line of its card, and only its own: Salt Lagoon's second one is not.
+        assertEquals(listOf(TimeRange("09:00", "11:00")), saturday.moreWindows)
+    }
+
+    @Test
+    fun `the other windows of the day at its own spot are named by the clock`() {
+        val light = day(THURSDAY) { 6.0 } + day(FRIDAY) { 6.0 }
+        // Daylight until 20:00 here. The day's window is the longest, 16:00–20:00, and the engine ranks 12:00–15:00
+        // before 09:00–11:00, the longer first.
+        val windy = day(SATURDAY) { if (it in 9..10 || it in 12..14 || it in 16..19) 20.0 else 6.0 }
+        val saturday =
+            assertIs<DayUi.Go>(cards(forecasts = mapOf("nordstrand-bay" to light + windy.map { it.copy(isDaylight = true) }))[2])
+
+        assertEquals(TimeRange("16:00", "20:00"), saturday.window)
+        assertEquals(listOf(TimeRange("09:00", "11:00"), TimeRange("12:00", "15:00")), saturday.moreWindows)
+        assertEquals(emptyList(), saturday.alternatives)
     }
 
     @Test

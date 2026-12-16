@@ -27,6 +27,8 @@ internal sealed interface DayUi {
         val location: GeoPoint,
         /** When the rider can ride: the window, starting later if the time to leave has passed. */
         val window: TimeRange,
+        /** The day's other windows at this spot, by the clock. Most days there is none. */
+        val moreWindows: List<TimeRange>,
         val wind: WindRange?,
         val kiteM2: Double?,
         val leaveBy: String,

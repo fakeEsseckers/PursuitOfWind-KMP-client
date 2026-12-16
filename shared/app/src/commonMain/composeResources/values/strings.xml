@@ -71,6 +71,10 @@
     <string name="today_kite">Kite %1$s m²</string>
     <string name="today_leave_by">Leave by %1$s</string>
     <string name="today_leave_now">Leave now</string>
+    <plurals name="today_more_windows">
+        <item quantity="one">Another window: %1$s</item>
+        <item quantity="other">More windows: %1$s</item>
+    </plurals>
     <string name="today_next_go">Next good day: %1$s</string>
     <string name="today_no_next_go">No good day in this forecast</string>
     <string name="today_no_rides">No one from your crew is driving there yet</string>

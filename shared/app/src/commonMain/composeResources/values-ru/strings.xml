@@ -70,6 +70,12 @@
     <string name="today_kite">Кайт %1$s м²</string>
     <string name="today_leave_by">Выезжай до %1$s</string>
     <string name="today_leave_now">Выезжай сейчас</string>
+    <plurals name="today_more_windows">
+        <item quantity="one">Ещё окно: %1$s</item>
+        <item quantity="few">Ещё окна: %1$s</item>
+        <item quantity="many">Ещё окна: %1$s</item>
+        <item quantity="other">Ещё окна: %1$s</item>
+    </plurals>
     <string name="today_next_go">Ближайший хороший день: %1$s</string>
     <string name="today_no_next_go">В этом прогнозе хороших дней нет</string>
     <string name="today_no_rides">Из компании туда пока никто не едет</string>

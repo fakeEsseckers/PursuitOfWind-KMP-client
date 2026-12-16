@@ -46,6 +46,7 @@ import io.github.esseckers.pursuitofwind.core.resources.today_im_going_descripti
 import io.github.esseckers.pursuitofwind.core.resources.today_kite
 import io.github.esseckers.pursuitofwind.core.resources.today_leave_by
 import io.github.esseckers.pursuitofwind.core.resources.today_leave_now
+import io.github.esseckers.pursuitofwind.core.resources.today_more_windows
 import io.github.esseckers.pursuitofwind.core.resources.today_next_go
 import io.github.esseckers.pursuitofwind.core.resources.today_no_next_go
 import io.github.esseckers.pursuitofwind.core.resources.today_no_rides
@@ -64,6 +65,7 @@ import io.github.esseckers.pursuitofwind.feature.today.presentation.model.DayUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideOfferUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.SpotChipUi
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -108,6 +110,13 @@ private fun GoCard(
         Column {
             Text(text = day.spotName, style = MaterialTheme.typography.titleLarge)
             Text(text = day.window.toString(), style = MaterialTheme.typography.headlineSmall)
+            if (day.moreWindows.isNotEmpty()) {
+                Text(
+                    text = pluralStringResource(Res.plurals.today_more_windows, day.moreWindows.size, day.moreWindows.joinToString()),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag("today.more_windows.${day.date}"),
+                )
+            }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             day.wind?.let { IconLine(icon = AppIcons.Wind, text = windRangeText(it.low, it.high, it.unit)) }

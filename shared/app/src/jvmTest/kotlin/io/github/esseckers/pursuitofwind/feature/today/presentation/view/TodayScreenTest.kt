@@ -24,6 +24,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.width
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
+import io.github.esseckers.pursuitofwind.core.ui.TimeRange
 import io.github.esseckers.pursuitofwind.engine.model.Reason
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.today.at
@@ -64,6 +67,18 @@ import kotlin.test.assertTrue
 class TodayScreenTest {
     private val intents = mutableListOf<TodayIntent>()
     private val systemLocale = Locale.getDefault()
+
+    /** Today's sample with two more windows on Saturday's card: the longest line they can give a GO card. */
+    private val readyWithMoreWindows =
+        TodayState(
+            TodayState.Content.Ready(
+                listOf(
+                    TodayPreviewData.gustyToday,
+                    TodayPreviewData.tooShortTomorrow,
+                    TodayPreviewData.saturdayOn.copy(moreWindows = listOf(TimeRange("09:00", "11:00"), TimeRange("18:00", "20:00"))),
+                ),
+            ),
+        )
 
     @BeforeTest
     fun english() {
@@ -206,6 +221,58 @@ class TodayScreenTest {
             scrollTo("today.route.2026-10-25")
             onNodeWithTag("today.route.2026-10-25").assertIsDisplayed()
             onNodeWithTag("today.divider.2026-10-25", useUnmergedTree = true).assertDoesNotExist()
+        }
+
+    @Test
+    fun `a GO card names the other windows of the day at its spot under the best one and has no such line without them`() =
+        runComposeUiTest {
+            val twice = TodayPreviewData.saturdayOn.copy(moreWindows = listOf(TimeRange("09:00", "11:00")))
+            val thrice =
+                twice.copy(date = LocalDate(2026, 10, 25), moreWindows = listOf(TimeRange("09:00", "11:00"), TimeRange("18:00", "20:00")))
+            val once = TodayPreviewData.saturdayOn.copy(date = LocalDate(2026, 10, 26))
+            show(TodayState(TodayState.Content.Ready(listOf(twice, thrice, once))))
+
+            // Part of the card, so a screen reader reads it with the answer.
+            onNodeWithTag("today.day.2026-10-24").assert(hasText("Another window: 09:00–11:00"))
+            val best = onAllNodesWithText("13:00–17:00", useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot()
+            val more = onNodeWithTag("today.more_windows.2026-10-24", useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue(best.bottom <= more.top, "$best $more")
+
+            scrollTo("today.day.2026-10-25")
+            onNodeWithTag("today.day.2026-10-25").assert(hasText("More windows: 09:00–11:00, 18:00–20:00"))
+            scrollTo("today.day.2026-10-26")
+            onNodeWithTag("today.more_windows.2026-10-26", useUnmergedTree = true).assertDoesNotExist()
+        }
+
+    @Test
+    fun `the other windows of a GO day read in russian`() =
+        runComposeUiTest {
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            val twice = TodayPreviewData.saturdayOn.copy(moreWindows = listOf(TimeRange("09:00", "11:00")))
+            val thrice =
+                twice.copy(date = LocalDate(2026, 10, 25), moreWindows = listOf(TimeRange("09:00", "11:00"), TimeRange("18:00", "20:00")))
+            show(TodayState(TodayState.Content.Ready(listOf(twice, thrice))))
+
+            onNodeWithTag("today.day.2026-10-24").assert(hasText("Ещё окно: 09:00–11:00"))
+            scrollTo("today.day.2026-10-25")
+            onNodeWithTag("today.day.2026-10-25").assert(hasText("Ещё окна: 09:00–11:00, 18:00–20:00"))
+        }
+
+    @Test
+    fun `the other windows of a GO day are not cut off at twice the font size on a phone`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(readyWithMoreWindows, fontScale = 2f)
+
+            assertNothingCutOff(lastText = "More windows: 09:00–11:00, 18:00–20:00")
+        }
+
+    @Test
+    fun `the other windows of a GO day are not cut off at twice the font size in russian either`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            show(readyWithMoreWindows, fontScale = 2f)
+
+            assertNothingCutOff(lastText = "Ещё окна: 09:00–11:00, 18:00–20:00")
         }
 
     @Test
