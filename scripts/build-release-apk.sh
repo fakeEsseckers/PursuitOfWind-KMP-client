@@ -2,12 +2,14 @@
 # Builds what a release ships and collects it in dist/: the release APK (R8), the API contract it was built against
 # and the App Bundle Google Play takes.
 #
-# The APK and the bundle are signed when the release key is in the environment, as in release.yml:
+# The APK and the bundle are signed when the release key (for Google Play, the upload key) is in the environment, as in
+# release.yml:
 #   RELEASE_KEYSTORE_BASE64    the keystore file, base64-encoded
 #   RELEASE_KEYSTORE_PASSWORD  its password
 #   RELEASE_KEY_ALIAS          the key's alias
 #   RELEASE_KEY_PASSWORD       the key's password
-# Without them the APK is built unsigned (it cannot be installed) and named so, which still proves the build.
+# Without them the APK is built unsigned (it cannot be installed) and named so, which still proves the build; the
+# bundle is unsigned then too, and Google Play does not take it.
 #
 # Required:
 #   API_BASE_URL   the server's origin for this build (https://api.example.com); the app has no fake backend, so a
@@ -20,7 +22,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [ -z "${API_BASE_URL:-}" ]; then
-  echo "API_BASE_URL is not set. A release talks to a server and needs its origin, for example API_BASE_URL=https://api.example.com (in release.yml: the repository variable API_BASE_URL)." >&2
+  echo "API_BASE_URL is not set. A release talks to a server and needs its origin, for example API_BASE_URL=https://api.example.com (in release.yml: the repository secret API_BASE_URL)." >&2
   exit 1
 fi
 

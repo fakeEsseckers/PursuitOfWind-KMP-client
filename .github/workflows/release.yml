@@ -3,11 +3,13 @@ name: Release
 # A tag vX.Y.Z publishes the engine and the contract for the server (docs/adr/0012) and attaches the Android build
 # and the API contract to a GitHub Release.
 #
-# Repository settings this reads:
-#   variable API_BASE_URL (required)
-#     the server's origin; the app has no fake backend, so a release without it fails before anything is published
-#   secrets RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD (optional)
-#     the release key; without them the APK is built unsigned
+# Repository secrets this reads:
+#   API_BASE_URL (required)
+#     the server's origin; the app has no fake backend, so a release without it fails before anything is published.
+#     A secret and not a variable, so that the logs of this public repository show it masked. The app that is
+#     released carries the address all the same.
+#   RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD (optional)
+#     the release key (for Google Play, the upload key); without them the APK and the bundle are built unsigned
 on:
   push:
     tags: ['v*']
@@ -40,10 +42,10 @@ jobs:
 
       - name: Require the server address
         env:
-          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
         run: |
           if [ -z "$API_BASE_URL" ]; then
-            echo "::error::The repository variable API_BASE_URL is not set. A release talks to a server."
+            echo "::error::The repository secret API_BASE_URL is not set. A release talks to a server."
             exit 1
           fi
 
@@ -53,7 +55,7 @@ jobs:
       # With the release's own address: an address that is not an origin stops here, before anything is published.
       - name: Check
         env:
-          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
         run: ./scripts/check.sh
 
       - name: Publish the engine and the contract
@@ -67,7 +69,7 @@ jobs:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
           # Grows with every run of this workflow, as Google Play requires of a build number.
           VERSION_CODE: ${{ github.run_number }}
         run: ./scripts/build-release-apk.sh "$VERSION"

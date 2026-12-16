@@ -82,4 +82,4 @@ Use this body for new issues (labels: `phase:client`, `area:<module>`, `priority
 
 1. All issues for the milestone closed, `main` green.
 2. Tag `vX.Y.Z` → `release.yml` runs the check, publishes `windengine` and `contract` to GitHub Packages (ADR 0012), builds the release APK (R8; signed when the repository has the release key in its secrets) and publishes a GitHub Release with the APK and `openapi.yaml`. `scripts/build-release-apk.sh` is the same build locally.
-3. Release notes: what is new, which server the build talks to without naming its address (the repository variable `API_BASE_URL` is required; a release without it does not build), known limitations (local notifications only, iOS build not distributed).
+3. Release notes: what is new, which server the build talks to without naming its address (the repository secret `API_BASE_URL` is required; a release without it does not build), known limitations (local notifications only, iOS build not distributed).
