@@ -24,7 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -34,7 +36,8 @@ import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
 
 /**
  * The bar above a screen that was opened from another one: back, the title with an optional [subtitle], and [actions].
- * The title is a heading; the bar leaves room for the status bar and display cutouts.
+ * The title is a heading; the bar leaves room for the status bar and display cutouts. [titleActions] are what a screen
+ * reader can do from the title, for what the screen otherwise offers as a gesture only (pull to refresh).
  */
 @Composable
 internal fun ScreenTopBar(
@@ -43,6 +46,7 @@ internal fun ScreenTopBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    titleActions: List<CustomAccessibilityAction> = emptyList(),
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -54,7 +58,12 @@ internal fun ScreenTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BarIconButton(icon = AppIcons.Back, label = backLabel, onClick = onBack)
-        Column(modifier = Modifier.weight(1f).padding(horizontal = Spacing.xs).semantics(mergeDescendants = true) { heading() }) {
+        val titleSemantics =
+            Modifier.semantics(mergeDescendants = true) {
+                heading()
+                if (titleActions.isNotEmpty()) customActions = titleActions
+            }
+        Column(modifier = Modifier.weight(1f).padding(horizontal = Spacing.xs).then(titleSemantics)) {
             Text(text = title, style = MaterialTheme.typography.titleLarge)
             subtitle?.let {
                 Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

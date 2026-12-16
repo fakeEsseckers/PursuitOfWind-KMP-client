@@ -416,12 +416,19 @@ class SpotDetailScreenTest {
         }
 
     @Test
-    fun `back and refresh are buttons in the top bar`() =
+    fun `back is a button in the top bar and screen readers can refresh from the title`() =
         runComposeUiTest {
             show(data.ready)
 
             onNodeWithContentDescription("Back").performClick()
-            onNodeWithContentDescription("Refresh").performClick()
+            // No button for it: pulling down refreshes, and the title carries the action for those who cannot pull.
+            onNodeWithContentDescription("Refresh").assertDoesNotExist()
+            val refresh =
+                onNode(isHeading() and hasText("Nordstrand Bay"))
+                    .fetchSemanticsNode()
+                    .config[SemanticsActions.CustomActions]
+                    .single { it.label == "Refresh" }
+            runOnIdle { refresh.action() }
 
             assertEquals(1, backs)
             assertEquals(listOf<SpotDetailIntent>(SpotDetailIntent.Refresh), intents)

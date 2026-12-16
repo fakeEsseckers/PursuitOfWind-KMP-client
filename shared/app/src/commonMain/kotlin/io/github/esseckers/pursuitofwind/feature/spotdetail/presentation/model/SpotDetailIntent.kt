@@ -4,7 +4,7 @@ import kotlin.time.Instant
 
 /** What the rider can ask of the spot detail screen. */
 internal sealed interface SpotDetailIntent {
-    /** Pull to refresh, the refresh button, or retry after an error. */
+    /** Pull to refresh, the "Refresh" action screen readers get on the title, or retry after an error. */
     data object Refresh : SpotDetailIntent
 
     /** Show the details of the hour that starts at [start]: a tap on the chart. */
