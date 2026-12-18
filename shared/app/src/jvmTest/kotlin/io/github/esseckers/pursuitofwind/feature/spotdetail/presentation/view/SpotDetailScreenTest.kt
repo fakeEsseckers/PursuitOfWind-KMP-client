@@ -66,6 +66,7 @@ class SpotDetailScreenTest {
     private var mapOpened = 0
     private val routes = mutableListOf<GeoPoint>()
     private val record: (GeoPoint) -> Unit = { routes += it }
+    private var sourceOpened = 0
     private val map = ScriptedSpotMap()
     private val systemLocale = Locale.getDefault()
     private val data = SpotDetailPreviewData
@@ -101,6 +102,7 @@ class SpotDetailScreenTest {
                         onBack = { backs++ },
                         onOpenMap = { mapOpened++ },
                         onRoute = record,
+                        onOpenForecastSource = { sourceOpened++ },
                     )
                 }
             }
@@ -123,7 +125,15 @@ class SpotDetailScreenTest {
             var state by mutableStateOf(data.ready)
             setContent {
                 PursuitOfWindTheme {
-                    SpotDetailScreen(state = state, map = map, onIntent = {}, onBack = {}, onOpenMap = {}, onRoute = {})
+                    SpotDetailScreen(
+                        state = state,
+                        map = map,
+                        onIntent = {},
+                        onBack = {},
+                        onOpenMap = {},
+                        onRoute = {},
+                        onOpenForecastSource = {},
+                    )
                 }
             }
 
@@ -241,7 +251,15 @@ class SpotDetailScreenTest {
             var state by mutableStateOf(data.ready)
             setContent {
                 PursuitOfWindTheme {
-                    SpotDetailScreen(state = state, map = map, onIntent = { intents += it }, onBack = {}, onOpenMap = {}, onRoute = {})
+                    SpotDetailScreen(
+                        state = state,
+                        map = map,
+                        onIntent = { intents += it },
+                        onBack = {},
+                        onOpenMap = {},
+                        onRoute = {},
+                        onOpenForecastSource = {},
+                    )
                 }
             }
 
@@ -284,7 +302,15 @@ class SpotDetailScreenTest {
             var state by mutableStateOf(data.adding)
             setContent {
                 PursuitOfWindTheme {
-                    SpotDetailScreen(state = state, map = map, onIntent = { intents += it }, onBack = {}, onOpenMap = {}, onRoute = {})
+                    SpotDetailScreen(
+                        state = state,
+                        map = map,
+                        onIntent = { intents += it },
+                        onBack = {},
+                        onOpenMap = {},
+                        onRoute = {},
+                        onOpenForecastSource = {},
+                    )
                 }
             }
 
@@ -302,11 +328,11 @@ class SpotDetailScreenTest {
         runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
             show(data.catalogSpot)
 
-            // To the very end of the content: scrolling the disclaimer into view would stop as soon as it shows.
+            // To the very end of the content: scrolling its last line into view would stop as soon as it shows.
             onNodeWithTag("spot.ready").performTouchInput { repeat(4) { swipeUp() } }
-            val disclaimer = onNode(hasText("is not safety advice", substring = true)).getUnclippedBoundsInRoot()
+            val credit = onNodeWithTag("forecast.source").getUnclippedBoundsInRoot()
             val button = onNodeWithTag("spot.add").getUnclippedBoundsInRoot()
-            assertTrue(disclaimer.bottom <= button.top, "$disclaimer $button")
+            assertTrue(credit.bottom <= button.top, "$credit $button")
             // Bottom centre.
             val buttonCentre =
                 onNodeWithTag("spot.add")
@@ -346,11 +372,34 @@ class SpotDetailScreenTest {
             onNodeWithTag("spot.route").assertIsDisplayed().performClick()
             assertEquals(listOf(GeoPoint(54.50, 8.80)), routes)
             onNodeWithTag("spot.ready").performTouchInput { repeat(4) { swipeUp() } }
-            val disclaimer = onNode(hasText("is not safety advice", substring = true)).getUnclippedBoundsInRoot()
+            val credit = onNodeWithTag("forecast.source").getUnclippedBoundsInRoot()
             val add = onNodeWithTag("spot.add").getUnclippedBoundsInRoot()
             val route = onNodeWithTag("spot.route").getUnclippedBoundsInRoot()
             assertTrue(add.bottom <= route.top, "$add $route")
-            assertTrue(disclaimer.bottom <= add.top, "$disclaimer $add")
+            assertTrue(credit.bottom <= add.top, "$credit $add")
+        }
+
+    @Test
+    fun `the forecast ends with the disclaimer and the credit to its source, which opens the source's site`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(data.ready)
+
+            onNodeWithTag("spot.ready").performTouchInput { repeat(4) { swipeUp() } }
+            onNodeWithText("is not safety advice", substring = true).assertIsDisplayed()
+            val disclaimer = onNodeWithText("is not safety advice", substring = true).getUnclippedBoundsInRoot()
+            val credit = onNodeWithTag("forecast.source").getUnclippedBoundsInRoot()
+            assertTrue(disclaimer.bottom <= credit.top, "$disclaimer $credit")
+            assertTrue(credit.height >= Sizes.touchTarget, "$credit")
+            // Clear of "Route", so a press reaches the credit and not the button over the content.
+            assertTrue(credit.bottom <= onNodeWithTag("spot.route").getUnclippedBoundsInRoot().top, "$credit")
+            onNodeWithTag("forecast.source")
+                .assertIsDisplayed()
+                .assert(hasText("Weather data by Open-Meteo.com"))
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+                .performClick()
+
+            assertEquals(1, sourceOpened)
+            assertEquals(emptyList(), routes)
         }
 
     @Test
@@ -380,7 +429,15 @@ class SpotDetailScreenTest {
             var state by mutableStateOf(data.loading)
             setContent {
                 PursuitOfWindTheme {
-                    SpotDetailScreen(state = state, map = map, onIntent = {}, onBack = {}, onOpenMap = {}, onRoute = record)
+                    SpotDetailScreen(
+                        state = state,
+                        map = map,
+                        onIntent = {},
+                        onBack = {},
+                        onOpenMap = {},
+                        onRoute = record,
+                        onOpenForecastSource = {},
+                    )
                 }
             }
 
@@ -405,6 +462,7 @@ class SpotDetailScreenTest {
                             onBack = {},
                             onOpenMap = {},
                             onRoute = {},
+                            onOpenForecastSource = {},
                         )
                     }
                 }
@@ -416,12 +474,19 @@ class SpotDetailScreenTest {
         }
 
     @Test
-    fun `back and refresh are buttons in the top bar`() =
+    fun `back is a button in the top bar and screen readers can refresh from the title`() =
         runComposeUiTest {
             show(data.ready)
 
             onNodeWithContentDescription("Back").performClick()
-            onNodeWithContentDescription("Refresh").performClick()
+            // No button for it: pulling down refreshes, and the title carries the action for those who cannot pull.
+            onNodeWithContentDescription("Refresh").assertDoesNotExist()
+            val refresh =
+                onNode(isHeading() and hasText("Nordstrand Bay"))
+                    .fetchSemanticsNode()
+                    .config[SemanticsActions.CustomActions]
+                    .single { it.label == "Refresh" }
+            runOnIdle { refresh.action() }
 
             assertEquals(1, backs)
             assertEquals(listOf<SpotDetailIntent>(SpotDetailIntent.Refresh), intents)
@@ -452,6 +517,7 @@ class SpotDetailScreenTest {
                         onBack = {},
                         onOpenMap = {},
                         onRoute = {},
+                        onOpenForecastSource = {},
                     )
                 }
             }
@@ -509,7 +575,7 @@ class SpotDetailScreenTest {
                     }
                 }
 
-            assertTrue(checked.any { "is not safety advice" in it }, "The end of the screen was never measured: $checked")
+            assertTrue(checked.any { it == "Weather data by Open-Meteo.com" }, "The end of the screen was never measured: $checked")
             assertTrue(checked.any { it == "Outside your riding hours" }, "The reason was never measured: $checked")
             assertEquals(emptySet(), cutOff)
         }

@@ -50,6 +50,8 @@ class WelcomeScreenTest {
             onNodeWithTag("welcome.start").performScrollTo().assert(hasText("Get started")).performClick()
 
             assertEquals(1, started)
+            // No forecast is shown here, so its source is not named.
+            onNodeWithTag("forecast.source").assertDoesNotExist()
         }
 
     @Test

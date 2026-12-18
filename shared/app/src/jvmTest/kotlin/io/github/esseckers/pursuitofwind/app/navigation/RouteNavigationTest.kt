@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -42,9 +43,10 @@ import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.hours
 
 /**
- * "Route" with the app's real screens on the real data layer: a press on a GO day of Today, and on a spot's forecast,
- * hands the system the link to that spot's place, and says so in a message when nothing can open it. The system's link
- * opening is a [RecordingLinkLauncher].
+ * The links the app hands to other apps, with the app's real screens on the real data layer. "Route": a press on a GO day
+ * of Today, and on a spot's forecast, hands the system the link to that spot's place. The credit under a forecast hands it
+ * the site of the forecast's source. Each says so in a message when nothing can open the link. The system's link opening
+ * is a [RecordingLinkLauncher].
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class RouteNavigationTest {
@@ -131,6 +133,32 @@ class RouteNavigationTest {
             assertEquals(listOf(NORDSTRAND_ROUTE, NORDSTRAND_ROUTE), launcher.opened)
         }
 
+    @Test
+    fun `the credit under a forecast opens the site of its source, on Today and on a spot, and a message says so when nothing can`() =
+        runComposeUiTest {
+            showApp()
+            val saturday = "today.day.$SATURDAY"
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(saturday)).fetchSemanticsNodes().isNotEmpty() }
+
+            onNodeWithTag("today.days").performScrollToNode(hasTestTag("forecast.source"))
+            onNodeWithTag("forecast.source").assertIsDisplayed().performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { launcher.opened.isNotEmpty() }
+            assertEquals(listOf(FORECAST_SOURCE), launcher.opened)
+            onNodeWithText("No app could open the link").assertDoesNotExist()
+
+            launcher.result = false
+            onNodeWithTag("forecast.source").performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasText("No app could open the link")).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(listOf(FORECAST_SOURCE, FORECAST_SOURCE), launcher.opened)
+
+            launcher.result = true
+            onNodeWithTag("today.days").performScrollToNode(hasTestTag(saturday))
+            onNodeWithTag(saturday).performSemanticsAction(SemanticsActions.OnClick)
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.ready")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("forecast.source").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            assertEquals(listOf(FORECAST_SOURCE, FORECAST_SOURCE, FORECAST_SOURCE), launcher.opened)
+        }
+
     /** The app on the test graph, at Today. */
     private fun ComposeUiTest.showApp() {
         setContent {
@@ -146,5 +174,8 @@ class RouteNavigationTest {
 
         /** The route to Nordstrand Bay, as the fake backend places it: its coordinates and nothing else. */
         const val NORDSTRAND_ROUTE = "https://www.google.com/maps/dir/?api=1&destination=54.4936%2C8.8131"
+
+        /** Where the credit under a forecast leads. */
+        const val FORECAST_SOURCE = "https://open-meteo.com/"
     }
 }

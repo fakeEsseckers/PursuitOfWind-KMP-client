@@ -12,6 +12,9 @@
     <string name="confidence_low_hint">The weather models disagree</string>
     <string name="confidence_unknown_hint">Only one weather model available</string>
     <string name="disclaimer">Pursuit Of Wind helps you decide. It does not replace judging the conditions on the spot and is not safety advice.</string>
+    <string name="forecast_source">Weather data by Open-Meteo.com</string>
+    <string name="forecast_source_open">open the website</string>
+    <string name="link_failed">No app could open the link</string>
     <string name="action_refresh">Refresh</string>
     <string name="action_retry">Retry</string>
 
@@ -21,10 +24,12 @@
     <string name="reason_dark">After dark</string>
     <string name="reason_too_strong">Too strong for your level</string>
     <string name="reason_overpowered_for_quiver">Your kites are too big</string>
+    <string name="reason_overpowered_renting">Too strong even for the smallest kite</string>
     <string name="reason_gusty">Too gusty</string>
     <string name="reason_direction_unrideable">Wrong direction for this spot</string>
     <string name="reason_too_light">Not enough wind</string>
     <string name="reason_underpowered_for_quiver">Your kites are too small</string>
+    <string name="reason_underpowered_renting">Too light even for the biggest kite</string>
     <string name="reason_rain">Rain</string>
     <string name="reason_cold">Cold</string>
     <string name="reason_too_far">Beyond your max drive</string>
@@ -71,6 +76,10 @@
     <string name="today_kite">Kite %1$s m²</string>
     <string name="today_leave_by">Leave by %1$s</string>
     <string name="today_leave_now">Leave now</string>
+    <plurals name="today_more_windows">
+        <item quantity="one">Another window: %1$s</item>
+        <item quantity="other">More windows: %1$s</item>
+    </plurals>
     <string name="today_next_go">Next good day: %1$s</string>
     <string name="today_no_next_go">No good day in this forecast</string>
     <string name="today_no_rides">No one from your crew is driving there yet</string>

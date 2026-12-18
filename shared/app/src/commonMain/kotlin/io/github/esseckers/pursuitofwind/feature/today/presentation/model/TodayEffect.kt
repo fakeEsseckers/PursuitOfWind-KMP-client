@@ -17,6 +17,9 @@ internal sealed interface TodayEffect {
         val destination: GeoPoint,
     ) : TodayEffect
 
+    /** Open the site of the forecast's source. */
+    data object OpenForecastSource : TodayEffect
+
     /** Navigate to the profile. */
     data object OpenProfile : TodayEffect
 

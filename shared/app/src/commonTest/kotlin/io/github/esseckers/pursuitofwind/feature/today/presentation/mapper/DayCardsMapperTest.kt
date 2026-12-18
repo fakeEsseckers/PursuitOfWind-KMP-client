@@ -5,6 +5,7 @@ import io.github.esseckers.pursuitofwind.core.ui.DayLabel
 import io.github.esseckers.pursuitofwind.core.ui.TimeRange
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.model.Person
+import io.github.esseckers.pursuitofwind.data.model.Profile
 import io.github.esseckers.pursuitofwind.data.model.Ride
 import io.github.esseckers.pursuitofwind.data.model.RideStatus
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
@@ -49,7 +50,7 @@ class DayCardsMapperTest {
     private fun cards(
         forecasts: Map<String, List<ForecastHour>> = mapOf("nordstrand-bay" to saturdayOn()),
         rides: CrewRidesEntity = CrewRidesEntity(emptyList(), hasCrew = false, userId = me.userId),
-        unit: WindUnit = WindUnit.KNOTS,
+        rider: Profile = alex(),
         now: Instant = THURSDAY_8AM,
         riderZone: TimeZone = BERLIN,
     ): List<DayUi> {
@@ -57,8 +58,8 @@ class DayCardsMapperTest {
             forecasts.map { (id, hours) ->
                 SpotForecastEntity(mySpot(id, name = NAMES.getValue(id), location = PLACES.getValue(id)), hours)
             }
-        val days = TodayEvaluationMapper.evaluate(alex(unit), spots, now, riderZone)
-        return DayCardsMapper(profile = alex(unit), spots = spots, crew = rides, now = now, riderZone = riderZone).map(days)
+        val days = TodayEvaluationMapper.evaluate(rider, spots, now, riderZone)
+        return DayCardsMapper(profile = rider, spots = spots, crew = rides, now = now, riderZone = riderZone).map(days)
     }
 
     @Test
@@ -71,6 +72,7 @@ class DayCardsMapperTest {
         // Where the route to this spot leads.
         assertEquals(PLACES.getValue("nordstrand-bay"), saturday.location)
         assertEquals(TimeRange("13:00", "17:00"), saturday.window)
+        assertEquals(emptyList(), saturday.moreWindows)
         assertEquals(WindRange(18, 22, WindUnit.KNOTS), saturday.wind)
         assertEquals(9.0, saturday.kiteM2)
         assertEquals("10:30", saturday.leaveBy)
@@ -87,12 +89,19 @@ class DayCardsMapperTest {
                 THURSDAY,
                 DayLabel.Today,
                 Reason.TOO_LIGHT,
+                rentalKites = false,
                 spots = listOf(SpotChipUi(SpotId("nordstrand-bay"), "Nordstrand Bay")),
                 nextGoDay = DayLabel.Weekday(DayOfWeek.SATURDAY),
             ),
             today,
         )
         assertEquals(DayLabel.Tomorrow, tomorrow.label)
+    }
+
+    @Test
+    fun `a NO-GO day says whether the rider rents kites so that a reason about kites is worded for it`() {
+        assertEquals(false, assertIs<DayUi.NoGo>(cards().first()).rentalKites)
+        assertEquals(true, assertIs<DayUi.NoGo>(cards(rider = alex().copy(rentalKites = true)).first()).rentalKites)
     }
 
     @Test
@@ -150,6 +159,22 @@ class DayCardsMapperTest {
             listOf(SpotChipUi(SpotId("salt-lagoon"), "Salt Lagoon"), SpotChipUi(SpotId("lake-weiss"), "Lake Weiss")),
             saturday.alternatives,
         )
+        // The day's own second window is a line of its card, and only its own: Salt Lagoon's second one is not.
+        assertEquals(listOf(TimeRange("09:00", "11:00")), saturday.moreWindows)
+    }
+
+    @Test
+    fun `the other windows of the day at its own spot are named by the clock`() {
+        val light = day(THURSDAY) { 6.0 } + day(FRIDAY) { 6.0 }
+        // Daylight until 20:00 here. The day's window is the longest, 16:00–20:00, and the engine ranks 12:00–15:00
+        // before 09:00–11:00, the longer first.
+        val windy = day(SATURDAY) { if (it in 9..10 || it in 12..14 || it in 16..19) 20.0 else 6.0 }
+        val saturday =
+            assertIs<DayUi.Go>(cards(forecasts = mapOf("nordstrand-bay" to light + windy.map { it.copy(isDaylight = true) }))[2])
+
+        assertEquals(TimeRange("16:00", "20:00"), saturday.window)
+        assertEquals(listOf(TimeRange("09:00", "11:00"), TimeRange("12:00", "15:00")), saturday.moreWindows)
+        assertEquals(emptyList(), saturday.alternatives)
     }
 
     @Test
@@ -200,7 +225,7 @@ class DayCardsMapperTest {
 
     @Test
     fun `wind is shown in the unit of the rider`() {
-        fun saturdayWind(unit: WindUnit) = assertIs<DayUi.Go>(cards(unit = unit)[2]).wind
+        fun saturdayWind(unit: WindUnit) = assertIs<DayUi.Go>(cards(rider = alex(unit))[2]).wind
 
         assertEquals(WindRange(9, 11, WindUnit.METERS_PER_SECOND), saturdayWind(WindUnit.METERS_PER_SECOND))
         assertEquals(WindRange(33, 41, WindUnit.KILOMETERS_PER_HOUR), saturdayWind(WindUnit.KILOMETERS_PER_HOUR))

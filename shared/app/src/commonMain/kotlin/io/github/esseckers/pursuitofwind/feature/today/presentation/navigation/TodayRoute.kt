@@ -9,6 +9,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.esseckers.pursuitofwind.core.CollectEffects
+import io.github.esseckers.pursuitofwind.core.link.rememberForecastSourceOpener
 import io.github.esseckers.pursuitofwind.core.link.rememberRouteOpener
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideOfferUi
@@ -36,10 +37,12 @@ internal fun TodayRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val openRoute = rememberRouteOpener(snackbarHostState)
+    val openForecastSource = rememberForecastSourceOpener(snackbarHostState)
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
             is TodayEffect.OpenSpot -> onOpenSpot(effect.spotId, effect.date)
             is TodayEffect.OpenRoute -> openRoute(effect.destination)
+            TodayEffect.OpenForecastSource -> openForecastSource()
             TodayEffect.OpenProfile -> onOpenProfile()
             TodayEffect.PickSpots -> onPickSpots()
             is TodayEffect.OfferRide -> onOfferRide(effect.offer)

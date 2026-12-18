@@ -20,6 +20,9 @@ internal sealed interface TodayIntent {
         val destination: GeoPoint,
     ) : TodayIntent
 
+    /** The credit under the answers: show the site of the forecast's source. */
+    data object OpenForecastSource : TodayIntent
+
     /** Set up the profile that is still missing. */
     data object SetUpProfile : TodayIntent
 

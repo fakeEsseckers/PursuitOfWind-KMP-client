@@ -105,7 +105,7 @@ internal fun HourDetailsLine(
         Text(text = stringResource(Res.string.details_temperature, details.tempC), style = MaterialTheme.typography.bodyLarge)
         details.reason?.let {
             Text(
-                text = stringResource(reasonLabel(it)),
+                text = stringResource(reasonLabel(it, details.rentalKites)),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("spot.reason"),

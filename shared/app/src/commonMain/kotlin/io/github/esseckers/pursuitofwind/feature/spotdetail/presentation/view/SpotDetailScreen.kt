@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -33,7 +34,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ActionButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.AppSnackbarHost
-import io.github.esseckers.pursuitofwind.core.designsystem.component.BarIconButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.Disclaimer
 import io.github.esseckers.pursuitofwind.core.designsystem.component.MessageState
 import io.github.esseckers.pursuitofwind.core.designsystem.component.NavigationBarScrim
@@ -77,10 +77,12 @@ import kotlin.time.Duration
 /**
  * One spot on one day: its map, the wind chart and the chosen hour in a line under it. Stateless; `SpotDetailRoute`
  * connects it to its ViewModel; [map] draws the preview of the spot and [onOpenMap] opens the app's map on it. The top bar
- * has a back button and a refresh button, so neither gesture (system back, pull to refresh) is the only way. A spot the
+ * has a back button, so the system's back gesture is not the only way. The forecast refreshes when the screen appears
+ * with an old one and when the rider pulls down; screen readers get a "Refresh" action on the title instead. A spot the
  * rider does not follow has "Add to mine" floating at the bottom centre, over the content, and every known spot
  * has "Route" there, under it; the content ends clear of both. [onRoute] opens the way to the spot's place in a maps app;
- * [snackbarHostState] says when no app could.
+ * [snackbarHostState] says when no app could. [onOpenForecastSource] opens the site of the forecast's source, from the
+ * credit under the disclaimer.
  */
 @Composable
 internal fun SpotDetailScreen(
@@ -90,10 +92,21 @@ internal fun SpotDetailScreen(
     onBack: () -> Unit,
     onOpenMap: () -> Unit,
     onRoute: (GeoPoint) -> Unit,
+    onOpenForecastSource: () -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val refresh = { onIntent(SpotDetailIntent.Refresh) }
+    val refreshLabel = stringResource(Res.string.action_refresh)
+    val refreshAction =
+        remember(refreshLabel, refresh) {
+            listOf(
+                CustomAccessibilityAction(refreshLabel) {
+                    refresh()
+                    true
+                },
+            )
+        }
     // What the floating buttons and the navigation bar cover at the bottom: the content and the snackbars end clear of it.
     val hasActions = state.add != null || state.route != null
     var actionsHeight by remember { mutableIntStateOf(0) }
@@ -101,7 +114,7 @@ internal fun SpotDetailScreen(
     val actionsClear = if (hasActions) with(LocalDensity.current) { actionsHeight.toDp() } else 0.dp
     Scaffold(
         modifier = modifier,
-        topBar = { SpotTopBar(state.header, state.updatedAgo, onBack, refresh) },
+        topBar = { SpotTopBar(state.header, state.updatedAgo, onBack, refreshAction) },
         snackbarHost = { AppSnackbarHost(snackbarHostState, modifier = Modifier.padding(bottom = actionsClear)) },
         contentWindowInsets = screenInsets(),
     ) { padding ->
@@ -118,7 +131,7 @@ internal fun SpotDetailScreen(
                     Content.Loading -> LoadingChart()
                     is Content.Missing -> MissingContent(content.missing)
                     is Content.Error -> ErrorContent(content.message, bottomClear, refresh)
-                    is Content.Ready -> ReadyContent(content, state, map, bottomClear, onIntent, onOpenMap)
+                    is Content.Ready -> ReadyContent(content, state, map, bottomClear, onIntent, onOpenMap, onOpenForecastSource)
                 }
             }
             NavigationBarScrim(modifier = Modifier.align(Alignment.BottomCenter))
@@ -141,7 +154,7 @@ private fun SpotTopBar(
     header: SpotHeaderUi?,
     updatedAgo: Duration?,
     onBack: () -> Unit,
-    onRefresh: () -> Unit,
+    refreshAction: List<CustomAccessibilityAction>,
 ) {
     val facts = listOfNotNull(header?.drive?.let { driveText(it) }, updatedAgo?.let { updatedText(it) })
     ScreenTopBar(
@@ -150,14 +163,8 @@ private fun SpotTopBar(
         backLabel = stringResource(Res.string.action_back),
         onBack = onBack,
         modifier = Modifier.testTag("spot.header"),
-    ) {
-        BarIconButton(
-            icon = AppIcons.Refresh,
-            label = stringResource(Res.string.action_refresh),
-            onClick = onRefresh,
-            modifier = Modifier.testTag("spot.refresh"),
-        )
-    }
+        titleActions = refreshAction,
+    )
 }
 
 @Composable
@@ -168,6 +175,7 @@ private fun ReadyContent(
     bottomClear: Dp,
     onIntent: (SpotDetailIntent) -> Unit,
     onOpenMap: () -> Unit,
+    onOpenForecastSource: () -> Unit,
 ) {
     Column(
         modifier =
@@ -212,7 +220,7 @@ private fun ReadyContent(
             modifier = inset,
         )
         HourDetailsLine(details = content.selected, modifier = inset)
-        Disclaimer(modifier = inset.padding(top = Spacing.s))
+        Disclaimer(modifier = inset.padding(top = Spacing.s), onOpenSource = onOpenForecastSource)
     }
 }
 

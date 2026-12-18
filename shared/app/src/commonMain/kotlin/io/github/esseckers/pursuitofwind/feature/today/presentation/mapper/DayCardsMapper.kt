@@ -62,6 +62,8 @@ internal class DayCardsMapper(
             spotName = nameOf(window.spotId),
             location = locations.getValue(window.spotId),
             window = window.ridingTime(),
+            // The day's other windows at this spot, by the clock. The engine keeps only windows long enough to ride.
+            moreWindows = alternatives.filter { it.spotId == window.spotId }.sortedBy { it.usableStart }.map { it.ridingTime() },
             wind = windRange(day),
             kiteM2 = recommendedKiteM2,
             leaveBy = leaveBy.clockTime(riderZone),
@@ -76,7 +78,7 @@ internal class DayCardsMapper(
 
     /**
      * The other spots with a window that day, in the order of their best window. A spot can have several windows in a
-     * day, and the day's own spot can have a second one; each spot is listed once, and not the day's own.
+     * day; each spot is listed once. The day's own spot is not among them: its other windows are [DayUi.Go.moreWindows].
      */
     private fun otherSpots(
         own: SpotId,
@@ -93,6 +95,7 @@ internal class DayCardsMapper(
             date = date,
             label = label(date),
             reason = primaryReason,
+            rentalKites = profile.rentalKites,
             spots = details.map { SpotChipUi(it.spotId, nameOf(it.spotId)) },
             nextGoDay = nextGoDay?.let(::label),
         )

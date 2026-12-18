@@ -12,6 +12,9 @@
     <string name="confidence_low_hint">Погодные модели расходятся</string>
     <string name="confidence_unknown_hint">Доступна только одна погодная модель</string>
     <string name="disclaimer">Pursuit Of Wind помогает принять решение, но не заменяет оценку условий на споте и не является рекомендацией по безопасности.</string>
+    <string name="forecast_source">Данные о погоде: Open-Meteo.com</string>
+    <string name="forecast_source_open">открыть сайт</string>
+    <string name="link_failed">Ни одно приложение не смогло открыть ссылку</string>
     <string name="action_refresh">Обновить</string>
     <string name="action_retry">Повторить</string>
 
@@ -21,10 +24,12 @@
     <string name="reason_dark">Уже темно</string>
     <string name="reason_too_strong">Слишком сильно для твоего уровня</string>
     <string name="reason_overpowered_for_quiver">Твои кайты слишком большие</string>
+    <string name="reason_overpowered_renting">Слишком сильно даже для самого маленького кайта</string>
     <string name="reason_gusty">Слишком порывисто</string>
     <string name="reason_direction_unrideable">Неподходящее направление для спота</string>
     <string name="reason_too_light">Слишком слабый ветер</string>
     <string name="reason_underpowered_for_quiver">Твои кайты слишком маленькие</string>
+    <string name="reason_underpowered_renting">Слишком слабо даже для самого большого кайта</string>
     <string name="reason_rain">Дождь</string>
     <string name="reason_cold">Холодно</string>
     <string name="reason_too_far">Дальше, чем ты готов ехать</string>
@@ -70,6 +75,12 @@
     <string name="today_kite">Кайт %1$s м²</string>
     <string name="today_leave_by">Выезжай до %1$s</string>
     <string name="today_leave_now">Выезжай сейчас</string>
+    <plurals name="today_more_windows">
+        <item quantity="one">Ещё окно: %1$s</item>
+        <item quantity="few">Ещё окна: %1$s</item>
+        <item quantity="many">Ещё окна: %1$s</item>
+        <item quantity="other">Ещё окна: %1$s</item>
+    </plurals>
     <string name="today_next_go">Ближайший хороший день: %1$s</string>
     <string name="today_no_next_go">В этом прогнозе хороших дней нет</string>
     <string name="today_no_rides">Из компании туда пока никто не едет</string>
