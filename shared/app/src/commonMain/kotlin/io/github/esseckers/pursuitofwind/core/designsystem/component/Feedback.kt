@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -115,7 +117,7 @@ internal fun StatusBanner(
 /**
  * Why what a screen shows may not be current, with a button that refreshes: [offline] or [failed] for a refresh that did
  * not work, and "getting old" with a refresh button for [RefreshNotice.STALE]. Tagged `<tagPrefix>.notice`, its button
- * `<tagPrefix>.retry`.
+ * `<tagPrefix>.retry`. While a refresh runs ([refreshing]) the button is hidden ([RefreshActionButton]).
  */
 @Composable
 internal fun RefreshNoticeBanner(
@@ -125,6 +127,7 @@ internal fun RefreshNoticeBanner(
     tagPrefix: String,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    refreshing: Boolean = false,
 ) {
     val stale = notice == RefreshNotice.STALE
     val text =
@@ -138,8 +141,9 @@ internal fun RefreshNoticeBanner(
         text = stringResource(text),
         modifier = modifier.testTag("$tagPrefix.notice"),
         action = {
-            ActionButton(
+            RefreshActionButton(
                 text = stringResource(if (stale) Res.string.action_refresh else Res.string.action_retry),
+                refreshing = refreshing,
                 onClick = onRetry,
                 modifier = Modifier.testTag("$tagPrefix.retry"),
             )
@@ -197,10 +201,28 @@ internal fun ActionButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
-    TextButton(onClick = onClick, modifier = modifier) {
+    TextButton(onClick = onClick, modifier = modifier, enabled = enabled) {
         Text(text = text, style = MaterialTheme.typography.labelLarge)
     }
+}
+
+/**
+ * The button of a notice that refreshes. While a refresh runs ([refreshing]) there is nothing to press: the button is
+ * not drawn, not announced, takes no focus and does nothing. It keeps its room, so the notice keeps its size and what
+ * is under it does not move when the refresh starts and when it ends.
+ */
+@Composable
+internal fun RefreshActionButton(
+    text: String,
+    refreshing: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Outermost, so it also takes away what [modifier] says about the button: a test tag, a description.
+    val hidden = if (refreshing) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier
+    ActionButton(text = text, onClick = onClick, modifier = hidden.then(modifier), enabled = !refreshing)
 }
 
 /**

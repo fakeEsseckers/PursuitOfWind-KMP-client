@@ -18,8 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -41,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ActionButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.AppSnackbarHost
@@ -66,10 +65,10 @@ import io.github.esseckers.pursuitofwind.core.resources.action_refresh
 import io.github.esseckers.pursuitofwind.core.resources.action_retry
 import io.github.esseckers.pursuitofwind.core.resources.banner_spots_failed
 import io.github.esseckers.pursuitofwind.core.resources.banner_spots_offline
+import io.github.esseckers.pursuitofwind.core.resources.spots_choose
 import io.github.esseckers.pursuitofwind.core.resources.spots_empty_body
 import io.github.esseckers.pursuitofwind.core.resources.spots_empty_title
 import io.github.esseckers.pursuitofwind.core.resources.spots_error_title
-import io.github.esseckers.pursuitofwind.core.resources.spots_intro
 import io.github.esseckers.pursuitofwind.core.resources.spots_loading
 import io.github.esseckers.pursuitofwind.core.resources.spots_open_map
 import io.github.esseckers.pursuitofwind.core.resources.spots_title
@@ -81,12 +80,12 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The spot catalog to choose favorites from, each with its drive from home, as a list or on [map]. Stateless;
- * `SpotPickerRoute` connects it to its ViewModel. "Done" floats at the bottom centre over the list or the map once a
- * spot is chosen, so it is in reach however long the list is, and there is no way on without a spot. A small "Add a
- * spot" button floats at the bottom right (list, map and empty catalog alike) and opens the map screen where a spot
- * that is not in the catalog yet is added ([onOpenMap]); the two never overlap ([FloatingButtons]).
- * [snackbarHostState] says that coordinates were copied.
+ * The spot catalog to choose favorites from, each with its drive from home, as a list or on [map]; a line under the
+ * switch between the two says that these are the spots there already are. Stateless; `SpotPickerRoute` connects it to
+ * its ViewModel. "Done" floats at the bottom over the list or the map once a spot is chosen, so it is in reach however
+ * long the list is, and there is no way on without a spot. "Create a new spot" floats at the bottom end (list, map
+ * and empty catalog alike) and opens the map screen where a spot that is not in the catalog yet is added
+ * ([onOpenMap]); the two never overlap ([FloatingButtons]). [snackbarHostState] says that coordinates were copied.
  *
  * A rider with no spot has no way on: not even a first launch without a connection, where the picker stays with its
  * retry until the catalog arrives. That is the owner's rule; back still leaves the picker.
@@ -153,8 +152,8 @@ internal fun SpotPickerScreen(
 }
 
 /**
- * The switch between the list and the map, and the one chosen. Each switch to the map draws it anew, where all the spots
- * are in sight.
+ * The switch between the list and the map, what there is to do in either, and the one chosen. Each switch to the map
+ * draws it anew, where all the spots are in sight.
  */
 @Composable
 private fun CatalogViews(
@@ -170,6 +169,13 @@ private fun CatalogViews(
             onChoose = { onIntent(SpotPickerIntent.Show(it)) },
             tagPrefix = "spots",
             modifier = Modifier.padding(start = Spacing.m, end = Spacing.m, top = Spacing.s),
+        )
+        Text(
+            text = stringResource(Res.string.spots_choose),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(start = Spacing.m, end = Spacing.m, top = Spacing.s).testTag("spots.choose"),
         )
         val shown = state.map
         if (state.view == CatalogView.MAP && shown != null) {
@@ -199,13 +205,6 @@ private fun SpotList(
         contentPadding = PaddingValues(start = Spacing.m, top = Spacing.m, end = Spacing.m, bottom = Spacing.m + bottomClear),
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
-        item(key = "intro") {
-            Text(
-                text = stringResource(Res.string.spots_intro),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         notice?.let {
             item(key = "notice") {
                 RefreshNoticeBanner(
@@ -230,26 +229,31 @@ private fun SpotList(
 }
 
 /**
- * The button at the bottom right, as tall as "Done" (a regular floating action button, 56 dp, which is also over the
- * 48 dp touch target): a spot that is not in the catalog is added on the map.
+ * The button at the bottom end, which says what it does and is as tall as "Done" while its words fit on one line: a
+ * spot that is not in the catalog is added on the map. Where the screen is narrower than its words, they wrap. It is
+ * quieter than "Done" (the colours of the map's own buttons), which is what the screen is for.
  */
 @Composable
 private fun AddSpotButton(onOpenMap: () -> Unit) {
-    FloatingActionButton(
+    ExtendedFloatingActionButton(
         onClick = onOpenMap,
         modifier = Modifier.testTag("spots.map"),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.primary,
     ) {
-        Icon(
-            imageVector = AppIcons.AddSpot,
-            contentDescription = stringResource(Res.string.spots_open_map),
-            modifier = Modifier.size(Sizes.icon),
+        Text(
+            text = stringResource(Res.string.spots_open_map),
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+            // Room above and below wrapped lines; one line is shorter than the button either way.
+            modifier = Modifier.padding(vertical = Spacing.s),
         )
     }
 }
 
 /**
  * "Done", once a spot is chosen; the reason the last save failed is announced right above it. [FloatingButtons] places
- * it at the bottom centre.
+ * it at the bottom.
  */
 @Composable
 private fun DoneButton(

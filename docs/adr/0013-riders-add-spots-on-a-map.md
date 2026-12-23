@@ -40,6 +40,14 @@ A spot's sectors decide its verdicts: the same wind is GO on one shore and dange
 - The spot picker no longer carries a line of text and a wide button for adding a spot. One floating "Add a spot" button, as tall as "Done", sits at the bottom right in the list, on the map and in an empty catalog; it opens the same map screen, and it moves above "Done" when the two do not fit side by side.
 - The spot picker and the Spots tab show the catalog on the map first, with a "Map / List" switch (`CatalogView` and `CatalogViewSwitch` in `core/map`, which both screens share without importing each other). On the tab the map holds every spot of the catalog, the ones the rider follows in another colour, and a tap on any spot opens its screen; a rider who follows no spot gets the same map, and the switch leads to the list's empty state. Without a base map (no connection) the tab shows the list by itself until the rider chooses the map.
 
+## Update: the picker says which spots it lists and what its button does (2026-12-23)
+
+The owner's edit from the phone. A rider did not see that the picker lists spots other riders added, nor what the icon at the bottom right was for.
+
+- Under the "Map / List" switch, in both views, one line says "Pick from the existing spots". It replaces the longer introduction that only the list had.
+- The button at the bottom right carries its words, "Create a new spot", in place of the icon. It is as tall as "Done" and drawn quieter than it (the colours of the map's own buttons), so that "Done" stays the screen's main button.
+- The two share one row whenever they fit in it: where the wider button reaches into the centred "Done" (a phone), "Done" moves aside just as far as it takes. Only when the row cannot hold both (a large font, a long message of a failed save over "Done") does "Create a new spot" stand above "Done", as before. At twice the font size on a phone that, and the second row of the line under the switch, leave the map too short for its three controls while a notice about the position is up: the zoom buttons give way there and "My location" stays, which is the rule the controls already had ([ADR 0016](0016-the-riders-position-on-the-map.md)).
+
 ## Update: the rider's position (2026-12-13)
 
 The "my location" tap and the drive-time suggestion named under "The map" were not built then. The position on the map, and when the app asks for it, are in [ADR 0016](0016-the-riders-position-on-the-map.md); the drive-time suggestion is still not built.

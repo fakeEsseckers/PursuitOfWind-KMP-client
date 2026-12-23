@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
@@ -435,6 +436,59 @@ class TodayScreenTest {
             onNodeWithTag("today.retry").performClick()
 
             assertEquals(listOf<TodayIntent>(TodayIntent.Refresh), intents)
+        }
+
+    @Test
+    fun `while the retry runs the notice stays where it is and has no button`() =
+        runComposeUiTest {
+            var state by mutableStateOf(TodayPreviewData.offline)
+            setContent { PursuitOfWindTheme(darkTheme = false) { TodayScreen(state = state, onIntent = { intents += it }) } }
+            val notice = onNodeWithTag("today.notice").getUnclippedBoundsInRoot()
+            val button = onNodeWithTag("today.retry").getUnclippedBoundsInRoot()
+            val press: TouchInjectionScope.() -> Unit = {
+                click(Offset(((button.left + button.right) / 2).toPx(), ((button.top + button.bottom) / 2).toPx()))
+            }
+            onRoot().performTouchInput(press)
+            assertEquals(listOf<TodayIntent>(TodayIntent.Refresh), intents)
+
+            state = TodayPreviewData.offline.copy(isRefreshing = true)
+            waitForIdle()
+
+            onNodeWithTag("today.notice").assert(hasText("No connection. Showing the last saved forecast."))
+            assertEquals(notice, onNodeWithTag("today.notice").getUnclippedBoundsInRoot())
+            onNodeWithTag("today.retry").assertDoesNotExist()
+            onNodeWithText("Retry").assertDoesNotExist()
+            // A press where the button was starts nothing more.
+            onRoot().performTouchInput(press)
+            assertEquals(listOf<TodayIntent>(TodayIntent.Refresh), intents)
+
+            // The retry failed too: the same notice, and its button is back where it was.
+            state = TodayPreviewData.offline
+            waitForIdle()
+
+            assertEquals(notice, onNodeWithTag("today.notice").getUnclippedBoundsInRoot())
+            assertEquals(button, onNodeWithTag("today.retry").getUnclippedBoundsInRoot())
+            onNodeWithTag("today.retry").performClick()
+            assertEquals(listOf<TodayIntent>(TodayIntent.Refresh, TodayIntent.Refresh), intents)
+        }
+
+    @Test
+    fun `the notice about the crew's rides keeps its place and loses its button while a refresh runs`() =
+        runComposeUiTest {
+            var state by mutableStateOf(TodayPreviewData.ready.copy(crewFailed = true))
+            setContent { PursuitOfWindTheme(darkTheme = false) { TodayScreen(state = state, onIntent = { intents += it }) } }
+            val notice = onNodeWithTag("today.notice").getUnclippedBoundsInRoot()
+            onNodeWithTag("today.notice").assert(hasText("Couldn’t update your crew’s rides."))
+            onNodeWithTag("today.retry").assert(hasText("Retry")).performClick()
+            assertEquals(listOf<TodayIntent>(TodayIntent.Refresh), intents)
+
+            state = state.copy(isRefreshing = true)
+            waitForIdle()
+
+            onNodeWithTag("today.notice").assert(hasText("Couldn’t update your crew’s rides."))
+            assertEquals(notice, onNodeWithTag("today.notice").getUnclippedBoundsInRoot())
+            onNodeWithTag("today.retry").assertDoesNotExist()
+            onNodeWithText("Retry").assertDoesNotExist()
         }
 
     @Test

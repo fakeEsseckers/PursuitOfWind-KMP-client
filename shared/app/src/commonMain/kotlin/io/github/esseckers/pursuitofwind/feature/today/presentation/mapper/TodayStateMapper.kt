@@ -21,7 +21,7 @@ import kotlin.time.Instant
 /**
  * Computes what Today shows from its [TodayInputs]; day labels and departures use the rider's zone. Cached data always
  * wins over an error: the error only replaces the content when there is nothing to show, otherwise it becomes a notice
- * above the cards.
+ * above the cards. While a refresh runs the cards stay; "getting old" waits for how it ends, and the notice of a failed one stays up.
  */
 internal object TodayStateMapper {
     fun map(
@@ -62,13 +62,13 @@ internal object TodayStateMapper {
                 if (days.isEmpty()) {
                     TodayState(content = waiting, isRefreshing = refreshing)
                 } else {
-                    val notice = RefreshNoticeMapper.notice(refresh.error, age)
                     TodayState(
                         content = Content.Ready(days),
                         isRefreshing = refreshing,
                         updatedAgo = age,
-                        notice = notice,
-                        crewFailed = notice == null && inputs.crewError != null,
+                        notice = RefreshNoticeMapper.notice(refresh, age, caughtUp = !snapshot.awaits(inputs)),
+                        // The one notice says the more important thing, also while a refresh keeps it from being said.
+                        crewFailed = RefreshNoticeMapper.notice(refresh.error, age) == null && inputs.crewError != null,
                     )
                 }
             }
@@ -101,6 +101,19 @@ internal object TodayStateMapper {
 private fun TodaySnapshotEntity.reflects(startedAt: Instant): Boolean {
     fun Cached<*>?.fresh() = this?.updatedAt?.let { it >= startedAt } == true
     return profile.fresh() && spots.fresh() && spots.value.filter { it.favorite }.all { forecasts[it.spot.id].fresh() }
+}
+
+/**
+ * True in the moment after a refresh and before the cache shows the forecasts it fetched: what is shown is about to
+ * be replaced. Only the favorites that refresh was for count, so a spot chosen since, whose forecast was cached long
+ * ago, does not keep the rider from being told that it is old.
+ */
+private fun TodaySnapshotEntity.awaits(inputs: TodayInputs): Boolean {
+    val startedAt = inputs.refresh.startedAt ?: return false
+    return spots.value.any { spot ->
+        val fetchedAt = forecasts[spot.spot.id]?.updatedAt
+        spot.favorite && spot.spot.id in inputs.refreshedFavorites && (fetchedAt == null || fetchedAt < startedAt)
+    }
 }
 
 /** What a snapshot holds, before any decision is made. */

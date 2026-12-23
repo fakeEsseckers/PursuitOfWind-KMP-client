@@ -277,15 +277,15 @@
 
     <!-- Spot picker -->
     <string name="spots_title">Твои споты</string>
-    <string name="spots_intro">Выбери споты, на которых катаешься, и укажи, сколько до них ехать от дома. По каждому будет ответ на каждый день.</string>
+    <string name="spots_choose">Выбери споты из существующих</string>
     <string name="spots_drive">Дорога от дома</string>
     <string name="spots_drive_shorter">Меньше дороги до %1$s</string>
     <string name="spots_drive_longer">Больше дороги до %1$s</string>
     <string name="spots_loading">Загружаем споты</string>
     <string name="spots_error_title">Не удалось загрузить споты</string>
     <string name="spots_empty_title">Спотов пока нет</string>
-    <string name="spots_empty_body">Спотов пока никто не добавил. Нажми кнопку «Добавить спот», чтобы добавить свой на карте.</string>
-    <string name="spots_open_map">Добавить спот</string>
+    <string name="spots_empty_body">Спотов пока никто не добавил. Нажми «Создать новый спот», чтобы добавить свой на карте.</string>
+    <string name="spots_open_map">Создать новый спот</string>
     <string name="spots_view_list">Список</string>
     <string name="spots_view_map">Карта</string>
     <string name="spots_copy_coordinates">Скопировать координаты: %1$s</string>
