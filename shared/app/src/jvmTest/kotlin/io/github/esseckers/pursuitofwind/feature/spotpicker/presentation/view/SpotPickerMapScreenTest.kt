@@ -132,7 +132,7 @@ class SpotPickerMapScreenTest {
             show(SpotPickerPreviewData.mapOffline)
 
             onNodeWithTag("spots.mapAdd").assertDoesNotExist()
-            onNodeWithTag("spots.map").assert(hasContentDescription("Add a spot")).performClick()
+            onNodeWithTag("spots.map").assert(hasText("Create a new spot")).performClick()
 
             assertEquals(1, maps)
         }
@@ -343,9 +343,9 @@ class SpotPickerMapScreenTest {
         }
 
     @Test
-    fun `the controls keep clear of the notices and the floating buttons and no text is cut off at twice the font size`() =
+    fun `the controls keep clear of the notices and the floating buttons`() =
         runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
-            show(SpotPickerPreviewData.locationOff, fontScale = 2f)
+            show(SpotPickerPreviewData.locationOff)
 
             val controls = mapControls("spots")
             onNodeWithTag("spots.myLocation.settings").assertIsDisplayed()
@@ -356,6 +356,25 @@ class SpotPickerMapScreenTest {
             val shown = onNodeWithTag("map").fetchSemanticsNode().boundsInRoot
             val covered = checkNotNull(map.covered).calculateBottomPadding().value * PHONE_DENSITY.density
             controls.assertColumnOn(shown, covered, PHONE_DENSITY.density)
+        }
+
+    @Test
+    fun `at twice the font size the zoom buttons give way and my location keeps clear of all that and no text is cut off`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            // The line under the switch takes two lines and "Create a new spot" stands above "Done": the map is too
+            // short for the column of three.
+            show(SpotPickerPreviewData.locationOff, fontScale = 2f)
+
+            onNodeWithTag("spots.zoomIn").assertDoesNotExist()
+            onNodeWithTag("spots.zoomOut").assertDoesNotExist()
+            val button = onNodeWithTag("spots.myLocation").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertEquals(48f * PHONE_DENSITY.density, button.width, 0.5f)
+            assertEquals(48f * PHONE_DENSITY.density, button.height, 0.5f)
+            onNodeWithTag("spots.myLocation.settings").assertIsDisplayed()
+            for (tag in listOf("spots.choose", "spots.myLocation.notice", "spots.mapPanel", "spots.done", "spots.map")) {
+                val other = onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                assertFalse(button.overlaps(other), "My location $button overlaps $tag $other")
+            }
             assertEquals(emptySet(), checkTexts().cutOff)
         }
 }
