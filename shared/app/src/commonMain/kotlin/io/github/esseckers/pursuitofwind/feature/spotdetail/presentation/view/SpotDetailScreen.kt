@@ -45,6 +45,7 @@ import io.github.esseckers.pursuitofwind.core.designsystem.component.screenInset
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
+import io.github.esseckers.pursuitofwind.core.map.MapPreview
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.resources.Res
@@ -60,6 +61,8 @@ import io.github.esseckers.pursuitofwind.core.resources.error_title
 import io.github.esseckers.pursuitofwind.core.resources.spot_loading
 import io.github.esseckers.pursuitofwind.core.resources.spot_missing_body
 import io.github.esseckers.pursuitofwind.core.resources.spot_missing_title
+import io.github.esseckers.pursuitofwind.core.resources.spot_preview_description
+import io.github.esseckers.pursuitofwind.core.resources.spot_preview_open
 import io.github.esseckers.pursuitofwind.core.ui.dayLabel
 import io.github.esseckers.pursuitofwind.core.ui.driveText
 import io.github.esseckers.pursuitofwind.core.ui.updatedText
@@ -72,6 +75,7 @@ import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.S
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 
 /**
  * One spot on one day: its map, the wind chart and the chosen hour in a line under it. Stateless; `SpotDetailRoute`
@@ -187,12 +191,14 @@ private fun ReadyContent(
         val inset = Modifier.padding(horizontal = Spacing.m)
         val chart = content.chart
         Banner(state.notice, state.isRefreshing, onRetry = { onIntent(SpotDetailIntent.Refresh) }, modifier = inset)
-        SpotMapPreview(
-            name = state.header?.name.orEmpty(),
+        MapPreview(
             preview = content.map,
             map = map,
             baseMapFailed = state.baseMapFailed,
             height = rememberChartLayout(MaterialTheme.typography.labelSmall).total,
+            description = stringResource(Res.string.spot_preview_description, state.header?.name.orEmpty()),
+            openLabel = stringResource(Res.string.spot_preview_open),
+            tag = "spot.map",
             onBaseMap = { onIntent(SpotDetailIntent.BaseMap(loaded = it)) },
             onOpen = onOpenMap,
             modifier = inset,

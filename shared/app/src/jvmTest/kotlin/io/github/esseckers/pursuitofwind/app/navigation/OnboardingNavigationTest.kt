@@ -110,7 +110,7 @@ class OnboardingNavigationTest {
 
             // Straight to the map: the first spot is added there, and nothing else leads on.
             waitForTag("map")
-            onNode(isHeading() and hasText("Add a spot")).assertIsDisplayed()
+            onNode(isHeading() and hasText("New spot")).assertIsDisplayed()
             onNodeWithTag("spotmap.save").assertDoesNotExist()
             addSpotOnMap(graph, name = "Sand Spit")
 

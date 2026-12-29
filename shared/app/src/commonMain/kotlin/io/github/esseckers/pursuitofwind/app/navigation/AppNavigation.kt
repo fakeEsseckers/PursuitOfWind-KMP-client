@@ -156,7 +156,8 @@ private fun EntryProviderScope<NavKey>.onboarding(navigator: Navigator) {
             showing = key.showing?.let(::SpotId),
             // Read once: leaving the map changes what is under it.
             settingUp = remember { navigator.mapEndsSetup },
-            onFinished = { navigator.finishMap(key) },
+            onAdded = { navigator.finishMap(key, added = true) },
+            onFinished = { navigator.finishMap(key, added = false) },
             onBack = { navigator.back(from = key) },
         )
     }

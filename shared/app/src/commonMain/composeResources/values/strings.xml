@@ -287,12 +287,41 @@
     <string name="spot_map_offline">The map did not load. Check your connection.</string>
     <string name="spot_map_description">Map of spots</string>
     <string name="spot_map_select">Select %1$s</string>
-    <string name="spot_map_hint">Long-press the beach where you launch to add a spot.</string>
-    <string name="spot_map_tap_water">Now tap the water next to the pin, where you go in. That tells the app which winds are safe to ride here.</string>
-    <string name="spot_map_legend_ride">Wind from the green side: you can ride</string>
-    <string name="spot_map_legend_danger">Wind from the red side blows off the shore: dangerous</string>
+    <string name="spot_map_title_new">New spot</string>
+    <string name="spot_map_tap_water">Tap the water where you go in. That tells the app which winds are safe to ride here.</string>
+    <string name="spot_map_legend_ride">Wind from this side: you can ride</string>
+    <string name="spot_map_legend_danger">Wind off the shore: dangerous</string>
+    <!-- Adding a spot in three steps. Step 1: where the rider launches, on the map or by coordinates -->
+    <string name="place_step">Step %1$d of %2$d</string>
+    <string name="place_source_map">On the map</string>
+    <string name="place_source_coordinates">By coordinates</string>
+    <string name="place_question">Where do you launch?</string>
+    <string name="place_hint">Move the map until the pin stands on your beach.</string>
+    <string name="place_zoom_in">Zoom in until you can see your beach.</string>
+    <string name="place_here">I launch here</string>
+    <string name="place_field">Coordinates, a link or a message</string>
+    <string name="action_paste">Paste</string>
+    <string name="place_found">Found it. Check that it is on the beach:</string>
+    <string name="place_adjust">Move the pin on the map</string>
+    <string name="place_formats">Numbers from any map work (54.6102, 8.3569 or 54°36\'37"N 8°21\'25"E), so does a link that shows the coordinates, and a whole message from “Share”.</string>
+    <string name="place_link_without_place">This short link has no coordinates in it.</string>
+    <string name="place_not_found">There are no coordinates in this text.</string>
+    <string name="place_nothing_to_paste">Nothing is copied yet.</string>
+    <string name="place_help_title">How to get the coordinates</string>
+    <string name="place_help_open">Open the link in your maps app.</string>
+    <string name="place_help_press">Press and hold the beach.</string>
+    <string name="place_help_copy">Copy the numbers that look like 54.6102, 8.3569.</string>
+    <string name="place_help_paste">Come back here and tap “Paste”.</string>
+    <string name="place_easier_on_map">It’s easier to find on the map</string>
+    <string name="action_next">Next</string>
+    <!-- Step 2: where the water is -->
+    <string name="water_question">Where is the water?</string>
+    <!-- Step 3: the name and the drive -->
+    <string name="name_question">What do you call it?</string>
+    <string name="name_hint">Only you see the name, and those you send the spot to.</string>
+    <string name="spot_map_move">Change the place and the water</string>
+    <string name="spot_map_save_new">Save and see if it’s worth going</string>
     <string name="spot_map_water_label">water</string>
-    <string name="spot_map_move_pin">Long-press to move the pin, tap the water to turn the arrow.</string>
     <string name="spot_map_name">Name</string>
     <string name="spot_map_nearby">%1$s is %2$d m from here. Is it the same spot?</string>
     <string name="spot_map_use_nearby">Yes, it’s %1$s</string>

@@ -8,6 +8,8 @@ import io.github.esseckers.pursuitofwind.engine.DecisionEngine
 import io.github.esseckers.pursuitofwind.engine.model.Bearing
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotmap.domain.entity.SpotMapSnapshotEntity
+import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.mapper.SpotMapStateMapper
+import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.PlaceSource
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapInputs
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapState
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.viewmodel.SpotMapReducer
@@ -33,57 +35,70 @@ internal object SpotMapPreviewData {
     /** About 300 m north of Nordstrand Bay: the same beach. */
     val nearNordstrand = GeoPoint(54.5027, 8.80)
 
+    private val byCoordinates = SpotMapResult.Placing.SourceChosen(PlaceSource.COORDINATES)
+    private val placed = SpotMapResult.Placing.Placed(beach)
+    private val watered = SpotMapResult.Shoring.Tapped(westOfBeach)
+    private val next = SpotMapResult.Stepping.Forward
+    private val name = SpotMapResult.Describing.Renamed("Sand Spit")
+
     private val loaded = SpotMapResult.DataChanged(SpotMapSnapshotEntity(listOf(dune, nordstrand, saltLagoon)))
 
     val loading = SpotMapState()
 
-    /** The spots, nothing placed or tapped yet. */
-    val browsing = reduce(loaded, refreshed())
+    /** Adding a spot: the map under the pin that stands still. */
+    val placing = reduce(loaded, refreshed())
 
     /** The saved spots while offline, and a map that could not load. */
     val offline = reduce(loaded, refreshed(AppError.Network), SpotMapResult.BaseMap.Loaded(loaded = false))
 
-    /** A pin on a beach without a spot; the water not tapped yet. */
-    val pinned = reduce(loaded, refreshed(), SpotMapResult.Placing.LongPressed(beach))
+    /** Adding a spot by coordinates, nothing typed yet. */
+    val typing = reduce(loaded, refreshed(), byCoordinates)
+
+    /** The numbers the rider pasted are a place. */
+    val found = reduce(loaded, refreshed(), byCoordinates, SpotMapResult.Placing.Pasted("54.4, 8.6"))
+
+    /** A short link, which says nothing about its place. */
+    val linkWithoutPlace =
+        reduce(loaded, refreshed(), byCoordinates, SpotMapResult.Placing.Pasted("https://maps.example.com/AbC123"))
+
+    /** The beach is chosen; the water not tapped yet. */
+    val shoring = reduce(loaded, refreshed(), placed)
+
+    /** The water is to the west of the beach. */
+    val shored = reduce(loaded, refreshed(), placed, watered)
+
+    /** The last step, nothing typed yet. */
+    val naming = reduce(loaded, refreshed(), placed, watered, next)
 
     /** The pin, its water and its name: ready to save. */
-    val placed =
-        reduce(
-            loaded,
-            refreshed(),
-            SpotMapResult.Placing.LongPressed(beach),
-            SpotMapResult.Placing.Tapped(westOfBeach),
-            SpotMapResult.Placing.Renamed("Sand Spit"),
-        )
+    val named = reduce(loaded, refreshed(), placed, watered, next, name)
+
+    val saving = reduce(loaded, refreshed(), placed, watered, next, name, SpotMapResult.Saving.Started)
 
     /** Saving the new spot failed. */
     val saveFailed =
         reduce(
             loaded,
             refreshed(),
-            SpotMapResult.Placing.LongPressed(beach),
-            SpotMapResult.Placing.Tapped(westOfBeach),
-            SpotMapResult.Placing.Renamed("Sand Spit"),
+            placed,
+            watered,
+            next,
+            name,
             SpotMapResult.Saving.Started,
             SpotMapResult.Saving.Failed(AppError.Network),
         )
 
     /** The pin landed next to Nordstrand Bay. */
-    val nearby = reduce(loaded, refreshed(), SpotMapResult.Placing.LongPressed(nearNordstrand))
-
-    /** Dune Point tapped. */
-    val selected = reduce(loaded, refreshed(), SpotMapResult.Choosing.Selected(dune.id))
+    val nearby = reduce(loaded, refreshed(), SpotMapResult.Placing.Placed(nearNordstrand))
 
     /** Dune Point opened to be changed: the stepper shows the drive to it (1 h). */
-    val editing = reduceFrom(SpotMapState(inputs = SpotMapInputs(editing = dune.id, editOnly = true)), loaded, refreshed())
+    val editing = reduceFrom(opened(editing = dune.id), loaded, refreshed())
+
+    /** Dune Point is being moved: the map goes back to it under the pin that stands still. */
+    val moving = reduceFrom(editing, SpotMapResult.Stepping.MoveStarted)
 
     /** Salt Lagoon shown from its own screen: the camera on it, and chosen as if its marker had been tapped. */
-    val showing =
-        reduceFrom(
-            SpotMapState(inputs = SpotMapInputs(showing = saltLagoon.id, selected = saltLagoon.id)),
-            loaded,
-            refreshed(),
-        )
+    val showing = reduceFrom(opened(showing = saltLagoon.id), loaded, refreshed())
 
     /** The rider tapped "My location" and the position is allowed: the dot shows and the camera goes to it. */
     val locating = reduce(loaded, refreshed(), SpotMapResult.Location(MyLocationResult.Answered(granted = true)))
@@ -103,6 +118,11 @@ internal object SpotMapPreviewData {
     private fun refreshed(error: AppError? = null) = SpotMapResult.RefreshFinished(error)
 
     private fun reduce(vararg results: SpotMapResult): SpotMapState = reduceFrom(SpotMapState(), *results)
+
+    private fun opened(
+        editing: SpotId? = null,
+        showing: SpotId? = null,
+    ): SpotMapState = SpotMapStateMapper.map(SpotMapInputs.opened(editing, showing))
 
     private fun reduceFrom(
         start: SpotMapState,

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -15,8 +16,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -38,29 +45,39 @@ import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
 import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
 import io.github.esseckers.pursuitofwind.core.location.MyLocationNoticeBanner
+import io.github.esseckers.pursuitofwind.core.map.CenterPin
+import io.github.esseckers.pursuitofwind.core.map.MapCamera
 import io.github.esseckers.pursuitofwind.core.map.MapControls
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
+import io.github.esseckers.pursuitofwind.core.map.rememberMapCamera
 import io.github.esseckers.pursuitofwind.core.map.rememberMapZoom
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.resources.Res
-import io.github.esseckers.pursuitofwind.core.resources.action_add_spot
 import io.github.esseckers.pursuitofwind.core.resources.action_back
 import io.github.esseckers.pursuitofwind.core.resources.banner_spots_failed
 import io.github.esseckers.pursuitofwind.core.resources.banner_spots_offline
+import io.github.esseckers.pursuitofwind.core.resources.place_source_coordinates
+import io.github.esseckers.pursuitofwind.core.resources.place_source_map
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_description
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_loading
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_offline
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_select
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_title
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_title_edit
+import io.github.esseckers.pursuitofwind.core.resources.spot_map_title_new
+import io.github.esseckers.pursuitofwind.core.ui.Compass
+import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.PlaceSource
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapIntent
+import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapPanel
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapState
+import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapTitle
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The map of spots with the panel under it that says what to do next. Stateless; `SpotMapRoute` connects it to its
- * ViewModel. [map] draws the map, MapLibre on a phone and a scripted one in tests.
+ * The map of spots with the panel under it that says what to do next, or, for a rider who says where the spot is by
+ * coordinates, a page without the big map ([PlaceByTextPane]). Stateless; `SpotMapRoute` connects it to its ViewModel. [map]
+ * draws the map, MapLibre on a phone and a scripted one in tests, and [camera] is where it looks.
  *
  * The bar has no "Refresh": the spots are fetched when the screen opens, and the notice of a fetch that failed has its
  * own "Retry".
@@ -72,12 +89,13 @@ internal fun SpotMapScreen(
     onIntent: (SpotMapIntent) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    camera: MapCamera = rememberMapCamera(),
 ) {
     val title =
-        when {
-            state.inputs.editing != null -> Res.string.spot_map_title_edit
-            state.inputs.showing != null -> Res.string.spot_map_title
-            else -> Res.string.action_add_spot
+        when (state.title) {
+            SpotMapTitle.ADD -> Res.string.spot_map_title_new
+            SpotMapTitle.CHANGE -> Res.string.spot_map_title_edit
+            SpotMapTitle.BROWSE -> Res.string.spot_map_title
         }
     Scaffold(
         modifier = modifier,
@@ -90,45 +108,89 @@ internal fun SpotMapScreen(
         },
         contentWindowInsets = screenInsets(),
     ) { padding ->
-        // The keyboard pushes the panel up, so the name being typed stays in sight.
-        Box(modifier = Modifier.fillMaxSize().padding(padding).imePadding()) {
+        // The keyboard pushes the content up, so what is being typed stays in sight.
+        Column(modifier = Modifier.fillMaxSize().padding(padding).imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             val shown = state.map
-            if (shown == null) Loading() else MapWithPanel(state = state, shown = shown, map = map, onIntent = onIntent)
+            val panel = state.panel
+            if (shown == null) {
+                Loading()
+            } else {
+                if (panel is SpotMapPanel.Place) PlaceSourceChoice(panel, onIntent)
+                if (panel is SpotMapPanel.PlaceByText) {
+                    PlaceByTextPane(panel, state.progress, map, state.baseMapFailed, onIntent)
+                } else {
+                    // The same map through the steps on it: it does not load again, nor jump.
+                    MapWithPanel(state = state, shown = shown, map = map, camera = camera, onIntent = onIntent)
+                }
+            }
+        }
+    }
+}
+
+/** The two ways to say where a spot is, one of them chosen. */
+@Composable
+private fun PlaceSourceChoice(
+    panel: SpotMapPanel.Place,
+    onIntent: (SpotMapIntent) -> Unit,
+) {
+    val chosen = if (panel is SpotMapPanel.PlaceByText) PlaceSource.COORDINATES else PlaceSource.MAP
+    SingleChoiceSegmentedButtonRow(
+        modifier =
+            Modifier
+                .widthIn(max = Sizes.contentMaxWidth)
+                .fillMaxWidth()
+                .padding(start = Spacing.m, end = Spacing.m, bottom = Spacing.s)
+                .testTag("spotmap.source"),
+    ) {
+        PlaceSource.entries.forEachIndexed { index, source ->
+            val label = if (source == PlaceSource.MAP) Res.string.place_source_map else Res.string.place_source_coordinates
+            SegmentedButton(
+                selected = source == chosen,
+                onClick = { onIntent(SpotMapIntent.ChooseSource(source)) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = PlaceSource.entries.size),
+                modifier = Modifier.testTag("spotmap.source.$source"),
+            ) {
+                Text(text = stringResource(label), style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }
 
 /**
  * The map under the notice and the panel. The panel takes at most part of the map's height, so the map stays there to
- * press and tap; a taller panel (a large font, a phone on its side) scrolls. The map keeps its credits above the
- * panel. Screen readers hear what the map is and can pick each spot on it; placing a spot needs the map itself.
+ * move and tap; a taller panel (a large font, a phone on its side) scrolls. The map keeps its credits above the panel.
+ *
+ * What a tap means follows from the panel: it brings a place under the pin, says where the water is, or picks a spot.
+ * Screen readers get the same from the map's actions, except the place, which they give by coordinates.
  */
 @Composable
 private fun MapWithPanel(
     state: SpotMapState,
     shown: SpotMapUi,
     map: SpotMap,
+    camera: MapCamera,
     onIntent: (SpotMapIntent) -> Unit,
 ) {
+    val panel = state.panel
+    val placing = panel as? SpotMapPanel.PlaceOnMap
+    // Where the map opens, for as long as it is this map: back from the coordinates, where the rider had moved it.
+    val start = remember(shown.attempt) { camera.view?.takeIf { placing != null && placing.pin == null } ?: shown.start }
+    LaunchedEffect(placing != null) {
+        // Back to a place that was chosen: the pin that stands still has to stand on it again.
+        placing?.pin?.let { camera.moveTo(it) }
+    }
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         var panelHeight by remember { mutableIntStateOf(0) }
         val covered = PaddingValues(bottom = with(LocalDensity.current) { panelHeight.toDp() })
         val zoom = rememberMapZoom()
         val description = stringResource(Res.string.spot_map_description)
-        val pickable = if (shown.pin == null) shown.markers else emptyList()
-        val actions =
-            pickable.map { marker ->
-                CustomAccessibilityAction(stringResource(Res.string.spot_map_select, marker.name)) {
-                    onIntent(SpotMapIntent.SelectSpot(marker.id))
-                    true
-                }
-            }
+        val actions = mapActions(state, shown, onIntent)
         map.Show(
-            map = shown,
+            map = shown.copy(start = start),
             covered = covered,
             zoom = zoom,
-            onLongPress = { onIntent(SpotMapIntent.LongPress(it)) },
-            onTap = { onIntent(SpotMapIntent.Tap(it)) },
+            camera = camera,
+            onTap = { if (placing != null) camera.moveTo(it) else onIntent(SpotMapIntent.TapWater(it)) },
             onSpot = { onIntent(SpotMapIntent.SelectSpot(it)) },
             onBaseMap = { onIntent(SpotMapIntent.BaseMap(loaded = it)) },
             onCentered = { onIntent(SpotMapIntent.Location(MyLocationIntent.Centered(found = it))) },
@@ -138,14 +200,19 @@ private fun MapWithPanel(
                     customActions = actions
                 },
         )
-        MapControls(
-            zoom = zoom,
-            onMyLocation = { onIntent(SpotMapIntent.Location(MyLocationIntent.Tap)) },
-            covered = covered,
-            tagPrefix = "spotmap",
-        )
+        if (placing != null) CenterPin(covered = covered, modifier = Modifier.testTag("spotmap.pin"))
+        // Once the spot has its place, the map stays on it: no way off to the rider's own position.
+        if (placing != null || shown.pickable) {
+            MapControls(
+                zoom = zoom,
+                onMyLocation = { onIntent(SpotMapIntent.Location(MyLocationIntent.Tap)) },
+                covered = covered,
+                tagPrefix = "spotmap",
+            )
+        }
         Bottom(
             state = state,
+            camera = camera,
             onIntent = onIntent,
             modifier =
                 Modifier
@@ -156,6 +223,38 @@ private fun MapWithPanel(
     }
 }
 
+/** What a screen reader can do on the map: pick one of the spots, or say which way the water is. */
+@Composable
+private fun mapActions(
+    state: SpotMapState,
+    shown: SpotMapUi,
+    onIntent: (SpotMapIntent) -> Unit,
+): List<CustomAccessibilityAction> =
+    when {
+        shown.pickable -> {
+            shown.markers.map { marker ->
+                action(stringResource(Res.string.spot_map_select, marker.name)) { onIntent(SpotMapIntent.SelectSpot(marker.id)) }
+            }
+        }
+
+        state.panel is SpotMapPanel.Water -> {
+            Compass.entries.map { side -> action(stringResource(waterLabel(side))) { onIntent(SpotMapIntent.ChooseWater(side)) } }
+        }
+
+        else -> {
+            emptyList()
+        }
+    }
+
+private fun action(
+    label: String,
+    onAction: () -> Unit,
+): CustomAccessibilityAction =
+    CustomAccessibilityAction(label) {
+        onAction()
+        true
+    }
+
 /**
  * What says the map may be missing or old, and the panel, over the bottom of the map; [modifier] caps their height, and
  * they scroll within it.
@@ -163,6 +262,7 @@ private fun MapWithPanel(
 @Composable
 private fun Bottom(
     state: SpotMapState,
+    camera: MapCamera,
     onIntent: (SpotMapIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -198,7 +298,7 @@ private fun Bottom(
                 onRetry = { onIntent(SpotMapIntent.Refresh) },
             )
         }
-        SpotMapPanelCard(panel = state.panel, onIntent = onIntent)
+        state.panel?.let { SpotMapPanelCard(panel = it, progress = state.progress, camera = camera, onIntent = onIntent) }
     }
 }
 

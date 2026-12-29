@@ -36,8 +36,8 @@ internal fun ComposeUiTest.waitForTag(
 ) = waitUntil(timeoutMillis = timeoutMillis) { onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
 
 /**
- * Adds a spot on the map that is on screen, as a rider does: a long press on the beach, a tap on the water, a name and
- * "Save". The wind of [STEADY_BREEZE] is rideable there.
+ * Adds a spot on the map that is on screen, as a rider does: the map moved until the pin stands on the beach, a tap on the
+ * water, a name and "Save". The wind of [STEADY_BREEZE] is rideable there.
  */
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.addSpotOnMap(
@@ -46,8 +46,10 @@ internal fun ComposeUiTest.addSpotOnMap(
 ) {
     val map = graph.koin.get<SpotMap>() as ScriptedSpotMap
     waitForTag("map")
-    runOnIdle { map.longPress(GeoPoint(54.40, 8.60)) }
+    runOnIdle { map.lookAt(GeoPoint(54.40, 8.60)) }
+    onNodeWithTag("spotmap.here").performScrollTo().performClick()
     runOnIdle { map.tap(GeoPoint(54.40, 8.597)) }
+    onNodeWithTag("spotmap.next").performScrollTo().performClick()
     onNodeWithTag("spotmap.name").performScrollTo().performTextInput(name)
     onNodeWithTag("spotmap.save").performScrollTo().performClick()
 }

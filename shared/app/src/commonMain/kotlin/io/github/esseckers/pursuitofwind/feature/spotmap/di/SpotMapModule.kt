@@ -23,6 +23,7 @@ internal val spotMapModule: Module =
                 showing = showing,
                 settingUp = settingUp,
                 myLocation = get(),
+                clipboard = get(),
             )
         }
     }

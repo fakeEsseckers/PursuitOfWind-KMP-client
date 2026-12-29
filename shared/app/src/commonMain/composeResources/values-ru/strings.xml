@@ -298,12 +298,41 @@
     <string name="spot_map_offline">Карта не загрузилась. Проверь интернет.</string>
     <string name="spot_map_description">Карта спотов</string>
     <string name="spot_map_select">Выбрать %1$s</string>
-    <string name="spot_map_hint">Долгим нажатием отметь пляж, откуда стартуешь, чтобы добавить спот.</string>
-    <string name="spot_map_tap_water">Теперь нажми на воду рядом с точкой — туда, где заходишь в воду. Так приложение поймёт, при каком ветре здесь можно кататься.</string>
-    <string name="spot_map_legend_ride">Ветер с зелёной стороны — можно кататься</string>
-    <string name="spot_map_legend_danger">Ветер с красной стороны дует с берега — опасно</string>
+    <string name="spot_map_title_new">Новый спот</string>
+    <string name="spot_map_tap_water">Нажми на воду там, где заходишь. Так приложение поймёт, при каком ветре здесь можно кататься.</string>
+    <string name="spot_map_legend_ride">Ветер с этой стороны: можно кататься</string>
+    <string name="spot_map_legend_danger">Ветер дует с берега: опасно</string>
+    <!-- Adding a spot in three steps. Step 1: where the rider launches, on the map or by coordinates -->
+    <string name="place_step">Шаг %1$d из %2$d</string>
+    <string name="place_source_map">На карте</string>
+    <string name="place_source_coordinates">По координатам</string>
+    <string name="place_question">Где стартуешь?</string>
+    <string name="place_hint">Двигай карту, пока метка не встанет на твой пляж.</string>
+    <string name="place_zoom_in">Приблизь карту, чтобы увидеть свой пляж.</string>
+    <string name="place_here">Стартую здесь</string>
+    <string name="place_field">Координаты, ссылка или сообщение</string>
+    <string name="action_paste">Вставить</string>
+    <string name="place_found">Точка найдена. Проверь, что она на пляже:</string>
+    <string name="place_adjust">Подвинуть точку на карте</string>
+    <string name="place_formats">Подойдут числа из любых карт (54.6102, 8.3569 или 54°36\'37"N 8°21\'25"E), ссылка, в которой видны координаты, и сообщение из «Поделиться» целиком.</string>
+    <string name="place_link_without_place">В этой короткой ссылке нет координат.</string>
+    <string name="place_not_found">В этом тексте нет координат.</string>
+    <string name="place_nothing_to_paste">Пока ничего не скопировано.</string>
+    <string name="place_help_title">Как достать координаты</string>
+    <string name="place_help_open">Открой ссылку в картах.</string>
+    <string name="place_help_press">Нажми на пляж и подержи.</string>
+    <string name="place_help_copy">Скопируй числа вида 54.6102, 8.3569.</string>
+    <string name="place_help_paste">Вернись сюда и нажми «Вставить».</string>
+    <string name="place_easier_on_map">Проще найти на карте</string>
+    <string name="action_next">Дальше</string>
+    <!-- Step 2: where the water is -->
+    <string name="water_question">Где вода?</string>
+    <!-- Step 3: the name and the drive -->
+    <string name="name_question">Как назовёшь?</string>
+    <string name="name_hint">Название видишь ты и те, кому сам его отправишь.</string>
+    <string name="spot_map_move">Изменить место и воду</string>
+    <string name="spot_map_save_new">Сохранить и узнать, ехать ли</string>
     <string name="spot_map_water_label">вода</string>
-    <string name="spot_map_move_pin">Долгое нажатие переносит точку, нажатие на воду поворачивает стрелку.</string>
     <string name="spot_map_name">Название</string>
     <string name="spot_map_nearby">До спота «%1$s» %2$d м. Это он?</string>
     <string name="spot_map_use_nearby">Да, это «%1$s»</string>

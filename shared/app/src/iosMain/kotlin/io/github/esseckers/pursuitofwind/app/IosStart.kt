@@ -6,7 +6,9 @@ import io.github.esseckers.pursuitofwind.app.language.IosAppLocale
 import io.github.esseckers.pursuitofwind.core.map.MapLibreSpotMap
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.platform.BackgroundRefreshScheduler
+import io.github.esseckers.pursuitofwind.core.platform.ClipboardReader
 import io.github.esseckers.pursuitofwind.core.platform.IosBackgroundRefreshScheduler
+import io.github.esseckers.pursuitofwind.core.platform.IosClipboardReader
 import io.github.esseckers.pursuitofwind.core.platform.IosLinkLauncher
 import io.github.esseckers.pursuitofwind.core.platform.IosLocalNotifier
 import io.github.esseckers.pursuitofwind.core.platform.IosLocationPermission
@@ -36,6 +38,7 @@ fun startPursuitOfWindIos() {
         platform =
             module {
                 single<ShareLauncher> { IosShareLauncher() }
+                single<ClipboardReader> { IosClipboardReader() }
                 single<LinkLauncher> { IosLinkLauncher() }
                 single<AppLocale> { IosAppLocale() }
                 single<SpotMap> { MapLibreSpotMap() }

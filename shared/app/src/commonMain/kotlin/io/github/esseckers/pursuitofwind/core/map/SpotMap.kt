@@ -12,13 +12,14 @@ import io.github.esseckers.pursuitofwind.engine.model.SpotId
  */
 internal interface SpotMap {
     /**
-     * Shows [map]. [onLongPress] and [onTap] get the place the rider pressed; a tap on a spot's marker goes to
-     * [onSpot] instead, unless a spot is being placed ([SpotMapUi.pin]): then every tap is a tap on the map. [covered]
+     * Shows [map]. [onTap] gets the place the rider tapped; a tap on a spot's marker goes to [onSpot] instead while the
+     * spots can be picked ([SpotMapUi.pickable]), otherwise every tap is a tap on the map. [covered]
      * is the part of the map the screen draws over, kept clear for the map's own credits and controls.
+     * The map tells [camera] where it looks as it moves, and goes where the screen sends it with it.
      * The screen's zoom buttons ([MapControls]) stay clear of it and press on [zoom], which the map follows, one
      * level per press; a preview has none. [onBaseMap] says whether the base map (streets, water, names) loaded;
      * without a connection it does not, and nothing shows. The map opens at [SpotMapUi.start], fitting
-     * [MapCameraUi.fit] once it knows its size, and then belongs to the rider: later states do not move it, but a
+     * [MapCameraUi.fit] once it knows its size, and then belongs to the rider and [camera]: later states do not move it, but a
      * new [SpotMapUi.attempt] starts it over. While [SpotMapUi.position] is shown, the map draws the rider's position; while it
      * asks to be [MyPositionUi.centering], the camera goes to the rider once the position is known and [onCentered] says
      * so (`true`), or says there is none (`false`) after a short wait.
@@ -31,7 +32,7 @@ internal interface SpotMap {
         map: SpotMapUi,
         covered: PaddingValues,
         zoom: MapZoom,
-        onLongPress: (GeoPoint) -> Unit,
+        camera: MapCamera,
         onTap: (GeoPoint) -> Unit,
         onSpot: (SpotId) -> Unit,
         onBaseMap: (loaded: Boolean) -> Unit,

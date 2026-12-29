@@ -6,6 +6,7 @@ import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.location.ScriptedPermission
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.platform.BackgroundRefreshScheduler
+import io.github.esseckers.pursuitofwind.core.platform.ClipboardReader
 import io.github.esseckers.pursuitofwind.core.platform.LinkLauncher
 import io.github.esseckers.pursuitofwind.core.platform.LocalNotifier
 import io.github.esseckers.pursuitofwind.core.platform.LocationPermission
@@ -26,7 +27,7 @@ import org.koin.dsl.module
 /**
  * The app's own Koin graph for [Environment.Fake] at [clock], with [STEADY_BREEZE] at every spot of the fake backend: the real
  * data layer (HTTP to the in-app server, in-memory Room, DataStore), so screen tests need no fake repositories. The
- * platform's share sheet is a [RecordingShareLauncher], its locale a [RecordingAppLocale], its map a [ScriptedSpotMap],
+ * platform's share sheet is a [RecordingShareLauncher], its clipboard a [ScriptedClipboard], its locale a [RecordingAppLocale], its map a [ScriptedSpotMap],
  * its notifications a [RecordingLocalNotifier] behind a
  * [RecordingNotificationPermission], its location permission a [ScriptedPermission] (not allowed, and
  * refused when asked), its periodic check a [RecordingBackgroundRefreshScheduler], and the rider is in
@@ -44,6 +45,7 @@ internal fun testGraph(
             module {
                 single { FakePursuitOfWindServer(get(), Seed(weather = STEADY_BREEZE)) }
                 single<ShareLauncher> { RecordingShareLauncher() }
+                single<ClipboardReader> { ScriptedClipboard() }
                 single<LinkLauncher> { RecordingLinkLauncher() }
                 single<AppLocale> { RecordingAppLocale() }
                 single<SpotMap> { ScriptedSpotMap() }

@@ -1,26 +1,41 @@
 package io.github.esseckers.pursuitofwind.feature.spotmap.presentation.viewmodel
 
 import io.github.esseckers.pursuitofwind.core.domain.mapper.GeoMapper
+import io.github.esseckers.pursuitofwind.core.link.readPlace
 import io.github.esseckers.pursuitofwind.core.location.MyLocationReducer
 import io.github.esseckers.pursuitofwind.core.mvi.Reducer
 import io.github.esseckers.pursuitofwind.core.ui.SPOT_DRIVE_STEPS
 import io.github.esseckers.pursuitofwind.core.ui.assumedSpotDrive
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
+import io.github.esseckers.pursuitofwind.engine.model.Bearing
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.mapper.SpotMapStateMapper
+import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.PlaceEntry
+import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.PlaceSource
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotDraft
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapInputs
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapState
+import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotStep
 
 /**
  * Records each result in the state's inputs and computes the map from them.
  *
- * - While a save runs, the spot stays where it was sent: presses, taps, picks and cancel are dropped. The name and the
- *   drive still change, as the fields show them, and a retry after a failure sends them.
- * - While a spot is being placed or changed, a tap on a marker does not throw it away.
+ * - A new spot goes through [SpotStep]s in order, and back again without losing what was said. A spot being changed
+ *   starts at the last one and goes through the others only when the rider moves it.
+ * - Each step hears only its own answers: a tap on the map says where the water is only while that is asked.
+ * - While a save runs, the spot stays as it was sent. The name and the drive still change, as the fields show them, and
+ *   a retry after a failure sends them.
  *
  * An equal map keeps its instance, so typing a name does not draw the map again.
  */
 internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
+    /** A pin put this close to where it was did not move: the map only came back to it. */
+    private const val SAME_PLACE_METERS = 1.0
+
+    private const val COMPASS_POINT_DEG = 45.0
+
+    private val WHITESPACE = Regex("\\s+")
+
     override fun reduce(
         state: SpotMapState,
         result: SpotMapResult,
@@ -31,8 +46,11 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
                 is SpotMapResult.DataChanged -> inputs.withSnapshot(result)
                 SpotMapResult.RefreshStarted -> inputs.copy(refresh = inputs.refresh.started())
                 is SpotMapResult.RefreshFinished -> inputs.copy(refresh = inputs.refresh.finished(result.error))
-                is SpotMapResult.Placing -> if (inputs.saving && !result.editsFields()) inputs else place(inputs, result)
-                is SpotMapResult.Choosing -> if (inputs.saving) inputs else choose(inputs, result)
+                is SpotMapResult.Placing -> if (inputs.step == SpotStep.PLACE && !inputs.browsing) place(inputs, result) else inputs
+                is SpotMapResult.Shoring -> if (inputs.step == SpotStep.WATER) shore(inputs, result) else inputs
+                is SpotMapResult.Describing -> describe(inputs, result)
+                is SpotMapResult.Stepping -> if (inputs.saving || inputs.browsing) inputs else step(inputs, result)
+                is SpotMapResult.Choosing -> if (inputs.browsing) choose(inputs, result) else inputs
                 is SpotMapResult.Saving -> save(inputs, result)
                 is SpotMapResult.BaseMap -> baseMap(inputs, result)
                 is SpotMapResult.Location -> inputs.copy(location = MyLocationReducer.reduce(inputs.location, result.result))
@@ -57,65 +75,147 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
         return if (draft == null && edited != null) next.copy(draft = SpotMapStateMapper.draftOf(edited, version = 1)) else next
     }
 
-    /** The name and the drive, which stay editable while a save runs. */
-    private fun SpotMapResult.Placing.editsFields(): Boolean =
-        this is SpotMapResult.Placing.Renamed || this is SpotMapResult.Placing.DriveChanged
-
     private fun place(
         inputs: SpotMapInputs,
         result: SpotMapResult.Placing,
     ): SpotMapInputs =
         when (result) {
-            is SpotMapResult.Placing.LongPressed -> {
-                val draft = inputs.draft?.copy(pin = result.point) ?: SpotDraft(pin = result.point)
-                inputs.copy(draft = draft, selected = null, nearbyDismissed = false, saveError = null)
+            is SpotMapResult.Placing.SourceChosen -> {
+                inputs.copy(source = result.source)
             }
 
-            is SpotMapResult.Placing.Tapped -> {
-                tap(inputs, result)
+            is SpotMapResult.Placing.Placed -> {
+                inputs.placedAt(result.point).copy(step = SpotStep.WATER)
             }
 
-            is SpotMapResult.Placing.Renamed -> {
+            is SpotMapResult.Placing.Typed -> {
+                inputs.copy(entry = PlaceEntry(result.text, inputs.entry.version, readPlace(result.text)))
+            }
+
+            is SpotMapResult.Placing.Pasted -> {
+                inputs.copy(entry = pasted(inputs.entry, result.text))
+            }
+
+            SpotMapResult.Placing.Adjusted -> {
+                inputs.entry.found?.let { inputs.placedAt(it).copy(source = PlaceSource.MAP) } ?: inputs
+            }
+        }
+
+    /** The field is one line, so a message with several becomes one. An empty clipboard leaves the text as it is. */
+    private fun pasted(
+        entry: PlaceEntry,
+        text: String?,
+    ): PlaceEntry {
+        val line = text?.replace(WHITESPACE, " ")?.trim().orEmpty()
+        return if (line.isEmpty()) entry.copy(nothingToPaste = true) else PlaceEntry(line, entry.version + 1, readPlace(line))
+    }
+
+    /**
+     * Puts the pin at [point]; the water keeps its direction. The camera that was still to go to the rider stays with the
+     * pin, and a spot near the new place is asked about anew.
+     */
+    private fun SpotMapInputs.placedAt(point: GeoPoint): SpotMapInputs {
+        val still = copy(location = location.copy(centering = null, notice = null), saveError = null)
+        val same = draft != null && GeoMapper.distanceMeters(draft.pin, point) < SAME_PLACE_METERS
+        return if (same) still else still.copy(draft = draft?.copy(pin = point) ?: SpotDraft(pin = point), nearbyDismissed = false)
+    }
+
+    private fun shore(
+        inputs: SpotMapInputs,
+        result: SpotMapResult.Shoring,
+    ): SpotMapInputs {
+        // While a nearby spot is offered, the rider answers that first.
+        val asked = SpotMapStateMapper.nearby(inputs) != null
+        return when (result) {
+            is SpotMapResult.Shoring.Tapped -> if (asked) inputs else tapped(inputs, result.point)
+            is SpotMapResult.Shoring.SideChosen -> if (asked) inputs else inputs.withWater(Bearing(result.side.ordinal * COMPASS_POINT_DEG))
+            SpotMapResult.Shoring.AddedHere -> inputs.copy(nearbyDismissed = true)
+        }
+    }
+
+    /** The water lies towards the tap, unless it is too close to the pin to say. */
+    private fun tapped(
+        inputs: SpotMapInputs,
+        point: GeoPoint,
+    ): SpotMapInputs {
+        val pin = inputs.draft?.pin ?: return inputs
+        val farEnough = GeoMapper.distanceMeters(pin, point) >= SpotMapStateMapper.MIN_WATER_METERS
+        return if (farEnough) inputs.withWater(GeoMapper.bearing(pin, point)) else inputs
+    }
+
+    private fun SpotMapInputs.withWater(water: Bearing): SpotMapInputs = copy(draft = draft?.copy(water = water))
+
+    private fun describe(
+        inputs: SpotMapInputs,
+        result: SpotMapResult.Describing,
+    ): SpotMapInputs =
+        when (result) {
+            is SpotMapResult.Describing.Renamed -> {
                 inputs.copy(draft = inputs.draft?.copy(name = result.name))
             }
 
             // From the drive the form shows: for a spot being changed that is the stored one until this first step.
-            is SpotMapResult.Placing.DriveChanged -> {
+            is SpotMapResult.Describing.DriveChanged -> {
                 val drive = SPOT_DRIVE_STEPS.next(inputs.formDrive, result.step)
                 if (inputs.editing != null) inputs.copy(editedDrive = drive) else inputs.copy(driveMinutes = drive, driveChosen = true)
             }
+        }
 
-            SpotMapResult.Placing.AddedHere -> {
-                inputs.copy(nearbyDismissed = true)
+    private fun step(
+        inputs: SpotMapInputs,
+        result: SpotMapResult.Stepping,
+    ): SpotMapInputs =
+        when (result) {
+            SpotMapResult.Stepping.Forward -> {
+                forward(inputs)
             }
 
-            SpotMapResult.Placing.Cancelled -> {
-                cancel(inputs)
+            SpotMapResult.Stepping.Back -> {
+                back(inputs)
+            }
+
+            SpotMapResult.Stepping.MoveStarted -> {
+                if (inputs.step == SpotStep.NAME && inputs.editing != null) {
+                    inputs.copy(step = SpotStep.PLACE, source = PlaceSource.MAP, beforeMove = inputs.draft)
+                } else {
+                    inputs
+                }
             }
         }
 
-    /** With a pin placed, the water lies towards the tap; without one, a tap on the map lets go of the selected spot. */
-    private fun tap(
-        inputs: SpotMapInputs,
-        result: SpotMapResult.Placing.Tapped,
-    ): SpotMapInputs {
-        val draft = inputs.draft ?: return inputs.copy(selected = null)
-        val farEnough = GeoMapper.distanceMeters(draft.pin, result.point) >= SpotMapStateMapper.MIN_WATER_METERS
-        // While a nearby spot is offered, the rider answers that first.
-        val answering = SpotMapStateMapper.nearby(inputs) != null
-        return if (farEnough && !answering) inputs.copy(draft = draft.copy(water = GeoMapper.bearing(draft.pin, result.point))) else inputs
+    /** The next step, once this one has its answer. The place on the map has a button of its own, which says where. */
+    private fun forward(inputs: SpotMapInputs): SpotMapInputs {
+        val found = inputs.entry.found.takeIf { inputs.step == SpotStep.PLACE && inputs.source == PlaceSource.COORDINATES }
+        val shored = inputs.step == SpotStep.WATER && inputs.draft?.water != null && SpotMapStateMapper.nearby(inputs) == null
+        return when {
+            found != null -> inputs.placedAt(found).copy(step = SpotStep.WATER)
+            shored -> inputs.copy(step = SpotStep.NAME)
+            else -> inputs
+        }
     }
 
     /**
-     * Starts over: a new spot's pin goes, and a change started on the map goes back to its spot, selected. The map
-     * opened to change one spot has nothing to go back to; back leaves it.
+     * One step back. A spot being changed goes back to its form as it was before the move, and from the form back to the
+     * spot on the map, if the change started there. Out of the first step leads only the way out of the map.
      */
-    private fun cancel(inputs: SpotMapInputs): SpotMapInputs {
+    private fun back(inputs: SpotMapInputs): SpotMapInputs {
         val editing = inputs.editing
-        return when {
-            inputs.editOnly -> inputs
-            editing != null -> select(inputs.copy(editing = null, editedDrive = null), editing)
-            else -> inputs.copy(draft = null, selected = null, nearbyDismissed = false, saveError = null)
+        return when (inputs.step) {
+            SpotStep.PLACE -> {
+                if (editing != null) inputs.copy(step = SpotStep.NAME, draft = inputs.beforeMove ?: inputs.draft) else inputs
+            }
+
+            SpotStep.WATER -> {
+                inputs.copy(step = SpotStep.PLACE)
+            }
+
+            SpotStep.NAME -> {
+                when {
+                    editing == null -> inputs.copy(step = SpotStep.WATER, saveError = null)
+                    inputs.showing != null -> select(inputs.copy(editing = null, editedDrive = null), editing)
+                    else -> inputs
+                }
+            }
         }
     }
 
@@ -124,20 +224,17 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
         result: SpotMapResult.Choosing,
     ): SpotMapInputs =
         when (result) {
-            // A spot being placed or changed stays: a tap on a marker next to it was meant for the map.
             is SpotMapResult.Choosing.Selected -> {
-                if (inputs.draft != null || inputs.editing != null) inputs else select(inputs, result.spotId)
-            }
-
-            SpotMapResult.Choosing.UsedNearby -> {
-                SpotMapStateMapper.nearby(inputs)?.let { select(inputs, it.id) } ?: inputs
+                select(inputs, result.spotId)
             }
 
             SpotMapResult.Choosing.EditStarted -> {
                 inputs.spot(inputs.selected)?.let {
                     inputs.copy(
                         editing = it.id,
+                        step = SpotStep.NAME,
                         draft = SpotMapStateMapper.draftOf(it, version = 1),
+                        beforeMove = null,
                         selected = null,
                         saveError = null,
                         editedDrive = null,
@@ -146,11 +243,11 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
             }
         }
 
-    /** Selects [spotId], and lets go of what was being placed. */
+    /** Selects [spotId], and lets go of what was being changed. */
     private fun select(
         inputs: SpotMapInputs,
         spotId: SpotId,
-    ): SpotMapInputs = inputs.copy(selected = spotId, draft = null, nearbyDismissed = false, saveError = null)
+    ): SpotMapInputs = inputs.copy(selected = spotId, draft = null, saveError = null)
 
     /** Another attempt clears the failure until it fails again, so the message does not stay over a map that loads. */
     private fun baseMap(

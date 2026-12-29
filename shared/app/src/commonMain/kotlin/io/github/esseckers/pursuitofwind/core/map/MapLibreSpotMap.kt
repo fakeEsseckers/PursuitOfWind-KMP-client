@@ -68,7 +68,7 @@ internal class MapLibreSpotMap(
         map: SpotMapUi,
         covered: PaddingValues,
         zoom: MapZoom,
-        onLongPress: (GeoPoint) -> Unit,
+        camera: MapCamera,
         onTap: (GeoPoint) -> Unit,
         onSpot: (SpotId) -> Unit,
         onBaseMap: (loaded: Boolean) -> Unit,
@@ -79,7 +79,7 @@ internal class MapLibreSpotMap(
         val currentOnSpot by rememberUpdatedState(onSpot)
         val reportBaseMap by rememberUpdatedState(onBaseMap)
         val colors = MapColors.current()
-        val interactions = if (map.preview) MapInteractions.None else rememberInteractions(onLongPress, onTap)
+        val interactions = if (map.preview) MapInteractions.None else rememberInteractions(onTap)
         // Another attempt starts the map over, which loads the base map again.
         key(map.attempt) {
             // The device's own position, read only once the system has let the app (the screen decides: `position.shown`).
@@ -92,7 +92,10 @@ internal class MapLibreSpotMap(
                     SpotLayers(currentMap, colors, currentOnSpot, location)
                 }
             FitOnce(state, map.start.fit)
-            if (!map.preview) ZoomOnSteps(state, zoom)
+            if (!map.preview) {
+                ZoomOnSteps(state, zoom)
+                FollowCamera(state, camera)
+            }
             CenterOnRider(state, location, centering = map.position.centering, byRider = map.position.byRider, onCentered = onCentered)
             val loadState = state.style.loadState
             LaunchedEffect(loadState) {
@@ -124,23 +127,13 @@ internal class MapLibreSpotMap(
     }
 }
 
-/** Long presses and taps on the map; a tap on a marker is the marker's, unless the marker lets it through. */
+/** Taps on the map; a tap on a marker is the marker's, unless the marker lets it through. */
 @Composable
-private fun rememberInteractions(
-    onLongPress: (GeoPoint) -> Unit,
-    onTap: (GeoPoint) -> Unit,
-): MapInteractions {
-    val longPress by rememberUpdatedState(onLongPress)
+private fun rememberInteractions(onTap: (GeoPoint) -> Unit): MapInteractions {
     val tap by rememberUpdatedState(onTap)
     return remember {
         MapInteractions {
             callbacks {
-                longClick {
-                    onEvent { event ->
-                        event.position?.let { longPress(it.toGeoPoint()) }
-                        ClickResult.Consume
-                    }
-                }
                 // After the markers: a tap on one is theirs, a tap anywhere else is the map's.
                 click {
                     onUnhandled { event ->
@@ -233,8 +226,8 @@ private fun SpotLayers(
     }
     // The rider's own position, under the spots so that a spot next to it stays tappable.
     if (map.position.shown) LocationIndicatorLayer(id = "my-position", locationState = location)
-    // While a spot is being placed, a tap on a marker is a tap on the water there.
-    Markers(map.markers, colors, onSpot = if (pin == null) onSpot else null)
+    // While a spot is being placed, a tap on a marker is a tap on the map there.
+    Markers(map.markers, colors, onSpot = if (map.pickable) onSpot else null)
 }
 
 /**
@@ -309,10 +302,10 @@ private fun SpotMarkerUi.properties(): JsonObject = JsonObject(mapOf(ID to JsonP
 private fun points(points: List<Pair<GeoPoint, JsonObject>>): GeoJsonData =
     GeoJsonData.Features(FeatureCollection(points.map { (point, properties) -> Feature(Point(point.toPosition()), properties) }))
 
-private fun GeoPoint.toPosition(): Position = Position(longitude = longitude, latitude = latitude)
+internal fun GeoPoint.toPosition(): Position = Position(longitude = longitude, latitude = latitude)
 
-/** A press on another copy of the world, past the date line, is on this one. */
-private fun Position.toGeoPoint(): GeoPoint = GeoPoint(latitude = latitude, longitude = GeoMapper.normalizeLongitude(longitude))
+/** A place on another copy of the world, past the date line, is on this one. */
+internal fun Position.toGeoPoint(): GeoPoint = GeoPoint(latitude = latitude, longitude = GeoMapper.normalizeLongitude(longitude))
 
 private const val ID = "id"
 private const val NAME = "name"

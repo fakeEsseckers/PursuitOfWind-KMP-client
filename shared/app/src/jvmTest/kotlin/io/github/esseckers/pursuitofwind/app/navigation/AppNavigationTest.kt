@@ -268,7 +268,7 @@ class AppNavigationTest {
         }
 
     @Test
-    fun `on a phone a spot added from the Spots tab shows there and its forecast returns to the tab`() =
+    fun `on a phone a spot added from the Spots tab leads to Today and shows on the tab`() =
         runSkikoComposeUiTest(size = Size(PHONE_WIDTH, PHONE_HEIGHT)) {
             showApp()
             waitForTag("today.header")
@@ -277,9 +277,11 @@ class AppNavigationTest {
             onNodeWithTag("myspots.add").performClick()
             addSpotOnMap(graph, name = "Sand Spit")
 
-            // Back on the tab once the spot is added.
+            // The answer first: that is what the spot was added for.
+            waitForTag("today.header")
+            onNodeWithTag("tab.today").assertIsSelected()
+            onNodeWithTag("tab.spots").performClick()
             waitForTag("myspots.list")
-            onNodeWithTag("tab.spots").assertIsSelected()
             openFromList("spt_0002")
             waitUntil(timeoutMillis = TIMEOUT_MS) { forecastOf("Sand Spit") }
             waitForTag("spot.ready")
@@ -341,6 +343,34 @@ class AppNavigationTest {
             waitUntil(timeoutMillis = TIMEOUT_MS) {
                 onAllNodes(hasTestTag("myspots.card.$mine") and hasAnyDescendant(hasText("North Spit"))).fetchSemanticsNodes().isNotEmpty()
             }
+            onNodeWithTag("tab.spots").assertIsSelected()
+        }
+
+    @Test
+    fun `system back on the map goes back step by step and then leaves it`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH, PHONE_HEIGHT)) {
+            val back = SystemBack()
+            showApp(back)
+            waitForTag("today.header")
+            onNodeWithTag("tab.spots").performClick()
+            waitForTag("myspots.add")
+            onNodeWithTag("myspots.add").performClick()
+            waitForTag("map")
+            val map = graph.koin.get<SpotMap>() as ScriptedSpotMap
+            runOnIdle { map.lookAt(GeoPoint(54.40, 8.60)) }
+            onNodeWithTag("spotmap.here").performScrollTo().performClick()
+            runOnIdle { map.tap(GeoPoint(54.40, 8.597)) }
+            onNodeWithTag("spotmap.next").performScrollTo().performClick()
+            onNodeWithTag("spotmap.name").assertExists()
+
+            runOnIdle { back.input.backCompleted() }
+            onNodeWithTag("spotmap.water").assertExists()
+            // The bar's button does the same.
+            onNodeWithContentDescription("Back").performClick()
+            onNodeWithTag("spotmap.here").assertExists()
+            runOnIdle { back.input.backCompleted() }
+
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("map")).fetchSemanticsNodes().isEmpty() }
             onNodeWithTag("tab.spots").assertIsSelected()
         }
 

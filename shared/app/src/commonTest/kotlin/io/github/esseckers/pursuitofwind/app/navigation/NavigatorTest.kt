@@ -104,15 +104,26 @@ class NavigatorTest {
     }
 
     @Test
-    fun `the map returns to where it was opened once a spot is added or changed`() {
+    fun `an added spot leads to Today with its answer wherever it was added from`() {
+        val fromToday = mutableListOf<NavKey>(Destination.Today, Destination.SpotMap())
+        val fromSpots = mutableListOf<NavKey>(Destination.Today, Destination.Spots, Destination.SpotMap())
+
+        listOf(fromToday, fromSpots).forEach { stack ->
+            Navigator(stack).finishMap(Destination.SpotMap(), added = true)
+            assertEquals(listOf<NavKey>(Destination.Today), stack)
+        }
+    }
+
+    @Test
+    fun `the map returns to where it was opened when no spot was added`() {
         val change = Destination.SpotMap(editing = "spt_0001")
         val fromToday = mutableListOf<NavKey>(Destination.Today, Destination.SpotMap())
         val fromSpots = mutableListOf<NavKey>(Destination.Today, Destination.Spots, change)
         val fromForecast = mutableListOf<NavKey>(Destination.Today, saturday, Destination.SpotMap(showing = "nordstrand-bay"))
 
-        Navigator(fromToday).finishMap(Destination.SpotMap())
-        Navigator(fromSpots).finishMap(change)
-        Navigator(fromForecast).finishMap(Destination.SpotMap(showing = "nordstrand-bay"))
+        Navigator(fromToday).finishMap(Destination.SpotMap(), added = false)
+        Navigator(fromSpots).finishMap(change, added = false)
+        Navigator(fromForecast).finishMap(Destination.SpotMap(showing = "nordstrand-bay"), added = false)
 
         assertEquals(listOf<NavKey>(Destination.Today), fromToday)
         assertEquals(listOf<NavKey>(Destination.Today, Destination.Spots), fromSpots)
@@ -128,7 +139,7 @@ class NavigatorTest {
         listOf(throughOnboarding, startedThere).forEach { stack ->
             val navigator = Navigator(stack)
             assertTrue(navigator.mapEndsSetup)
-            navigator.finishMap(Destination.SpotMap())
+            navigator.finishMap(Destination.SpotMap(), added = false)
             assertEquals(listOf<NavKey>(Destination.Today), stack)
         }
         assertFalse(Navigator(mutableListOf(Destination.Today, Destination.SpotMap())).mapEndsSetup)
@@ -141,8 +152,8 @@ class NavigatorTest {
 
         Navigator(stack).apply {
             open(Destination.SpotMap())
-            finishMap(Destination.SpotMap())
-            finishMap(Destination.SpotMap())
+            finishMap(Destination.SpotMap(), added = false)
+            finishMap(Destination.SpotMap(), added = false)
         }
 
         assertEquals(listOf<NavKey>(Destination.Today, Destination.Spots), stack)

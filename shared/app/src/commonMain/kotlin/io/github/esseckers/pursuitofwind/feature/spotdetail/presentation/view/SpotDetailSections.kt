@@ -1,17 +1,12 @@
 package io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.view
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -24,31 +19,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import io.github.esseckers.pursuitofwind.core.designsystem.component.IconLine
 import io.github.esseckers.pursuitofwind.core.designsystem.component.VerdictBadge
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
-import io.github.esseckers.pursuitofwind.core.map.SpotMap
-import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
-import io.github.esseckers.pursuitofwind.core.map.rememberMapZoom
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.action_route
 import io.github.esseckers.pursuitofwind.core.resources.action_route_description
 import io.github.esseckers.pursuitofwind.core.resources.decimal_separator
 import io.github.esseckers.pursuitofwind.core.resources.details_temperature
 import io.github.esseckers.pursuitofwind.core.resources.details_wind
-import io.github.esseckers.pursuitofwind.core.resources.spot_map_offline
-import io.github.esseckers.pursuitofwind.core.resources.spot_preview_description
-import io.github.esseckers.pursuitofwind.core.resources.spot_preview_open
 import io.github.esseckers.pursuitofwind.core.resources.today_kite
 import io.github.esseckers.pursuitofwind.core.ui.formatKiteSize
 import io.github.esseckers.pursuitofwind.core.ui.reasonLabel
@@ -104,67 +90,6 @@ internal fun HourDetailsLine(
                 modifier = Modifier.testTag("spot.reason"),
             )
         }
-    }
-}
-
-/**
- * A picture of the spot: the base map with its pin and the arrow to its water, [height] tall (the chart's). The whole
- * picture is one button that [onOpen]s the map on this spot; the map itself takes no touches. Without a base map (no
- * connection) a quiet placeholder of the same size covers it, and nothing else on the screen changes.
- */
-@Composable
-internal fun SpotMapPreview(
-    name: String,
-    preview: SpotMapUi,
-    map: SpotMap,
-    baseMapFailed: Boolean,
-    height: Dp,
-    onBaseMap: (loaded: Boolean) -> Unit,
-    onOpen: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val description = stringResource(Res.string.spot_preview_description, name)
-    Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .height(height)
-                .clip(MaterialTheme.shapes.medium),
-    ) {
-        map.Show(
-            map = preview,
-            covered = PaddingValues(),
-            zoom = rememberMapZoom(),
-            onLongPress = {},
-            onTap = {},
-            onSpot = {},
-            onBaseMap = onBaseMap,
-            onCentered = {},
-            modifier = Modifier.fillMaxSize(),
-        )
-        if (baseMapFailed) {
-            Box(
-                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant).testTag("spot.map.offline"),
-                contentAlignment = Alignment.Center,
-            ) {
-                IconLine(
-                    icon = AppIcons.Map,
-                    text = stringResource(Res.string.spot_map_offline),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = Spacing.m),
-                )
-            }
-        }
-        // The click target lies over the map, not under it: a platform map view takes every touch that reaches it. The
-        // map below gets none, and its credits stay visible.
-        Box(
-            modifier =
-                Modifier
-                    .matchParentSize()
-                    .clickable(onClickLabel = stringResource(Res.string.spot_preview_open), role = Role.Button, onClick = onOpen)
-                    .semantics(mergeDescendants = true) { contentDescription = description }
-                    .testTag("spot.map"),
-        )
     }
 }
 

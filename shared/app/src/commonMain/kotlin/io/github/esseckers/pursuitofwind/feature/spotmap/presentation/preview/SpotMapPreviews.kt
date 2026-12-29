@@ -24,7 +24,11 @@ private fun SpotMapLoadingPreview() = SpotMapPreview(SpotMapPreviewData.loading)
 
 @Preview
 @Composable
-private fun SpotMapBrowsingPreview() = SpotMapPreview(SpotMapPreviewData.browsing)
+private fun SpotMapPlacingPreview() = SpotMapPreview(SpotMapPreviewData.placing)
+
+@Preview
+@Composable
+private fun SpotMapPlacingDarkPreview() = SpotMapPreview(SpotMapPreviewData.placing, darkTheme = true)
 
 @Preview
 @Composable
@@ -32,19 +36,19 @@ private fun SpotMapOfflineDarkPreview() = SpotMapPreview(SpotMapPreviewData.offl
 
 @Preview
 @Composable
-private fun SpotMapPinnedPreview() = SpotMapPreview(SpotMapPreviewData.pinned)
+private fun SpotMapTypingPreview() = SpotMapPreview(SpotMapPreviewData.typing)
 
 @Preview
 @Composable
-private fun SpotMapPlacedPreview() = SpotMapPreview(SpotMapPreviewData.placed)
+private fun SpotMapFoundPreview() = SpotMapPreview(SpotMapPreviewData.found)
 
 @Preview
 @Composable
-private fun SpotMapPlacedDarkPreview() = SpotMapPreview(SpotMapPreviewData.placed, darkTheme = true)
+private fun SpotMapFoundDarkPreview() = SpotMapPreview(SpotMapPreviewData.found, darkTheme = true)
 
 @Preview
 @Composable
-private fun SpotMapSaveFailedPreview() = SpotMapPreview(SpotMapPreviewData.saveFailed)
+private fun SpotMapLinkWithoutPlacePreview() = SpotMapPreview(SpotMapPreviewData.linkWithoutPlace)
 
 @Preview
 @Composable
@@ -52,15 +56,39 @@ private fun SpotMapNearbyPreview() = SpotMapPreview(SpotMapPreviewData.nearby)
 
 @Preview
 @Composable
-private fun SpotMapSelectedPreview() = SpotMapPreview(SpotMapPreviewData.selected)
+private fun SpotMapShoringPreview() = SpotMapPreview(SpotMapPreviewData.shoring)
 
 @Preview
 @Composable
-private fun SpotMapShowingPreview() = SpotMapPreview(SpotMapPreviewData.showing)
+private fun SpotMapShoredPreview() = SpotMapPreview(SpotMapPreviewData.shored)
+
+@Preview
+@Composable
+private fun SpotMapShoredDarkPreview() = SpotMapPreview(SpotMapPreviewData.shored, darkTheme = true)
+
+@Preview
+@Composable
+private fun SpotMapNamingPreview() = SpotMapPreview(SpotMapPreviewData.naming)
+
+@Preview
+@Composable
+private fun SpotMapNamedPreview() = SpotMapPreview(SpotMapPreviewData.named)
+
+@Preview
+@Composable
+private fun SpotMapSaveFailedPreview() = SpotMapPreview(SpotMapPreviewData.saveFailed)
 
 @Preview
 @Composable
 private fun SpotMapEditingPreview() = SpotMapPreview(SpotMapPreviewData.editing)
+
+@Preview
+@Composable
+private fun SpotMapMovingPreview() = SpotMapPreview(SpotMapPreviewData.moving)
+
+@Preview
+@Composable
+private fun SpotMapShowingPreview() = SpotMapPreview(SpotMapPreviewData.showing)
 
 @Preview
 @Composable

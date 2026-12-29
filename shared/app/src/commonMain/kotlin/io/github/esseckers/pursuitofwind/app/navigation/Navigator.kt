@@ -87,12 +87,16 @@ internal class Navigator(
     }
 
     /**
-     * Leaves [map] once its work is done: back to where it was opened, or on to Today at the end of onboarding. Does
-     * nothing when it is no longer on top, so finishing twice cannot also close the screen below.
+     * Leaves [map] once its work is done: with a spot [added], on to Today, which has the answer for it; otherwise back to
+     * where it was opened, or on to Today at the end of onboarding. Does nothing when the map is no longer on top, so
+     * finishing twice cannot also close the screen below.
      */
-    fun finishMap(map: Destination.SpotMap) {
+    fun finishMap(
+        map: Destination.SpotMap,
+        added: Boolean,
+    ) {
         if (backStack.lastOrNull() != map) return
-        if (mapEndsSetup) finishSetup() else back()
+        if (added || mapEndsSetup) finishSetup() else back()
     }
 
     /**

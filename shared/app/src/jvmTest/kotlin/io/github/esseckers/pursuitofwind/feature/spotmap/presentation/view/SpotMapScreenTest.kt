@@ -1,8 +1,12 @@
 package io.github.esseckers.pursuitofwind.feature.spotmap.presentation.view
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -10,27 +14,36 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
+import io.github.esseckers.pursuitofwind.core.map.MapCameraUi
 import io.github.esseckers.pursuitofwind.core.map.MyPositionUi
+import io.github.esseckers.pursuitofwind.core.ui.Compass
 import io.github.esseckers.pursuitofwind.core.ui.Step
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
+import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.PlaceSource
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapIntent
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapState
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview.SpotMapPreviewData
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview.SpotMapPreviewData.beach
+import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview.SpotMapPreviewData.dune
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview.SpotMapPreviewData.saltLagoon
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview.SpotMapPreviewData.westOfBeach
 import io.github.esseckers.pursuitofwind.testing.PHONE_DENSITY
@@ -91,52 +104,190 @@ class SpotMapScreenTest {
         }
 
     @Test
-    fun `the map gets the spots and says how to add one`() =
+    fun `a new spot starts with the map under a pin that stands still`() =
         runComposeUiTest {
-            show(SpotMapPreviewData.browsing)
+            show(SpotMapPreviewData.placing)
 
-            onNode(isHeading() and hasText("Add a spot")).assertIsDisplayed()
-            val hint = "Long-press the beach where you launch to add a spot."
-            onNodeWithTag("spotmap.hint").assert(hasAnyDescendant(hasText(hint)))
-            assertEquals(SpotMapPreviewData.browsing.map, map.shown)
+            onNode(isHeading() and hasText("New spot")).assertIsDisplayed()
+            onNode(isHeading() and hasText("Where do you launch?")).assertIsDisplayed()
+            onNodeWithTag("spotmap.progress").assert(hasContentDescription("Step 1 of 3"))
+            onNodeWithTag("spotmap.hint").assert(hasText("Move the map until the pin stands on your beach."))
+            assertEquals(SpotMapPreviewData.placing.map, map.shown)
+            // The tip of the pin stands on the middle of the free part of the map, which is where the camera looks.
+            val shown = onNodeWithTag("map").fetchSemanticsNode().boundsInRoot
+            val panel = onNodeWithTag("spotmap.bottom").fetchSemanticsNode().boundsInRoot
+            val pin = onNodeWithTag("spotmap.pin").fetchSemanticsNode().boundsInRoot
+            assertEquals((shown.top + panel.top) / 2, pin.bottom, 1f)
+            assertEquals(shown.center.x, pin.center.x, 1f)
         }
 
     @Test
-    fun `presses, taps and spots on the map become intents`() =
+    fun `the place under the pin shows as the map moves and is the one that is taken`() =
         runComposeUiTest {
-            show(SpotMapPreviewData.browsing)
+            show(SpotMapPreviewData.placing)
+            onNodeWithTag("spotmap.here").assertIsNotEnabled()
 
+            runOnIdle { map.lookAt(GeoPoint(54.61, 8.35)) }
+            onNodeWithTag("spotmap.coordinates").assert(hasText("54.61, 8.35"))
+            runOnIdle { map.lookAt(beach) }
+            onNodeWithTag("spotmap.coordinates").assert(hasText("54.4, 8.6"))
+            onNodeWithTag("spotmap.here").assert(hasText("I launch here")).assertIsEnabled().performClick()
+
+            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.PlaceHere(beach)), intents)
+        }
+
+    @Test
+    fun `from too far out the rider has to zoom in first`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.placing)
+
+            runOnIdle { map.lookAt(beach, zoom = 6.0) }
+
+            onNodeWithTag("spotmap.hint").assert(hasText("Zoom in until you can see your beach."))
+            onNodeWithTag("spotmap.coordinates").assert(hasText(""))
+            onNodeWithTag("spotmap.here").assertIsNotEnabled()
+        }
+
+    @Test
+    fun `a tap on the map brings that place under the pin`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.placing)
+
+            runOnIdle { map.tap(beach) }
+
+            runOnIdle { assertEquals(listOf(beach), map.moves) }
+            assertEquals(emptyList(), intents)
+        }
+
+    @Test
+    fun `back at the first step the map returns under the pin`() =
+        runComposeUiTest {
+            var state by mutableStateOf(SpotMapPreviewData.shored)
+            setContent {
+                PursuitOfWindTheme(darkTheme = false) { SpotMapScreen(state = state, map = map, onIntent = {}, onBack = {}) }
+            }
+            onNodeWithTag("spotmap.pin").assertDoesNotExist()
+
+            state = SpotMapPreviewData.moving
+
+            onNodeWithTag("spotmap.pin").assertExists()
+            runOnIdle { assertEquals(listOf(dune.location), map.moves) }
+        }
+
+    @Test
+    fun `back from the coordinates the map is where the rider had moved it`() =
+        runComposeUiTest {
+            var state by mutableStateOf(SpotMapPreviewData.placing)
+            setContent {
+                PursuitOfWindTheme(darkTheme = false) { SpotMapScreen(state = state, map = map, onIntent = {}, onBack = {}) }
+            }
+            runOnIdle { map.lookAt(westOfBeach, zoom = 9.0) }
+            // The start of a map that is on screen stays: only the rider and the camera move it.
+            runOnIdle { assertEquals(SpotMapPreviewData.placing.map?.start, map.shown?.start) }
+
+            state = SpotMapPreviewData.typing
+            onNodeWithTag("map").assertDoesNotExist()
+            state = SpotMapPreviewData.placing
+
+            runOnIdle { assertEquals(MapCameraUi(westOfBeach, 9.0), map.shown?.start) }
+        }
+
+    @Test
+    fun `the two ways to say the place are one choice`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.placing)
+
+            onNode(hasText("On the map") and isSelectable()).assertIsSelected()
+            onNode(hasText("By coordinates") and isSelectable()).assertIsNotSelected().performClick()
+
+            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.ChooseSource(PlaceSource.COORDINATES)), intents)
+        }
+
+    @Test
+    fun `the coordinates are typed or pasted on a page without the big map`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.typing)
+
+            onNodeWithTag("map").assertDoesNotExist()
+            onNode(isHeading() and hasText("Where do you launch?")).assertIsDisplayed()
+            onNodeWithTag("spotmap.progress").assert(hasContentDescription("Step 1 of 3"))
+            onNodeWithTag("spotmap.next").assertIsNotEnabled()
+            onNodeWithTag("spotmap.formats").assertExists()
+            onNodeWithTag("spotmap.place").performTextInput("54.4")
+            onNodeWithTag("spotmap.paste").assert(hasText("Paste")).performClick()
+
+            assertEquals(listOf(SpotMapIntent.TypePlace("54.4"), SpotMapIntent.PastePlace), intents)
+        }
+
+    @Test
+    fun `the place that was found shows on a map of its own and leads on`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.found)
+
+            onNodeWithTag("spotmap.found").assert(hasAnyDescendant(hasText("Found it. Check that it is on the beach:")))
+            onNodeWithTag("spotmap.coordinates").assert(hasText("54.4, 8.6"))
             runOnIdle {
-                map.longPress(beach)
-                map.tap(westOfBeach)
-                map.tapSpot(saltLagoon.id)
+                assertEquals(beach, map.preview?.pin)
+                assertEquals(MapCameraUi(beach, MapCameraUi.SPOT_ZOOM), map.preview?.start)
+            }
+            onNodeWithTag("spotmap.preview").performScrollTo().performClick()
+            onNodeWithTag("spotmap.adjust").performScrollTo().performClick()
+            onNodeWithTag("spotmap.next").assertIsEnabled().performClick()
+
+            assertEquals(listOf(SpotMapIntent.AdjustOnMap, SpotMapIntent.AdjustOnMap, SpotMapIntent.Next), intents)
+        }
+
+    @Test
+    fun `a link that says nothing about its place gets the way to the numbers`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.linkWithoutPlace)
+
+            onNodeWithText("This short link has no coordinates in it.", useUnmergedTree = true).assertExists()
+            onNodeWithTag("spotmap.help").assert(hasAnyDescendant(isHeading() and hasText("How to get the coordinates")))
+            onNodeWithTag("spotmap.next").assertIsNotEnabled()
+            onNodeWithTag("spotmap.onMap").performScrollTo().performClick()
+
+            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.ChooseSource(PlaceSource.MAP)), intents)
+        }
+
+    @Test
+    fun `screen readers hear a map of the spots and pick one from it`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.showing)
+
+            val actions = mapActions()
+            assertEquals(listOf("Select Dune Point", "Select Nordstrand Bay", "Select Salt Lagoon"), actions.map { it.label })
+            runOnIdle {
+                actions.last().action()
+                map.tapSpot(dune.id)
             }
 
-            assertEquals(
-                listOf(SpotMapIntent.LongPress(beach), SpotMapIntent.Tap(westOfBeach), SpotMapIntent.SelectSpot(saltLagoon.id)),
-                intents,
-            )
+            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.SelectSpot(saltLagoon.id), SpotMapIntent.SelectSpot(dune.id)), intents)
         }
 
     @Test
-    fun `screen readers hear the map and pick its spots from it`() =
+    fun `screen readers can say which way the water is`() =
         runComposeUiTest {
-            show(SpotMapPreviewData.browsing)
+            show(SpotMapPreviewData.shoring)
 
-            val actions =
-                onNodeWithTag(
-                    "map",
-                ).assert(hasContentDescription("Map of spots")).fetchSemanticsNode().config[SemanticsActions.CustomActions]
-            assertEquals(listOf("Select Dune Point", "Select Nordstrand Bay", "Select Salt Lagoon"), actions.map { it.label })
-            runOnIdle { actions.last().action() }
+            val actions = mapActions()
+            assertEquals(Compass.entries.size, actions.size)
+            assertEquals("Water to the west", actions[Compass.W.ordinal].label)
+            runOnIdle { actions[Compass.W.ordinal].action() }
 
-            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.SelectSpot(saltLagoon.id)), intents)
+            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.ChooseWater(Compass.W)), intents)
         }
+
+    private fun ComposeUiTest.mapActions(): List<CustomAccessibilityAction> =
+        onNodeWithTag("map")
+            .assert(hasContentDescription("Map of spots"))
+            .fetchSemanticsNode()
+            .config[SemanticsActions.CustomActions]
 
     @Test
     fun `the map keeps its credits clear of the panel`() =
         runComposeUiTest {
-            show(SpotMapPreviewData.placed)
+            show(SpotMapPreviewData.shored)
 
             val panel = onNodeWithTag("spotmap.bottom").fetchSemanticsNode().size.height
             val covered = runOnIdle { map.covered?.calculateBottomPadding() }
@@ -144,35 +295,57 @@ class SpotMapScreenTest {
         }
 
     @Test
-    fun `a pin asks for the water and cannot be saved yet`() =
+    fun `the second step asks where the water is`() =
         runComposeUiTest {
-            show(SpotMapPreviewData.pinned)
+            show(SpotMapPreviewData.shoring)
 
-            onNodeWithTag(
-                "spotmap.water",
-            ).assert(
-                hasAnyDescendant(
-                    hasText("Now tap the water next to the pin, where you go in. That tells the app which winds are safe to ride here."),
-                ),
-            )
-            onNodeWithTag("spotmap.save").performScrollTo().assertIsNotEnabled()
-            onNodeWithTag("spotmap.cancel").performScrollTo().performClick()
+            onNodeWithTag("spotmap.progress").assert(hasContentDescription("Step 2 of 3"))
+            onNode(isHeading() and hasText("Where is the water?")).assertIsDisplayed()
+            onNodeWithTag("spotmap.source").assertDoesNotExist()
+            onNodeWithTag("spotmap.zoomIn").assertDoesNotExist()
+            onNodeWithTag("spotmap.next").performScrollTo().assertIsNotEnabled()
+            runOnIdle { map.tap(westOfBeach) }
 
-            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.Cancel), intents)
+            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.TapWater(westOfBeach)), intents)
         }
 
     @Test
-    fun `a placed spot says where its water is and saves with its drive`() =
+    fun `the water says which winds are good and leads on`() =
         runComposeUiTest {
-            show(SpotMapPreviewData.placed)
+            show(SpotMapPreviewData.shored)
 
             onNodeWithTag("spotmap.water").assert(hasAnyDescendant(hasText("Water to the west")))
-            onNodeWithTag("spotmap.legend").assert(hasAnyDescendant(hasText("Wind from the green side: you can ride")))
+            onNodeWithTag("spotmap.legend").assert(hasAnyDescendant(hasText("Wind from this side: you can ride")))
+            onNodeWithTag("spotmap.next").performScrollTo().assertIsEnabled().performClick()
+
+            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.Next), intents)
+        }
+
+    @Test
+    fun `the last step takes the name and the drive and saves`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.named)
+
+            onNodeWithTag("spotmap.progress").assert(hasContentDescription("Step 3 of 3"))
+            onNode(isHeading() and hasText("What do you call it?")).assertExists()
+            onNodeWithTag("spotmap.move").assertDoesNotExist()
             onNodeWithTag("spotmap.drive").performScrollTo().assert(hasAnyDescendant(hasText("1 h")))
             onNodeWithContentDescription("Longer drive to Sand Spit").performClick()
-            onNodeWithTag("spotmap.save").performScrollTo().assertIsEnabled().performClick()
+            onNodeWithTag("spotmap.save")
+                .performScrollTo()
+                .assert(hasText("Save and see if it’s worth going"))
+                .assertIsEnabled()
+                .performClick()
 
             assertEquals(listOf(SpotMapIntent.ChangeDrive(Step.UP), SpotMapIntent.Save), intents)
+        }
+
+    @Test
+    fun `without a name there is nothing to save`() =
+        runComposeUiTest {
+            show(SpotMapPreviewData.naming)
+
+            onNodeWithTag("spotmap.save").performScrollTo().assertIsNotEnabled()
         }
 
     @Test
@@ -208,18 +381,19 @@ class SpotMapScreenTest {
         }
 
     @Test
-    fun `a spot being changed has its drive and no cancel`() =
+    fun `a spot being changed has its name and drive and can be moved`() =
         runComposeUiTest {
             show(SpotMapPreviewData.editing)
 
             onNode(isHeading() and hasText("Change the spot")).assertIsDisplayed()
-            onNodeWithTag("spotmap.water").assert(hasAnyDescendant(hasText("Water to the northwest")))
+            onNodeWithTag("spotmap.progress").assertDoesNotExist()
+            onNodeWithTag("spotmap.name").assert(hasText("Dune Point"))
             onNodeWithTag("spotmap.drive").performScrollTo().assert(hasAnyDescendant(hasText("1 h")))
-            onNodeWithContentDescription("Longer drive to Dune Point").performClick()
             onNodeWithContentDescription("Shorter drive to Dune Point").performClick()
-            onNodeWithTag("spotmap.cancel").assertDoesNotExist()
+            onNodeWithTag("spotmap.move").performScrollTo().assert(hasText("Change the place and the water")).performClick()
+            onNodeWithTag("spotmap.save").performScrollTo().assert(hasText("Save"))
 
-            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.ChangeDrive(Step.UP), SpotMapIntent.ChangeDrive(Step.DOWN)), intents)
+            assertEquals(listOf(SpotMapIntent.ChangeDrive(Step.DOWN), SpotMapIntent.MovePlace), intents)
         }
 
     @Test
@@ -245,30 +419,12 @@ class SpotMapScreenTest {
         }
 
     @Test
-    fun `the save button stands clear of what is above it`() =
-        runComposeUiTest {
-            show(SpotMapPreviewData.editing)
-
-            val above =
-                listOf("spotmap.name", "spotmap.drive", "spotmap.error").mapNotNull { tag ->
-                    onAllNodes(hasTestTag(tag))
-                        .fetchSemanticsNodes()
-                        .firstOrNull()
-                        ?.boundsInRoot
-                        ?.bottom
-                }
-            val save = onNodeWithTag("spotmap.save").fetchSemanticsNode().boundsInRoot
-            val gap = with(density) { (save.top - above.max()).toDp() }
-
-            assertTrue(gap >= 15.9.dp, "The save button is $gap below the form")
-        }
-
-    @Test
     fun `the bar has a way back and no refresh button`() =
         runComposeUiTest {
-            show(SpotMapPreviewData.browsing)
+            show(SpotMapPreviewData.placing)
 
-            onNodeWithContentDescription("Back").assertExists()
+            onNodeWithContentDescription("Back").performClick()
+            assertEquals(1, backs)
             onNodeWithContentDescription("Refresh").assertDoesNotExist()
         }
 
@@ -276,9 +432,11 @@ class SpotMapScreenTest {
     fun `russian speakers get the map in russian`() =
         runComposeUiTest {
             Locale.setDefault(Locale.forLanguageTag("ru"))
-            show(SpotMapPreviewData.placed)
+            show(SpotMapPreviewData.shored)
 
-            onNode(isHeading() and hasText("Добавить спот")).assertIsDisplayed()
+            onNode(isHeading() and hasText("Новый спот")).assertIsDisplayed()
+            onNode(isHeading() and hasText("Где вода?")).assertIsDisplayed()
+            onNodeWithTag("spotmap.progress").assert(hasContentDescription("Шаг 2 из 3"))
             onNodeWithTag("spotmap.water").assert(hasAnyDescendant(hasText("Вода на западе")))
         }
 
@@ -290,42 +448,52 @@ class SpotMapScreenTest {
             val panel = onNodeWithTag("spotmap.bottom").fetchSemanticsNode().boundsInRoot
             val screen = onNodeWithTag("map").fetchSemanticsNode().boundsInRoot
             assertTrue(panel.height <= screen.height * 0.6f + 1f, "panel $panel on map $screen")
-            val checked = mutableSetOf<String>()
-            val cutOff = mutableSetOf<String>()
-            // The panel scrolls, so bring each part in before measuring its text.
-            listOf("spotmap.water", "spotmap.name", "spotmap.drive", "spotmap.error", "spotmap.cancel").forEach { tag ->
-                onNodeWithTag(tag).performScrollTo()
-                val fit = checkTexts()
-                checked += fit.checked
-                cutOff += fit.cutOff
-            }
-
-            assertTrue("Cancel" in checked, "The end of the panel was never measured: $checked")
-            assertEquals(emptySet(), cutOff)
+            assertReadable(
+                listOf("spotmap.question", "spotmap.name", "spotmap.drive", "spotmap.error", "spotmap.save"),
+                last = "Save and see if it’s worth going",
+            )
         }
 
     @Test
-    fun `the form that changes a spot with its drive is not cut off at twice the font size`() =
-        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
-            show(SpotMapPreviewData.editing, fontScale = 2f)
+    fun `no step cuts its text off at twice the font size`() {
+        val steps =
+            mapOf(
+                SpotMapPreviewData.placing to (listOf("spotmap.question", "spotmap.hint", "spotmap.here") to "I launch here"),
+                SpotMapPreviewData.shored to (listOf("spotmap.question", "spotmap.legend", "spotmap.next") to "Next"),
+                SpotMapPreviewData.editing to (listOf("spotmap.name", "spotmap.drive", "spotmap.save") to "Drive from home"),
+                SpotMapPreviewData.found to (listOf("spotmap.question", "spotmap.paste", "spotmap.formats") to "Paste"),
+                SpotMapPreviewData.linkWithoutPlace to (listOf("spotmap.help", "spotmap.onMap") to "It’s easier to find on the map"),
+            )
+        for ((state, parts) in steps) {
+            runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+                show(state, fontScale = 2f)
 
-            val checked = mutableSetOf<String>()
-            val cutOff = mutableSetOf<String>()
-            listOf("spotmap.water", "spotmap.name", "spotmap.drive", "spotmap.save").forEach { tag ->
-                onNodeWithTag(tag).performScrollTo()
-                val fit = checkTexts()
-                checked += fit.checked
-                cutOff += fit.cutOff
+                assertReadable(parts.first, last = parts.second)
             }
-
-            assertTrue("Drive from home" in checked, "The drive was never measured: $checked")
-            assertEquals(emptySet(), cutOff)
         }
+    }
+
+    /** Brings each part in ([tags]), since they scroll, and measures its text; [last] is one that has to have been measured. */
+    private fun ComposeUiTest.assertReadable(
+        tags: List<String>,
+        last: String,
+    ) {
+        val checked = mutableSetOf<String>()
+        val cutOff = mutableSetOf<String>()
+        tags.forEach { tag ->
+            onNodeWithTag(tag).performScrollTo()
+            val fit = checkTexts()
+            checked += fit.checked
+            cutOff += fit.cutOff
+        }
+        assertTrue(last in checked, "$last was never measured: $checked")
+        assertEquals(emptySet(), cutOff)
+    }
 
     @Test
     fun `the map has the apps own zoom buttons and my location under them in one column`() =
         runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
-            show(SpotMapPreviewData.browsing)
+            show(SpotMapPreviewData.placing)
 
             val controls = mapControls("spotmap")
             onNodeWithTag("spotmap.zoomIn").assert(hasContentDescription("Zoom in"))
@@ -339,7 +507,7 @@ class SpotMapScreenTest {
     @Test
     fun `zoom in and zoom out ask the map for one level each and my location is still the riders call`() =
         runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
-            show(SpotMapPreviewData.browsing)
+            show(SpotMapPreviewData.placing)
 
             assertZoomButtonsAskTheMap("spotmap", map)
             assertEquals(emptyList(), intents)
@@ -352,7 +520,7 @@ class SpotMapScreenTest {
     fun `russian speakers get the zoom buttons in russian`() =
         runComposeUiTest {
             Locale.setDefault(Locale.forLanguageTag("ru"))
-            show(SpotMapPreviewData.browsing)
+            show(SpotMapPreviewData.placing)
 
             onNodeWithTag("spotmap.zoomIn").assert(hasContentDescription("Приблизить"))
             onNodeWithTag("spotmap.zoomOut").assert(hasContentDescription("Отдалить"))
@@ -361,7 +529,7 @@ class SpotMapScreenTest {
     @Test
     fun `the map draws the position and goes to the rider only while the state says so`() =
         runComposeUiTest {
-            show(SpotMapPreviewData.browsing)
+            show(SpotMapPreviewData.placing)
             assertEquals(MyPositionUi(shown = false, centering = false), map.shown?.position)
 
             show(SpotMapPreviewData.locating)
@@ -416,7 +584,7 @@ class SpotMapScreenTest {
     @Test
     fun `without a notice about the position the map shows none`() =
         runComposeUiTest {
-            show(SpotMapPreviewData.browsing)
+            show(SpotMapPreviewData.placing)
 
             onNodeWithTag("spotmap.myLocation.notice").assertDoesNotExist()
         }

@@ -1,20 +1,48 @@
 package io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model
 
 import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
+import io.github.esseckers.pursuitofwind.core.ui.Compass
 import io.github.esseckers.pursuitofwind.core.ui.Step
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 
 /** What the rider can ask of the map of spots. */
 internal sealed interface SpotMapIntent {
-    /** A long press on the map: put a new spot's pin here, or move the pin of the spot being placed. */
-    data class LongPress(
+    /** Say where the spot is another way: on the map, or by coordinates. */
+    data class ChooseSource(
+        val source: PlaceSource,
+    ) : SpotMapIntent
+
+    /** "I launch here": [point] is the place under the pin. */
+    data class PlaceHere(
         val point: GeoPoint,
     ) : SpotMapIntent
 
-    /** A tap on the map: with a pin placed, the water lies this way from it; without one, nothing is selected any more. */
-    data class Tap(
+    /** The text typed to read the place from. */
+    data class TypePlace(
+        val text: String,
+    ) : SpotMapIntent
+
+    /** Read the place from what the rider copied. */
+    data object PastePlace : SpotMapIntent
+
+    /** Go to the place found in the text and set the pin by hand. */
+    data object AdjustOnMap : SpotMapIntent
+
+    /** On to the next step, once this one has its answer: the place found, or the water. */
+    data object Next : SpotMapIntent
+
+    /** One step back; the first one is left by leaving the map ([SpotMapState.canGoBack]). */
+    data object Back : SpotMapIntent
+
+    /** A tap on the map while the water is asked for: it lies this way from the pin. */
+    data class TapWater(
         val point: GeoPoint,
+    ) : SpotMapIntent
+
+    /** The water lies to the [side] of the pin, for a rider who does not see the map. */
+    data class ChooseWater(
+        val side: Compass,
     ) : SpotMapIntent
 
     /** A tap on [spotId]'s marker: select it, unless a spot is being placed. */
@@ -35,17 +63,17 @@ internal sealed interface SpotMapIntent {
     /** A spot already near the pin is not the one: add a new spot here after all. */
     data object AddHere : SpotMapIntent
 
-    /** The spot near the pin is the one: select it instead of adding a new one. */
+    /** The spot near the pin is the one: there is nothing to add. */
     data object UseNearby : SpotMapIntent
 
     /** Change the selected spot. */
     data object EditSelected : SpotMapIntent
 
+    /** Say again where the spot being changed is, and where its water is. */
+    data object MovePlace : SpotMapIntent
+
     /** Save the spot being placed or changed. */
     data object Save : SpotMapIntent
-
-    /** Drop the pin or the selection and start over; a change started on the map goes back to its spot. */
-    data object Cancel : SpotMapIntent
 
     /** Fetch the spots again after a fetch that failed; also loads the base map again if it did not load. */
     data object Refresh : SpotMapIntent

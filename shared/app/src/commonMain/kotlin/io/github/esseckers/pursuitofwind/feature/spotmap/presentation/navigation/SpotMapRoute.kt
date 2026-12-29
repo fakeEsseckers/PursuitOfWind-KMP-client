@@ -5,6 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.esseckers.pursuitofwind.core.CollectEffects
 import io.github.esseckers.pursuitofwind.core.location.MyLocationIntent
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
@@ -20,13 +23,16 @@ import org.koin.core.parameter.parametersOf
 /**
  * Connects [SpotMapScreen] to its [SpotMapViewModel] and to the platform's [map]. Opened on [editing], it changes that
  * spot; opened on [showing], it shows that spot, chosen. [settingUp] when it is the last step of
- * setting up. [onFinished] runs once there is nothing left to do here: a spot was added or changed. No layout here.
+ * setting up. [onAdded] runs once a new spot is saved, [onFinished] once there is nothing left to do here otherwise: a
+ * spot was changed, or the rider has it already. Back, the system's or the bar's, goes one step back while there is one,
+ * and leaves the map ([onBack]) from the first. No layout here.
  */
 @Composable
 internal fun SpotMapRoute(
     editing: SpotId?,
     showing: SpotId?,
     settingUp: Boolean,
+    onAdded: () -> Unit,
     onFinished: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -41,8 +47,21 @@ internal fun SpotMapRoute(
     }
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
+            SpotMapEffect.Added -> onAdded()
             SpotMapEffect.Finished -> onFinished()
         }
     }
-    SpotMapScreen(state = state, map = map, onIntent = viewModel::onIntent, onBack = onBack, modifier = modifier)
+    val stepBack = { viewModel.onIntent(SpotMapIntent.Back) }
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = state.canGoBack,
+        onBackCompleted = stepBack,
+    )
+    SpotMapScreen(
+        state = state,
+        map = map,
+        onIntent = viewModel::onIntent,
+        onBack = if (state.canGoBack) stepBack else onBack,
+        modifier = modifier,
+    )
 }

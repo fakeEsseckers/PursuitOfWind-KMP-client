@@ -1,11 +1,13 @@
 package io.github.esseckers.pursuitofwind.feature.spotmap.presentation.viewmodel
 
 import io.github.esseckers.pursuitofwind.core.location.MyLocationResult
+import io.github.esseckers.pursuitofwind.core.ui.Compass
 import io.github.esseckers.pursuitofwind.core.ui.Step
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotmap.domain.entity.SpotMapSnapshotEntity
+import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.PlaceSource
 
 /** What happened on the map of spots, for [SpotMapReducer]. */
 internal sealed interface SpotMapResult {
@@ -33,27 +35,59 @@ internal sealed interface SpotMapResult {
         data object Retried : BaseMap
     }
 
-    /** The rider places a spot: the pin, its water, its name, its drive. */
+    /** The rider says where the spot is. */
     sealed interface Placing : SpotMapResult {
-        data class LongPressed(
+        data class SourceChosen(
+            val source: PlaceSource,
+        ) : Placing
+
+        data class Placed(
             val point: GeoPoint,
         ) : Placing
 
+        data class Typed(
+            val text: String,
+        ) : Placing
+
+        /** What was copied; null when there is nothing. */
+        data class Pasted(
+            val text: String?,
+        ) : Placing
+
+        data object Adjusted : Placing
+    }
+
+    /** The rider says where the water is, and whether the spot is new after all. */
+    sealed interface Shoring : SpotMapResult {
         data class Tapped(
             val point: GeoPoint,
-        ) : Placing
+        ) : Shoring
 
+        data class SideChosen(
+            val side: Compass,
+        ) : Shoring
+
+        data object AddedHere : Shoring
+    }
+
+    /** The rider fills in the rest. These change while a save runs, too. */
+    sealed interface Describing : SpotMapResult {
         data class Renamed(
             val name: String,
-        ) : Placing
+        ) : Describing
 
         data class DriveChanged(
             val step: Step,
-        ) : Placing
+        ) : Describing
+    }
 
-        data object AddedHere : Placing
+    /** The rider goes between the steps. */
+    sealed interface Stepping : SpotMapResult {
+        data object Forward : Stepping
 
-        data object Cancelled : Placing
+        data object Back : Stepping
+
+        data object MoveStarted : Stepping
     }
 
     /** The rider picks one of their spots, or starts to change it. */
@@ -61,8 +95,6 @@ internal sealed interface SpotMapResult {
         data class Selected(
             val spotId: SpotId,
         ) : Choosing
-
-        data object UsedNearby : Choosing
 
         data object EditStarted : Choosing
     }
