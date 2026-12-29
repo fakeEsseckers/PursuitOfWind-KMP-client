@@ -8,6 +8,12 @@ internal sealed interface ProfileIntent {
         val edit: ProfileEdit,
     ) : ProfileIntent
 
+    /**
+     * The rider is setting up: look for a profile the server already has for this device. A phone that had the app before
+     * is known there (ADR 0017), and an empty form would replace what was saved, also the fields it does not show.
+     */
+    data object FindSaved : ProfileIntent
+
     /** Check the form and save it; with nothing changed, only confirm. */
     data object Save : ProfileIntent
 

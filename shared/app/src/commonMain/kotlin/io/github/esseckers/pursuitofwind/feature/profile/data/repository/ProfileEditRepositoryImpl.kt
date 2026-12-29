@@ -55,6 +55,8 @@ internal class ProfileEditRepositoryImpl(
                 emit(false)
             }.distinctUntilChanged()
 
+    override suspend fun refresh(): Outcome<Unit> = profiles.refresh()
+
     override suspend fun save(profile: Profile): Outcome<Profile> =
         when (val outcome = profiles.save(profile)) {
             is Outcome.Success -> Outcome.Success(outcome.value.copy(rentalKites = false))

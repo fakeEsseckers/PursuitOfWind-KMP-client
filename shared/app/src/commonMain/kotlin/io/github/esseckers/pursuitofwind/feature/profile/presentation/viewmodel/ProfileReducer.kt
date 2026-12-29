@@ -77,9 +77,12 @@ internal object ProfileReducer : Reducer<ProfileState, ProfileResult> {
         return next.derived()
     }
 
-    /** The first saved profile fills the form; later ones only update what the form is compared with. */
+    /**
+     * The first saved profile fills the form; later ones only update what the form is compared with. A form that is still
+     * empty is not in the way of the first one, however late that comes from the server.
+     */
     private fun ProfileState.loaded(profile: Profile?): ProfileState {
-        val fill = !inputs.loaded
+        val fill = !inputs.loaded || (inputs.saved == null && profile != null && form == ProfileForm())
         return copy(
             loading = false,
             form = if (fill) profile?.let(ProfileFormMapper::formOf) ?: ProfileForm() else form,

@@ -2,6 +2,7 @@ package io.github.esseckers.pursuitofwind.feature.profile.presentation.navigatio
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,6 +58,7 @@ internal fun ProfileRoute(
             onPauseOrDispose { check.cancel() }
         }
     }
+    LaunchedEffect(viewModel, mode) { if (mode == ProfileMode.SET_UP) viewModel.onIntent(ProfileIntent.FindSaved) }
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
             ProfileEffect.Saved -> {

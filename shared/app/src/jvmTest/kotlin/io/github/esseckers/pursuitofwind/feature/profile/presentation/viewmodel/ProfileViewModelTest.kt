@@ -30,15 +30,19 @@ import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.Prof
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.alex
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
+import io.github.esseckers.pursuitofwind.testing.HeldRequests
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.testGraph
 import io.github.esseckers.pursuitofwind.testing.useMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.value
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.http.HttpMethod
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.koin.core.Koin
+import org.koin.dsl.module
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -53,7 +57,9 @@ import kotlin.time.Duration.Companion.seconds
 class ProfileViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val clock = ControllableClock(at(SATURDAY, 8))
-    private val koin: Koin = testGraph(clock).koin
+    private val reads = HeldRequests { it.method == HttpMethod.Get && it.url.encodedPath == "/v1/me/profile" }
+    private val koin: Koin =
+        testGraph(clock, module { single<HttpClientEngine> { reads.engine(get<FakePursuitOfWindServer>()) } }).koin
     private val server get() = koin.get<FakePursuitOfWindServer>()
     private val profiles get() = koin.get<ProfileRepository>()
     private val alerts get() = koin.get<WindowAlertsRepository>()
@@ -104,6 +110,39 @@ class ProfileViewModelTest {
             assertEquals(listOf(8.0), stored?.rider?.quiverM2)
             assertEquals(WindUnit.METERS_PER_SECOND, stored?.windUnit)
             assertEquals(RidingHours(8, 22), stored?.rider?.ridingHours)
+        }
+
+    @Test
+    fun `a rider the server knows from before the reinstall finds the profile in the form`() =
+        runTest(dispatcher) {
+            reads.answered = SAVED_BEFORE
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                assertEquals(ProfileForm(), awaitState { !it.loading }.form)
+                viewModel.onIntent(ProfileIntent.FindSaved)
+                val found = awaitState { it.form.weightKg == "62.5" }
+                assertEquals(setOf(6.0, 8.0, 10.0), found.form.kitesM2)
+                // The fields that setting up does not show, too: nothing the rider chose is replaced by a default.
+                assertEquals(240, found.form.maxDriveMinutes)
+                assertFalse(found.hasChanges)
+                viewModel.onIntent(ProfileIntent.FindSaved)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(1, reads.sent)
+        }
+
+    @Test
+    fun `a profile that is found late leaves alone what the rider has typed`() =
+        runTest(dispatcher) {
+            reads.answered = SAVED_BEFORE
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { !it.loading }
+                viewModel.edit(ProfileEdit.Weight("78"))
+                viewModel.onIntent(ProfileIntent.FindSaved)
+                assertEquals("78", awaitState { it.inputs.saved != null }.form.weightKg)
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 
     @Test
@@ -420,6 +459,11 @@ class ProfileViewModelTest {
     }
 
     private companion object {
+        /** The second example of `RiderProfile` in the contract. */
+        const val SAVED_BEFORE =
+            """{"weightKg":62.5,"level":"ADVANCED","quiverM2":[6,8,10],"minWindMps":6.2,"maxWindMps":17.5,"minSessionMinutes":90,""" +
+                """"maxDriveMinutes":240,"ridingFromHour":7,"ridingToHour":22,"windUnit":"METERS_PER_SECOND"}"""
+
         /** Room, DataStore and the HTTP engine run on real threads here; leave room for a cold JVM on CI. */
         val TURBINE_TIMEOUT = 10.seconds
     }

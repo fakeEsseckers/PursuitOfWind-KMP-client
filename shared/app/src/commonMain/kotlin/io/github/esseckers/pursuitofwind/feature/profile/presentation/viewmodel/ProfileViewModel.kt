@@ -29,29 +29,58 @@ import kotlinx.coroutines.launch
 internal class ProfileViewModel(
     private val repository: ProfileEditRepository,
 ) : MviViewModel<ProfileState, ProfileIntent, ProfileResult, ProfileEffect>(ProfileState(), ProfileReducer) {
+    /** The search for a saved profile runs once, however often the screen is made anew. */
+    private var searched = false
+
     override fun onIntent(intent: ProfileIntent) {
         when (intent) {
-            is ProfileIntent.Edit -> dispatchResult(ProfileResult.Edited(intent.edit))
+            // In silence: a rider without a connection fills in the form as a new one does. The find comes through [bind].
+            ProfileIntent.FindSaved -> {
+                if (!searched) viewModelScope.launch { repository.refresh() }
+                searched = true
+            }
 
-            ProfileIntent.Save -> save()
+            is ProfileIntent.Edit -> {
+                dispatchResult(ProfileResult.Edited(intent.edit))
+            }
+
+            ProfileIntent.Save -> {
+                save()
+            }
 
             // The choice is stored and comes back through [bind]; the whole app switches as it is stored.
-            is ProfileIntent.ChooseLanguage -> viewModelScope.launch { repository.setLanguage(intent.language) }
+            is ProfileIntent.ChooseLanguage -> {
+                viewModelScope.launch { repository.setLanguage(intent.language) }
+            }
 
             // Like the language, the stored choice comes back through [bind]; the switch never moves before the store answers.
-            is ProfileIntent.SetRentalKites -> viewModelScope.launch { repository.setRentalKites(intent.on) }
+            is ProfileIntent.SetRentalKites -> {
+                viewModelScope.launch { repository.setRentalKites(intent.on) }
+            }
 
-            is ProfileIntent.SetAlerts -> if (intent.on) askForAlerts() else dropAlerts()
+            is ProfileIntent.SetAlerts -> {
+                if (intent.on) askForAlerts() else dropAlerts()
+            }
 
-            is ProfileIntent.NotificationsChecked -> notificationsChecked(intent.allowed)
+            is ProfileIntent.NotificationsChecked -> {
+                notificationsChecked(intent.allowed)
+            }
 
-            ProfileIntent.OpenNotificationSettings -> postEffect(ProfileEffect.OpenNotificationSettings)
+            ProfileIntent.OpenNotificationSettings -> {
+                postEffect(ProfileEffect.OpenNotificationSettings)
+            }
 
-            ProfileIntent.AskToDeleteAccount -> askToDelete()
+            ProfileIntent.AskToDeleteAccount -> {
+                askToDelete()
+            }
 
-            ProfileIntent.DismissDeleteDialog -> dispatchResult(ProfileResult.DeleteDismissed)
+            ProfileIntent.DismissDeleteDialog -> {
+                dispatchResult(ProfileResult.DeleteDismissed)
+            }
 
-            ProfileIntent.ConfirmDeleteAccount -> deleteAccount()
+            ProfileIntent.ConfirmDeleteAccount -> {
+                deleteAccount()
+            }
         }
     }
 
