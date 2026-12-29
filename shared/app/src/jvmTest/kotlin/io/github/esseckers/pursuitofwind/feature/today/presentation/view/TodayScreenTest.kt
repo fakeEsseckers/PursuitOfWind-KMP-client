@@ -488,7 +488,7 @@ class TodayScreenTest {
         }
 
     @Test
-    fun `a new rider is asked for a profile and a rider without a spot for one with a button to each`() =
+    fun `what is missing for an answer is said with a button to it`() =
         runComposeUiTest {
             var state by mutableStateOf(TodayPreviewData.noProfile)
             setContent { PursuitOfWindTheme(darkTheme = false) { TodayScreen(state = state, onIntent = { intents += it }) } }
@@ -499,7 +499,11 @@ class TodayScreenTest {
             onNodeWithText("Add your first spot").assertIsDisplayed()
             onNodeWithTag("today.addSpot").assert(hasText("Add a spot")).performClick()
 
-            assertEquals(listOf(TodayIntent.SetUpProfile, TodayIntent.AddSpot), intents)
+            state = TodayPreviewData.noneInForecast
+            onNodeWithText("No spot in the forecast").assertIsDisplayed()
+            onNodeWithTag("today.chooseSpots").assert(hasText("Choose spots")).performClick()
+
+            assertEquals(listOf(TodayIntent.SetUpProfile, TodayIntent.AddSpot, TodayIntent.ChooseSpots), intents)
         }
 
     @Test

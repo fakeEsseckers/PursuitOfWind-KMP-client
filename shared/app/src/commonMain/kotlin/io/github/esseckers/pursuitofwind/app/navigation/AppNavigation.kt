@@ -172,6 +172,7 @@ private fun EntryProviderScope<NavKey>.tabs(navigator: Navigator) {
                 onOpenSpot = { spotId, date -> navigator.open(Destination.SpotDetail(spotId.value, date)) },
                 onOpenProfile = { navigator.selectTab(AppTab.PROFILE) },
                 onAddSpot = { navigator.open(Destination.SpotMap()) },
+                onOpenSpots = { navigator.selectTab(AppTab.SPOTS) },
             )
         }
     }

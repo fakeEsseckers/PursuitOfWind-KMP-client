@@ -2,12 +2,15 @@ package io.github.esseckers.pursuitofwind.feature.spots.presentation.preview
 
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
+import io.github.esseckers.pursuitofwind.data.model.ForecastChoice
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.model.Bearing
 import io.github.esseckers.pursuitofwind.engine.model.Sector
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
+import io.github.esseckers.pursuitofwind.feature.spots.domain.entity.RemovedSpot
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState
+import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsTab
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.viewmodel.SpotsReducer
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.viewmodel.SpotsResult
 import kotlinx.datetime.TimeZone
@@ -31,9 +34,28 @@ internal object SpotsPreviewData {
     val loading = SpotsState()
     val ready = reduce(data(spots), SpotsResult.RefreshFinished(null))
 
+    /** All spots, with Lake Weiss left out of the forecast. */
+    val all = reduce(data(spots, leftOut = setOf(lakeWeiss.id)), SpotsResult.RefreshFinished(null), SpotsResult.TabShown(SpotsTab.ALL))
+
+    /** Every spot left out: the forecast has nothing to answer. */
+    val noneInForecast = reduce(data(spots, leftOut = spots.map { it.id }.toSet()), SpotsResult.RefreshFinished(null))
+
+    /** The same without a connection. */
+    val noneInForecastOffline = reduce(SpotsResult.RefreshFinished(AppError.Network), from = noneInForecast)
+
+    /** A longer drive to Salt Lagoon on its way to the server. */
+    val saving = reduce(SpotsResult.Edited(saltLagoon.id, driveMinutes = 175), from = ready)
+
+    /** The rider asked to delete Salt Lagoon. */
+    val removal = reduce(SpotsResult.RemovalAsked(saltLagoon.id), from = ready)
+
     /** Nordstrand Bay removed, and back in its place after "Undo" while it is added again. */
     val restoring =
-        reduce(data(listOf(lakeWeiss, saltLagoon)), SpotsResult.RefreshFinished(null), SpotsResult.RestoreStarted(nordstrand))
+        reduce(
+            data(listOf(lakeWeiss, saltLagoon)),
+            SpotsResult.RefreshFinished(null),
+            SpotsResult.RestoreStarted(RemovedSpot(nordstrand, inForecast = true)),
+        )
 
     /** The saved spots shown while offline. */
     val offline = reduce(data(spots), SpotsResult.RefreshFinished(AppError.Network))
@@ -47,7 +69,8 @@ internal object SpotsPreviewData {
     private fun data(
         spots: List<Spot>,
         fetched: Boolean = true,
-    ) = SpotsResult.DataChanged(Cached(spots, if (fetched) fetchedAt else null))
+        leftOut: Set<SpotId> = emptySet(),
+    ) = SpotsResult.DataChanged(ForecastChoice(Cached(spots, if (fetched) fetchedAt else null), leftOut))
 
     private fun reduce(
         vararg results: SpotsResult,

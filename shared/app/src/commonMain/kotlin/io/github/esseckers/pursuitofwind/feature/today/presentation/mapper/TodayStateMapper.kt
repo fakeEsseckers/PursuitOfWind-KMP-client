@@ -147,7 +147,7 @@ private fun TodaySnapshotEntity.content(): SnapshotContent {
         }
 
         spots.value.isEmpty() -> {
-            SnapshotContent.Missing(Missing.SPOTS)
+            SnapshotContent.Missing(if (allLeftOut) Missing.SPOTS_IN_FORECAST else Missing.SPOTS)
         }
 
         withForecast.isEmpty() -> {

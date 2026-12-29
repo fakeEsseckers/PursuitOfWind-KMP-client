@@ -119,6 +119,13 @@ class TodayStateMapperTest {
     }
 
     @Test
+    fun `a rider with every spot out of the forecast is asked to choose one`() {
+        val none = snapshot(spots = Cached(emptyList(), fetched)).copy(allLeftOut = true)
+
+        assertEquals(Content.Empty(Missing.SPOTS_IN_FORECAST), state(none).content)
+    }
+
+    @Test
     fun `cached decisions show how old the oldest forecast is`() {
         val salt = spot("salt-lagoon")
         val older = THURSDAY_8AM - 50.minutes

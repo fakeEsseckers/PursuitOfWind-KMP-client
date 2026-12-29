@@ -22,6 +22,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -37,7 +38,10 @@ internal class TodayRepositoryImpl(
     private val forecasts: ForecastRepository,
 ) : TodayRepository {
     override val snapshot: Flow<TodaySnapshotEntity> =
-        combine(profiles.profile, spots.spots, spotForecasts(), ::TodaySnapshotEntity)
+        combine(profiles.profile, spots.forecastChoice, spotForecasts()) { profile, choice, hours ->
+            TodaySnapshotEntity(profile, choice.inForecast, hours, allLeftOut = choice.noneInForecast)
+            // Right after the spots change, the forecasts are still those of the ones before: not a moment to act on.
+        }.filter { it.forecasts.keys == it.spots.value.mapTo(mutableSetOf()) { spot -> spot.id } }
 
     private val log = Logger.withTag("Today")
 
@@ -62,9 +66,9 @@ internal class TodayRepositoryImpl(
             val profile = async { profiles.refresh() }
             val listed = spots.refresh()
             val forecastResults =
-                spots.spots
+                spots.forecastChoice
                     .first()
-                    .value
+                    .inForecast.value
                     .map { async { forecasts.refresh(it.id) } }
                     .awaitAll()
             val errors = (listOf(profile.await(), listed) + forecastResults).mapNotNull { it.errorOrNull() }
@@ -73,8 +77,8 @@ internal class TodayRepositoryImpl(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun spotForecasts(): Flow<Map<SpotId, Cached<List<ForecastHour>>>> =
-        spots.spots
-            .map { cached -> cached.value.map { it.id } }
+        spots.forecastChoice
+            .map { choice -> choice.inForecast.value.map { it.id } }
             .distinctUntilChanged()
             .flatMapLatest { ids ->
                 if (ids.isEmpty()) {

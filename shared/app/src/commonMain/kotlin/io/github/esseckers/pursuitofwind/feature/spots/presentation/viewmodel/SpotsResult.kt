@@ -2,13 +2,29 @@ package io.github.esseckers.pursuitofwind.feature.spots.presentation.viewmodel
 
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
+import io.github.esseckers.pursuitofwind.data.model.ForecastChoice
 import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
+import io.github.esseckers.pursuitofwind.feature.spots.domain.entity.RemovedSpot
+import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsTab
 
 /** What happened, as the reducer sees it. */
 internal sealed interface SpotsResult {
     data class DataChanged(
-        val cached: Cached<List<Spot>>,
+        val choice: ForecastChoice,
+    ) : SpotsResult
+
+    /** The rider came to the tab; the spots follow. */
+    data object Arrived : SpotsResult
+
+    /** The rider turned to [tab]. */
+    data class TabShown(
+        val tab: SpotsTab,
+    ) : SpotsResult
+
+    /** The rider asked to delete [spotId] and is asked whether they mean it; null when they do not. */
+    data class RemovalAsked(
+        val spotId: SpotId?,
     ) : SpotsResult
 
     data object RefreshStarted : SpotsResult
@@ -16,6 +32,23 @@ internal sealed interface SpotsResult {
     /** The refresh ended; [error] is null when it worked. */
     data class RefreshFinished(
         val error: AppError?,
+    ) : SpotsResult
+
+    /** The rider set the drive to [spotId]; it shows at once, and a save of [spotId] runs until [SaveFinished]. */
+    data class Edited(
+        val spotId: SpotId,
+        val driveMinutes: Int,
+    ) : SpotsResult
+
+    /** The save of [spotId] sent the rider's last change; [cached] was read after it, so it shows the change. */
+    data class SaveFinished(
+        val spotId: SpotId,
+        val cached: Cached<List<Spot>>?,
+    ) : SpotsResult
+
+    /** Saving [spotId] failed; the spot shows as cached again. */
+    data class SaveFailed(
+        val spotId: SpotId,
     ) : SpotsResult
 
     /** A spot being removed. */
@@ -40,9 +73,9 @@ internal sealed interface SpotsResult {
     /** A removed spot coming back after "Undo". Its id is the one it had: the spot added in its place has another. */
     sealed interface Restore : SpotsResult
 
-    /** [spot] shows again at once, as it was, while it is added again. */
+    /** The [removed] spot shows again at once, as it was, while it is added again. */
     data class RestoreStarted(
-        val spot: Spot,
+        val removed: RemovedSpot,
     ) : Restore
 
     /** The spot that was [spotId] is added again; [cached] was read after that. */

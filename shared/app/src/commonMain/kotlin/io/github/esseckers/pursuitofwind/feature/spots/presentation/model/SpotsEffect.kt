@@ -1,7 +1,9 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.model
 
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
+import io.github.esseckers.pursuitofwind.feature.spots.domain.entity.RemovedSpot
 import org.jetbrains.compose.resources.StringResource
 
 /** One-off events of the Spots tab, handled by the app outside the screen. */
@@ -19,14 +21,19 @@ internal sealed interface SpotsEffect {
         val spotId: SpotId,
     ) : SpotsEffect
 
+    /** Open the way to [destination] in a maps app. */
+    data class OpenRoute(
+        val destination: GeoPoint,
+    ) : SpotsEffect
+
     /** Offer the message about [spot] to the apps that take text. */
     data class Share(
         val spot: Spot,
     ) : SpotsEffect
 
-    /** [spot] is deleted; offer to undo. */
+    /** The [removed] spot is deleted; offer to undo. */
     data class Removed(
-        val spot: Spot,
+        val removed: RemovedSpot,
     ) : SpotsEffect
 
     /** A removal or an undo could not be saved and was taken back on screen; [reason] says why. */

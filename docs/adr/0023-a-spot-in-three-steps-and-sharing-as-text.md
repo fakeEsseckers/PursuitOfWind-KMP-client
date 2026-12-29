@@ -1,6 +1,6 @@
 # 0023. A spot in three steps, its place as text, and sharing as a message
 
-- Status: Accepted; replaces how a spot is placed in [0013](0013-riders-add-spots-on-a-map.md) and what the profile shows while rental kites are on in [0021](0021-rental-kites-are-a-device-setting.md)
+- Status: Accepted, except "The Spots tab shows, it does not edit", superseded by [0024](0024-which-spots-are-in-the-forecast.md); replaces how a spot is placed in [0013](0013-riders-add-spots-on-a-map.md) and what the profile shows while rental kites are on in [0021](0021-rental-kites-are-a-device-setting.md)
 - Date: 2026-12-29
 
 ## Context

@@ -49,6 +49,7 @@ import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.action_add_spot
+import io.github.esseckers.pursuitofwind.core.resources.action_choose_spots
 import io.github.esseckers.pursuitofwind.core.resources.action_refresh
 import io.github.esseckers.pursuitofwind.core.resources.action_retry
 import io.github.esseckers.pursuitofwind.core.resources.action_set_up_profile
@@ -59,6 +60,8 @@ import io.github.esseckers.pursuitofwind.core.resources.empty_profile_title
 import io.github.esseckers.pursuitofwind.core.resources.empty_spots_body
 import io.github.esseckers.pursuitofwind.core.resources.empty_spots_title
 import io.github.esseckers.pursuitofwind.core.resources.error_title
+import io.github.esseckers.pursuitofwind.core.resources.spots_none_in_forecast_body
+import io.github.esseckers.pursuitofwind.core.resources.spots_none_in_forecast_title
 import io.github.esseckers.pursuitofwind.core.resources.today_loading
 import io.github.esseckers.pursuitofwind.core.resources.today_title
 import io.github.esseckers.pursuitofwind.core.ui.updatedText
@@ -247,6 +250,21 @@ private fun EmptyContent(
                             text = stringResource(Res.string.action_add_spot),
                             onClick = { onIntent(TodayIntent.AddSpot) },
                             modifier = Modifier.testTag("today.addSpot"),
+                        )
+                    },
+                )
+            }
+
+            Missing.SPOTS_IN_FORECAST -> {
+                MessageState(
+                    icon = AppIcons.Pin,
+                    title = stringResource(Res.string.spots_none_in_forecast_title),
+                    body = stringResource(Res.string.spots_none_in_forecast_body),
+                    action = {
+                        ActionButton(
+                            text = stringResource(Res.string.action_choose_spots),
+                            onClick = { onIntent(TodayIntent.ChooseSpots) },
+                            modifier = Modifier.testTag("today.chooseSpots"),
                         )
                     },
                 )

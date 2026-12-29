@@ -26,7 +26,7 @@ import kotlin.time.Instant
  * Today's decisions in MVI. While the screen is shown, the cached data and the ticking [clock] come in as results;
  * the screen refreshes as it appears when [TodayRefreshPolicy] says so, and on [TodayIntent.Refresh]. Decisions are
  * recomputed every [TICK], so "leave by" and "updated 5 min ago" stay true; tests pass a controllable clock.
- * Navigating (a spot, the profile, the map to add a spot) is a [TodayEffect]; a failed refresh is part of the state, not an effect.
+ * Navigating (a spot, the profile, the spots, the map to add one) is a [TodayEffect]; a failed refresh is part of the state, not an effect.
  */
 internal class TodayViewModel(
     private val repository: TodayRepository,
@@ -42,14 +42,16 @@ internal class TodayViewModel(
             TodayIntent.OpenForecastSource -> postEffect(TodayEffect.OpenForecastSource)
             TodayIntent.SetUpProfile -> postEffect(TodayEffect.OpenProfile)
             TodayIntent.AddSpot -> postEffect(TodayEffect.AddSpot)
+            TodayIntent.ChooseSpots -> postEffect(TodayEffect.OpenSpots)
         }
     }
 
     override fun bind(): Flow<TodayResult> =
         merge(
             repository.snapshot
-                // A spot added or moved on the map while this screen stayed below it has no forecast yet.
-                .onEach { if (TodayRefreshPolicy.hasNewSpot(it, currentState.inputs)) refresh(it) }
+                // A spot added or moved on the map while this screen stayed below it has no forecast yet, and one just taken into
+                // the forecast may have an old one.
+                .onEach { if (TodayRefreshPolicy.hasNewSpot(it, currentState.inputs, clock.now())) refresh(it) }
                 .map { TodayResult.DataChanged(it) },
             clock.ticks(TICK).map { TodayResult.ClockTicked(it) },
         ).onStart { refreshIfDue() }
@@ -71,7 +73,8 @@ internal class TodayViewModel(
         ) { result ->
             dispatchResult(TodayResult.RefreshFinished(result))
             // One added or moved while this refresh ran, too late for it to notice.
-            currentState.inputs.let { inputs -> inputs.snapshot?.takeIf { TodayRefreshPolicy.hasNewSpot(it, inputs) }?.let(::refresh) }
+            val inputs = currentState.inputs
+            inputs.snapshot?.takeIf { TodayRefreshPolicy.hasNewSpot(it, inputs, clock.now()) }?.let(::refresh)
         }
     }
 

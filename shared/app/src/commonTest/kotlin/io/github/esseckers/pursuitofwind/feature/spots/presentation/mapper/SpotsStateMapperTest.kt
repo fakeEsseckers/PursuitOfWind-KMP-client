@@ -4,12 +4,16 @@ import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshStatus
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.error_network
+import io.github.esseckers.pursuitofwind.core.ui.SPOT_DRIVE_STEPS
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
+import io.github.esseckers.pursuitofwind.feature.spots.domain.entity.RemovedSpot
+import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.RemovalUi
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsInputs
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState.Content
+import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsTab
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.SpotsPreviewData.lakeWeiss
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.SpotsPreviewData.nordstrand
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.SpotsPreviewData.saltLagoon
@@ -64,6 +68,77 @@ class SpotsStateMapperTest {
     }
 
     @Test
+    fun `the first tab lists the spots in the forecast and the second one all of them`() {
+        val chosen = inputs(lakeWeiss, nordstrand, saltLagoon).copy(leftOut = setOf(nordstrand.id))
+
+        assertEquals(SpotsTab.IN_FORECAST, SpotsStateMapper.map(chosen).tab)
+        assertEquals(listOf("Lake Weiss", "Salt Lagoon"), chosen.spots().map { it.name })
+        val all = chosen.copy(tab = SpotsTab.ALL).spots()
+        assertEquals(listOf("Lake Weiss" to true, "Nordstrand Bay" to false, "Salt Lagoon" to true), all.map { it.name to it.inForecast })
+    }
+
+    @Test
+    fun `with every spot left out the first tab says so and the second one still lists them`() {
+        val none = inputs(nordstrand).copy(leftOut = setOf(nordstrand.id))
+
+        val state = SpotsStateMapper.map(none)
+        assertEquals(Content.NoneInForecast, state.content)
+        assertTrue(state.showsTabs && state.showsAddSpot)
+        assertIs<Content.Ready>(SpotsStateMapper.map(none.copy(tab = SpotsTab.ALL)).content)
+        // No spot at all is another matter: there is nothing to turn between.
+        assertFalse(SpotsStateMapper.map(inputs()).showsTabs)
+    }
+
+    @Test
+    fun `a spot removed from outside the forecast comes back outside it`() {
+        val restoring = inputs(saltLagoon).copy(restoring = mapOf(nordstrand.id to RemovedSpot(nordstrand, inForecast = false)))
+
+        assertEquals(listOf("Salt Lagoon"), restoring.spots().map { it.name })
+        assertEquals(listOf("Nordstrand Bay", "Salt Lagoon"), restoring.copy(tab = SpotsTab.ALL).spots().map { it.name })
+    }
+
+    @Test
+    fun `the rider is asked by name about the spot they want to delete`() {
+        assertEquals(null, SpotsStateMapper.map(inputs(nordstrand)).removal)
+        assertEquals(
+            RemovalUi(nordstrand.id, "Nordstrand Bay"),
+            SpotsStateMapper.map(inputs(nordstrand).copy(confirming = nordstrand.id)).removal,
+        )
+    }
+
+    @Test
+    fun `the plus button stops at a day trip and minus at zero but a longer drive can still step down`() {
+        val bounds =
+            inputs(nordstrand, saltLagoon, lakeWeiss)
+                .copy(
+                    edits =
+                        mapOf(
+                            nordstrand.id to 0,
+                            saltLagoon.id to SPOT_DRIVE_STEPS.max,
+                            lakeWeiss.id to 900,
+                        ),
+                ).spots()
+                .associateBy { it.name }
+
+        assertFalse(bounds.getValue("Nordstrand Bay").canShorten)
+        assertFalse(bounds.getValue("Salt Lagoon").canLengthen)
+        assertTrue(bounds.getValue("Lake Weiss").canShorten)
+        assertFalse(bounds.getValue("Lake Weiss").canLengthen)
+    }
+
+    @Test
+    fun `an edit shows on top of the cache as saving`() {
+        val salt =
+            inputs(nordstrand, saltLagoon)
+                .copy(edits = mapOf(saltLagoon.id to 90))
+                .spots()
+                .single { it.name == "Salt Lagoon" }
+
+        assertEquals(90.minutes, salt.drive)
+        assertTrue(salt.saving)
+    }
+
+    @Test
     fun `a spot being removed is hidden`() {
         val removing = inputs(nordstrand, saltLagoon).copy(removing = setOf(nordstrand.id))
 
@@ -71,12 +146,17 @@ class SpotsStateMapperTest {
     }
 
     @Test
-    fun `a spot coming back after undo shows at once in its place as it was`() {
-        val spots = inputs(lakeWeiss, saltLagoon).copy(restoring = mapOf(nordstrand.id to nordstrand)).spots()
+    fun `a spot coming back after undo shows at once in its place as it was and cannot change until it is added`() {
+        val spots =
+            inputs(
+                lakeWeiss,
+                saltLagoon,
+            ).copy(restoring = mapOf(nordstrand.id to RemovedSpot(nordstrand, inForecast = true))).spots()
 
         assertEquals(listOf("Lake Weiss", "Nordstrand Bay", "Salt Lagoon"), spots.map { it.name })
         val returning = spots.single { it.id == nordstrand.id }
         assertTrue(returning.restoring)
+        assertFalse(returning.canShorten || returning.canLengthen)
         assertEquals(2.hours, returning.drive)
         assertTrue(spots.filter { it.id != nordstrand.id }.none { it.restoring })
     }
@@ -84,7 +164,7 @@ class SpotsStateMapperTest {
     @Test
     fun `once the cache holds the spot added for an undo only that one shows`() {
         val again = saltLagoon.copy(id = SpotId("spt_0002"))
-        val spots = inputs(nordstrand, again).copy(restoring = mapOf(saltLagoon.id to saltLagoon)).spots()
+        val spots = inputs(nordstrand, again).copy(restoring = mapOf(saltLagoon.id to RemovedSpot(saltLagoon, inForecast = true))).spots()
 
         assertEquals(listOf(nordstrand.id, again.id), spots.map { it.id })
         assertTrue(spots.none { it.restoring })

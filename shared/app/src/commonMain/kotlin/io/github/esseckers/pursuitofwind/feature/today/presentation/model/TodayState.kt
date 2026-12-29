@@ -40,5 +40,8 @@ internal data class TodayState(
     enum class Missing {
         PROFILE,
         SPOTS,
+
+        /** There are spots, and the rider took every one of them out of the forecast. */
+        SPOTS_IN_FORECAST,
     }
 }

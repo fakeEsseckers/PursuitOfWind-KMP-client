@@ -23,14 +23,15 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Connects [TodayScreen] to its [TodayViewModel]. [onOpenSpot] navigates to a spot's forecast, [onOpenProfile] to the
- * profile and [onAddSpot] to the map to add a spot. "Route" opens a maps app and, when none can, says so in a snackbar;
- * "Share" opens the system's share sheet. No layout here.
+ * profile, [onAddSpot] to the map to add a spot and [onOpenSpots] to the list of them. "Route" opens a maps app and,
+ * when none can, says so in a snackbar; "Share" opens the system's share sheet. No layout here.
  */
 @Composable
 internal fun TodayRoute(
     onOpenSpot: (SpotId, LocalDate) -> Unit,
     onOpenProfile: () -> Unit,
     onAddSpot: () -> Unit,
+    onOpenSpots: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TodayViewModel = koinViewModel(),
 ) {
@@ -47,6 +48,7 @@ internal fun TodayRoute(
             TodayEffect.OpenForecastSource -> openForecastSource()
             TodayEffect.OpenProfile -> onOpenProfile()
             TodayEffect.AddSpot -> onAddSpot()
+            TodayEffect.OpenSpots -> onOpenSpots()
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle

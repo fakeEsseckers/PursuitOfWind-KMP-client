@@ -30,4 +30,7 @@ internal sealed interface TodayEffect {
 
     /** Navigate to the map to add a spot. */
     data object AddSpot : TodayEffect
+
+    /** Navigate to the list of spots. */
+    data object OpenSpots : TodayEffect
 }

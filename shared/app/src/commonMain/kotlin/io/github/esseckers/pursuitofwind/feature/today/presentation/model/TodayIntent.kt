@@ -33,4 +33,7 @@ internal sealed interface TodayIntent {
 
     /** Add the first spot. */
     data object AddSpot : TodayIntent
+
+    /** Choose which spots get an answer, when none does. */
+    data object ChooseSpots : TodayIntent
 }

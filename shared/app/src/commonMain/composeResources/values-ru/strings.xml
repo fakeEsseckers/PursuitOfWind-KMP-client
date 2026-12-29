@@ -272,15 +272,28 @@
 
     <!-- Spots tab -->
     <string name="tab_spots">Споты</string>
-    <string name="my_spots_title">Твои споты</string>
+    <string name="my_spots_title">Споты</string>
+    <string name="my_spots_in_forecast">В прогнозе</string>
+    <string name="my_spots_to_forecast">В прогноз</string>
+    <string name="my_spots_forecast_switch">%1$s в прогнозе на каждый день</string>
+    <string name="my_spots_tab_all">Все споты</string>
+    <string name="my_spots_about_forecast">По каждому споту каждый день есть ответ на экране «Сегодня». Изменения сохраняются сразу.</string>
+    <string name="my_spots_about_all">«Сегодня» считает только споты с отметкой «В прогнозе». Изменения сохраняются сразу.</string>
+    <string name="spots_none_in_forecast_title">В прогнозе нет спотов</string>
+    <string name="spots_none_in_forecast_body">Нажми «В прогноз» на спотах, по которым нужен ответ каждый день.</string>
+    <string name="action_choose_spots">Выбрать споты</string>
+    <string name="my_spots_map">%1$s на карте</string>
+    <string name="my_spots_menu">Ещё: %1$s</string>
+    <string name="my_spots_delete">Удалить спот</string>
+    <string name="my_spots_delete_title">Удалить %1$s?</string>
+    <string name="my_spots_delete_body">Спот и его прогноз пропадут из твоего списка.</string>
     <string name="my_spots_forecast">Прогноз по часам</string>
     <string name="action_change">Изменить</string>
     <string name="my_spots_change">Изменить %1$s</string>
-    <string name="action_remove">Удалить</string>
-    <string name="my_spots_remove">Удалить %1$s</string>
     <string name="my_spots_removed">%1$s удалён</string>
     <string name="action_undo">Отменить</string>
     <string name="action_add_spot">Добавить спот</string>
+    <string name="my_spots_saving">Сохраняем…</string>
     <string name="my_spots_restoring">Возвращаем…</string>
     <string name="my_spots_save_failed">Не удалось сохранить изменение.</string>
     <string name="my_spots_loading">Загружаем твои споты</string>

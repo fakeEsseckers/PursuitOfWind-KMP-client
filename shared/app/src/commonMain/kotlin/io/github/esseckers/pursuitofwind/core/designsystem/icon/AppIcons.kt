@@ -34,8 +34,28 @@ internal object AppIcons {
     /** A navigation arrow: "show me the way". */
     val Route: ImageVector = icon("Route", "M20.5 3.5L4 10.5l6.5 3l3 6.5Z")
 
-    /** An arrow out of a tray: "send this to someone". */
-    val Share: ImageVector = icon("Share", "M12 15.5V4", "M7.5 8L12 3.5L16.5 8", "M5 13v6.5h14V13")
+    /** One point joined to two others: "send this to someone". */
+    val Share: ImageVector =
+        icon(
+            "Share",
+            "M20.5 5.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0",
+            "M8.5 12a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0",
+            "M20.5 18.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0",
+            "M8.3 10.8L15.7 6.7",
+            "M8.3 13.2L15.7 17.3",
+        )
+
+    /** A pencil: "change this". */
+    val Edit: ImageVector = icon("Edit", "M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19Z", "M13.5 7l3.5 3.5")
+
+    /** Three dots: a menu of the rarer actions. */
+    val More: ImageVector =
+        icon(
+            "More",
+            "M12.5 5a0.5 0.5 0 1 1-1 0a0.5 0.5 0 1 1 1 0",
+            "M12.5 12a0.5 0.5 0 1 1-1 0a0.5 0.5 0 1 1 1 0",
+            "M12.5 19a0.5 0.5 0 1 1-1 0a0.5 0.5 0 1 1 1 0",
+        )
     val Pin: ImageVector =
         icon(
             "Pin",

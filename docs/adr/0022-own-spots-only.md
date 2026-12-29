@@ -1,6 +1,6 @@
 # 0022. Own spots only: no crews, no shared catalog, no name
 
-- Status: Accepted; supersedes the shared catalog of [0013](0013-riders-add-spots-on-a-map.md) and the crew and catalog rules of [0019](0019-deleting-an-account.md)
+- Status: Accepted, except "every spot counts on Today", superseded by [0024](0024-which-spots-are-in-the-forecast.md); supersedes the shared catalog of [0013](0013-riders-add-spots-on-a-map.md) and the crew and catalog rules of [0019](0019-deleting-an-account.md)
 - Date: 2026-12-29
 
 ## Context

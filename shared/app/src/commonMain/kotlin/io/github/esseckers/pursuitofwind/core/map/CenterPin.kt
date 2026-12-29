@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
  * The pin that stands still while the rider moves the map under it. Its tip is at the middle of the part of the map the
  * screen leaves free ([covered] is the rest), which is where the map's camera looks ([MapCamera.view]). It takes no
  * touches: they go through to the map. Decorative: what it stands on is said in words by the screen. The base map is
- * light in both themes, so the outline is white in both.
+ * light, or dark in a small picture in the dark theme; a white outline stands out on both.
  */
 @Composable
 internal fun BoxScope.CenterPin(

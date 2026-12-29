@@ -62,10 +62,13 @@ internal class AlertsRepositoryImpl(
 
     override suspend fun saveNotified(windows: List<NotifiedWindow>): Outcome<Unit> = alerts.saveNotified(windows)
 
-    /** The cached profile and spots, or null when either is missing. */
+    /** The cached profile and the spots in the daily forecast, or null when either is missing. */
     private suspend fun cached(): Pair<Profile, List<Spot>>? {
         val profile = profiles.profile.first().value
-        val listed = spots.spots.first().value
+        val listed =
+            spots.forecastChoice
+                .first()
+                .inForecast.value
         return if (profile == null || listed.isEmpty()) null else profile to listed
     }
 

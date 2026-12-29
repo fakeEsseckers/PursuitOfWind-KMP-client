@@ -15,11 +15,13 @@ import io.github.esseckers.pursuitofwind.data.model.WindUnit
 import io.github.esseckers.pursuitofwind.data.repository.AccountRepository
 import io.github.esseckers.pursuitofwind.data.repository.PreferencesRepository
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
+import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
 import io.github.esseckers.pursuitofwind.data.repository.WindowAlertsRepository
 import io.github.esseckers.pursuitofwind.engine.model.RiderProfile
 import io.github.esseckers.pursuitofwind.engine.model.SkillLevel
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.alerts.domain.entity.AlertsCheckResultEntity
+import io.github.esseckers.pursuitofwind.feature.spots.domain.entity.RemovedSpot
 import io.github.esseckers.pursuitofwind.feature.spots.domain.repository.SpotsRepository
 import io.github.esseckers.pursuitofwind.testing.HeldRequests
 import io.github.esseckers.pursuitofwind.testing.RecordingAppLocale
@@ -162,6 +164,19 @@ class WindowAlertsCheckTest {
         }
 
     @Test
+    fun `the rider hears only about the spots in the forecast`() =
+        runTest {
+            riderWithAlerts()
+            addSaltLagoon()
+            koin.get<SpotRepository>().setInForecast(SpotId("spt_0001"), inForecast = false).value()
+
+            assertEquals(AlertsCheckResultEntity.DONE, check())
+
+            assertTrue(notifier.shown.isNotEmpty())
+            assertEquals(emptyList(), notifier.shown.map { it.title }.filter { "Nordstrand Bay" in it })
+        }
+
+    @Test
     fun `a day that comes into the forecast later is told about when it does`() =
         runTest {
             riderWithAlerts()
@@ -281,11 +296,11 @@ class WindowAlertsCheckTest {
             val spot =
                 spots.spots
                     .first()
-                    .value
+                    .spots.value
                     .single()
 
             spots.remove(spot.id).value()
-            spots.restore(spot).value()
+            spots.restore(RemovedSpot(spot, inForecast = true)).value()
             assertEquals(AlertsCheckResultEntity.DONE, check())
 
             assertEquals(first, notifier.shown)

@@ -91,5 +91,6 @@ internal object TodayPreviewData {
     val loading = TodayState(isRefreshing = true)
     val noProfile = TodayState(Content.Empty(TodayState.Missing.PROFILE))
     val noSpots = TodayState(Content.Empty(TodayState.Missing.SPOTS))
+    val noneInForecast = TodayState(Content.Empty(TodayState.Missing.SPOTS_IN_FORECAST))
     val error = TodayState(Content.Error(Res.string.error_network))
 }

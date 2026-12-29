@@ -10,6 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 class TodayRefreshPolicyTest {
@@ -37,6 +38,41 @@ class TodayRefreshPolicyTest {
     }
 
     @Test
+    fun `coming back refreshes for a spot whose forecast is older than the last refresh`() {
+        // Taken into the forecast since: what is cached for it is from before it was left out.
+        val old =
+            todaySnapshot().let {
+                it.copy(
+                    forecasts =
+                        it.forecasts.mapValues { (_, hours) ->
+                            hours.copy(updatedAt = now - 3.hours)
+                        },
+                )
+            }
+
+        assertTrue(TodayRefreshPolicy.isDue(old, refreshedAgo(1), now))
+        assertFalse(TodayRefreshPolicy.isDue(todaySnapshot(), refreshedAgo(1), now))
+    }
+
+    @Test
+    fun `a spot taken into the forecast with an old one cached is fetched at once and one with a fresh one is not`() {
+        val old =
+            todaySnapshot().let {
+                it.copy(
+                    forecasts =
+                        it.forecasts.mapValues { (_, hours) ->
+                            hours.copy(updatedAt = now - 3.hours)
+                        },
+                )
+            }
+        val refreshed = TodayInputs(refresh = refreshedAgo(1))
+
+        assertTrue(TodayRefreshPolicy.hasNewSpot(old, refreshed, now))
+        assertFalse(TodayRefreshPolicy.hasNewSpot(todaySnapshot(), refreshed, now))
+        assertFalse(TodayRefreshPolicy.hasNewSpot(old, refreshed.copy(refreshedSpots = TodayRefreshPolicy.spots(old)), now))
+    }
+
+    @Test
     fun `a clock set back before the last refresh refreshes again`() {
         assertTrue(TodayRefreshPolicy.isDue(todaySnapshot(), refreshedAgo(-60), now))
     }
@@ -46,9 +82,9 @@ class TodayRefreshPolicyTest {
         val added = todaySnapshot(forecasts = emptyMap())
         val spot = added.spots.value.single()
 
-        assertTrue(TodayRefreshPolicy.hasNewSpot(added, TodayInputs(refresh = refreshedAgo(1))))
-        assertFalse(TodayRefreshPolicy.hasNewSpot(added, TodayInputs(refresh = refreshedAgo(1).copy(refreshing = true))))
-        assertFalse(TodayRefreshPolicy.hasNewSpot(todaySnapshot(), TodayInputs(refresh = refreshedAgo(1))))
+        assertTrue(TodayRefreshPolicy.hasNewSpot(added, TodayInputs(refresh = refreshedAgo(1)), now))
+        assertFalse(TodayRefreshPolicy.hasNewSpot(added, TodayInputs(refresh = refreshedAgo(1).copy(refreshing = true)), now))
+        assertFalse(TodayRefreshPolicy.hasNewSpot(todaySnapshot(), TodayInputs(refresh = refreshedAgo(1)), now))
         assertEquals(mapOf(spot.id to spot.location), TodayRefreshPolicy.spots(added))
     }
 
@@ -60,7 +96,7 @@ class TodayRefreshPolicyTest {
                 refreshedSpots = TodayRefreshPolicy.spots(todaySnapshot()),
             )
 
-        assertFalse(TodayRefreshPolicy.hasNewSpot(todaySnapshot(forecasts = emptyMap()), failed))
+        assertFalse(TodayRefreshPolicy.hasNewSpot(todaySnapshot(forecasts = emptyMap()), failed, now))
     }
 
     @Test
@@ -68,8 +104,8 @@ class TodayRefreshPolicyTest {
         val moved = todaySnapshot(forecasts = emptyMap())
         val before = moved.spots.value.associate { it.id to GeoPoint(54.6, 8.35) }
 
-        assertTrue(TodayRefreshPolicy.hasNewSpot(moved, TodayInputs(refresh = refreshedAgo(1), refreshedSpots = before)))
+        assertTrue(TodayRefreshPolicy.hasNewSpot(moved, TodayInputs(refresh = refreshedAgo(1), refreshedSpots = before), now))
         val asked = TodayInputs(refresh = refreshedAgo(1), refreshedSpots = TodayRefreshPolicy.spots(moved))
-        assertFalse(TodayRefreshPolicy.hasNewSpot(moved, asked))
+        assertFalse(TodayRefreshPolicy.hasNewSpot(moved, asked, now))
     }
 }

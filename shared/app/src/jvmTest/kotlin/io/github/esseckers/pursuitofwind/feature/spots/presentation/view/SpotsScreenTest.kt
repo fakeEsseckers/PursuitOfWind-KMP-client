@@ -2,7 +2,9 @@ package io.github.esseckers.pursuitofwind.feature.spots.presentation.view
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
@@ -11,7 +13,11 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -19,24 +25,31 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
+import io.github.esseckers.pursuitofwind.core.map.MapCameraUi
+import io.github.esseckers.pursuitofwind.core.ui.Step
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsIntent
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState
+import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsTab
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.SpotsPreviewData
 import io.github.esseckers.pursuitofwind.testing.PHONE_DENSITY
 import io.github.esseckers.pursuitofwind.testing.PHONE_SIZE
+import io.github.esseckers.pursuitofwind.testing.ScriptedSpotMap
 import io.github.esseckers.pursuitofwind.testing.checkTexts
 import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** The Spots tab on the desktop runtime: what each state shows, what its controls send, and how it reads. */
@@ -45,6 +58,7 @@ class SpotsScreenTest {
     private val intents = mutableListOf<SpotsIntent>()
     private val systemLocale = Locale.getDefault()
     private val saltLagoon = SpotId("salt-lagoon")
+    private val map = ScriptedSpotMap()
 
     @BeforeTest
     fun english() {
@@ -65,7 +79,7 @@ class SpotsScreenTest {
     ) {
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                PursuitOfWindTheme(darkTheme = false) { SpotsScreen(state = state, onIntent = { intents += it }) }
+                PursuitOfWindTheme(darkTheme = false) { SpotsScreen(state = state, map = map, onIntent = { intents += it }) }
             }
         }
     }
@@ -79,12 +93,12 @@ class SpotsScreenTest {
         runComposeUiTest {
             show(SpotsPreviewData.ready)
 
-            onNode(isHeading() and hasText("Your spots")).assertIsDisplayed()
+            onNode(isHeading() and hasText("Spots")).assertIsDisplayed()
             scrollTo("myspots.card.nordstrand-bay")
             onNode(isHeading() and hasText("Nordstrand Bay")).assertIsDisplayed()
-            onNodeWithTag("myspots.drive.nordstrand-bay").assert(hasText("2 h drive"))
+            onNodeWithTag("myspots.drive.nordstrand-bay").assert(hasText("2 h"))
             scrollTo("myspots.card.salt-lagoon")
-            onNodeWithTag("myspots.drive.salt-lagoon").assert(hasText("2 h 40 min drive"))
+            onNodeWithTag("myspots.drive.salt-lagoon").assert(hasText("2 h 40 min"))
             scrollTo("myspots.card.lake-weiss")
             onNodeWithTag("myspots.card.lake-weiss").assert(hasAnyDescendant(hasText("Lake Weiss")))
         }
@@ -99,30 +113,159 @@ class SpotsScreenTest {
                 .assert(hasText("Hourly forecast"))
                 .assert(clickLabel("Open the forecast for Salt Lagoon"))
                 .performClick()
-            onNodeWithTag("myspots.share.salt-lagoon")
-                .assert(hasText("Share"))
-                .assert(hasContentDescription("Share Salt Lagoon"))
-                .performClick()
+            onNodeWithTag("myspots.route.salt-lagoon").assert(hasContentDescription("Show the route to Salt Lagoon in maps")).performClick()
+            onNodeWithTag("myspots.share.salt-lagoon").assert(hasContentDescription("Share Salt Lagoon")).performClick()
             onNodeWithTag("myspots.change.salt-lagoon")
                 .assert(hasText("Change"))
                 .assert(hasContentDescription("Change Salt Lagoon"))
                 .performClick()
-            onNodeWithTag("myspots.remove.salt-lagoon")
-                .assert(hasText("Remove"))
-                .assert(hasContentDescription("Remove Salt Lagoon"))
-                .performClick()
+            onNodeWithContentDescription("Longer drive to Salt Lagoon").performClick()
+            onNodeWithTag("myspots.menu.salt-lagoon").assert(hasContentDescription("More for Salt Lagoon")).performClick()
+            onNodeWithTag("myspots.remove.salt-lagoon").assert(hasText("Delete the spot")).performClick()
+            onNodeWithTag("myspots.remove.salt-lagoon").assertDoesNotExist()
             onNodeWithTag("myspots.add").performClick()
 
             assertEquals(
                 listOf(
                     SpotsIntent.OpenSpot(saltLagoon),
+                    SpotsIntent.Route(saltLagoon),
                     SpotsIntent.Share(saltLagoon),
                     SpotsIntent.Change(saltLagoon),
-                    SpotsIntent.Remove(saltLagoon),
+                    SpotsIntent.ChangeDrive(saltLagoon, Step.UP),
+                    SpotsIntent.AskToRemove(saltLagoon),
                     SpotsIntent.AddSpot,
                 ),
                 intents,
             )
+        }
+
+    @Test
+    fun `the switch on the map takes a spot out of the forecast and into it`() =
+        runComposeUiTest {
+            show(SpotsPreviewData.all)
+
+            onNodeWithTag("myspots.forecast.lake-weiss")
+                .assert(hasText("To forecast"))
+                .assert(hasContentDescription("Lake Weiss in the daily forecast"))
+                .assertIsNotSelected()
+                .performClick()
+            scrollTo("myspots.card.salt-lagoon")
+            onNodeWithTag("myspots.forecast.salt-lagoon").assert(hasText("In forecast")).assertIsSelected().performClick()
+
+            assertEquals(
+                listOf<SpotsIntent>(
+                    SpotsIntent.SetInForecast(SpotId("lake-weiss"), inForecast = true),
+                    SpotsIntent.SetInForecast(saltLagoon, inForecast = false),
+                ),
+                intents,
+            )
+        }
+
+    @Test
+    fun `a tap just beside the switch is for the switch and not for the map behind it`() =
+        runComposeUiTest {
+            show(SpotsPreviewData.ready)
+
+            onNodeWithTag("myspots.forecast.lake-weiss").performTouchInput { click(Offset(centerX, 2f)) }
+            onNodeWithTag("myspots.forecast.lake-weiss").performTouchInput { click(Offset(centerX, height - 2f)) }
+
+            assertEquals<List<SpotsIntent>>(List(2) { SpotsIntent.SetInForecast(SpotId("lake-weiss"), inForecast = false) }, intents)
+        }
+
+    @Test
+    fun `each list keeps its place while the rider turns between the two`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            var state by mutableStateOf(SpotsPreviewData.ready)
+            setContent { PursuitOfWindTheme(darkTheme = false) { SpotsScreen(state = state, map = map, onIntent = {}) } }
+            scrollTo("myspots.card.salt-lagoon")
+            val before = onNodeWithTag("myspots.card.salt-lagoon").fetchSemanticsNode().positionInRoot
+
+            state = SpotsPreviewData.all
+            onNodeWithTag("myspots.card.lake-weiss").assertIsDisplayed()
+            state = SpotsPreviewData.ready
+
+            assertEquals(before, onNodeWithTag("myspots.card.salt-lagoon").fetchSemanticsNode().positionInRoot)
+        }
+
+    @Test
+    fun `in the dark theme the small map is dark too`() =
+        runComposeUiTest {
+            setContent { PursuitOfWindTheme(darkTheme = true) { SpotsScreen(state = SpotsPreviewData.ready, map = map, onIntent = {}) } }
+
+            assertTrue(assertNotNull(map.preview).dark)
+        }
+
+    @Test
+    fun `a failed pull says so also when no spot is in the forecast`() =
+        runComposeUiTest {
+            show(SpotsPreviewData.noneInForecastOffline)
+
+            onNodeWithTag("myspots.notice").assert(hasText("No connection. Showing the saved list of spots."))
+            onNodeWithTag("myspots.showAll").assertExists()
+        }
+
+    @Test
+    fun `the small map shows the place and a tap on it changes the spot`() =
+        runComposeUiTest {
+            show(SpotsPreviewData.removal.copy(removal = null))
+
+            scrollTo("myspots.card.salt-lagoon")
+            onNodeWithTag("myspots.map.salt-lagoon").performClick()
+
+            assertEquals(listOf<SpotsIntent>(SpotsIntent.Change(saltLagoon)), intents)
+            val shown = assertNotNull(map.preview)
+            assertTrue(shown.preview && !shown.dark)
+            assertEquals(MapCameraUi.SPOT_ZOOM, shown.start.zoom)
+        }
+
+    @Test
+    fun `the tabs turn between the forecast and all spots and there is no refresh button`() =
+        runComposeUiTest {
+            show(SpotsPreviewData.ready)
+
+            onNodeWithTag("myspots.tab.IN_FORECAST").assert(hasText("In forecast")).assertIsSelected()
+            onNodeWithTag("myspots.tab.ALL").assert(hasText("All spots")).assertIsNotSelected().performClick()
+            onNodeWithContentDescription("Refresh").assertDoesNotExist()
+
+            assertEquals(listOf<SpotsIntent>(SpotsIntent.ShowTab(SpotsTab.ALL)), intents)
+        }
+
+    @Test
+    fun `with no spot in the forecast the first tab leads to all of them`() =
+        runComposeUiTest {
+            show(SpotsPreviewData.noneInForecast)
+
+            onNodeWithTag("myspots.noneInForecast").assert(hasAnyDescendant(hasText("No spot in the forecast")))
+            onNodeWithTag("myspots.showAll").performClick()
+
+            assertEquals(listOf<SpotsIntent>(SpotsIntent.ShowTab(SpotsTab.ALL)), intents)
+        }
+
+    @Test
+    fun `deleting a spot asks first by its name`() =
+        runComposeUiTest {
+            show(SpotsPreviewData.removal)
+
+            onNodeWithText("Delete Salt Lagoon?").assertIsDisplayed()
+            onNodeWithTag("myspots.removeDialog.cancel").performClick()
+            onNodeWithTag("myspots.removeDialog.confirm").performClick()
+
+            assertEquals(listOf(SpotsIntent.KeepSpot, SpotsIntent.Remove(saltLagoon)), intents)
+        }
+
+    @Test
+    fun `a change on its way says so and keeps the card's height`() =
+        runComposeUiTest {
+            var state by mutableStateOf(SpotsPreviewData.ready)
+            setContent { PursuitOfWindTheme(darkTheme = false) { SpotsScreen(state = state, map = map, onIntent = {}) } }
+            scrollTo("myspots.card.salt-lagoon")
+            val idle = onNodeWithTag("myspots.card.salt-lagoon").fetchSemanticsNode().size.height
+
+            state = SpotsPreviewData.saving
+
+            onNodeWithTag("myspots.saving.salt-lagoon").assert(hasContentDescription("Saving…"))
+            onNodeWithTag("myspots.drive.salt-lagoon").assert(hasText("2 h 55 min"))
+            assertEquals(idle, onNodeWithTag("myspots.card.salt-lagoon").fetchSemanticsNode().size.height)
         }
 
     @Test
@@ -131,8 +274,13 @@ class SpotsScreenTest {
             show(SpotsPreviewData.restoring)
 
             scrollTo("myspots.card.nordstrand-bay")
-            onNodeWithTag("myspots.restoring.nordstrand-bay").assert(hasContentDescription("Restoring…"))
-            for (link in listOf("open", "share", "change", "remove")) onNodeWithTag("myspots.$link.nordstrand-bay").assertDoesNotExist()
+            onNodeWithTag("myspots.saving.nordstrand-bay").assert(hasContentDescription("Restoring…"))
+            // The map is only a picture until then.
+            onNodeWithTag("myspots.map.nordstrand-bay").assertHasNoClickAction()
+            val offered = listOf("open", "route", "share", "change", "menu", "forecast", "drive")
+            for (link in offered) {
+                onNodeWithTag("myspots.$link.nordstrand-bay").assertDoesNotExist()
+            }
         }
 
     @Test
@@ -176,7 +324,7 @@ class SpotsScreenTest {
 
             onNode(hasTestTag("myspots.loading") and hasContentDescription("Loading your spots")).assertExists()
             val refresh =
-                onNode(isHeading() and hasText("Your spots"))
+                onNode(isHeading() and hasText("Spots"))
                     .fetchSemanticsNode()
                     .config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]
                     .single { it.label == "Refresh" }
@@ -191,10 +339,12 @@ class SpotsScreenTest {
             Locale.setDefault(Locale.forLanguageTag("ru"))
             show(SpotsPreviewData.ready)
 
-            onNode(isHeading() and hasText("Твои споты")).assertIsDisplayed()
+            onNode(isHeading() and hasText("Споты")).assertIsDisplayed()
             scrollTo("myspots.card.nordstrand-bay")
-            onNodeWithTag("myspots.drive.nordstrand-bay").assert(hasText("2 часа в дороге"))
-            onNodeWithContentDescription("Удалить Nordstrand Bay").assertExists()
+            onNodeWithTag("myspots.drive.nordstrand-bay").assert(hasText("2 ч"))
+            onNodeWithTag("myspots.tab.ALL").assert(hasText("Все споты"))
+            onNodeWithTag("myspots.forecast.nordstrand-bay").assert(hasText("В прогнозе"))
+            onNodeWithContentDescription("Ещё: Nordstrand Bay").assertExists()
             onNodeWithTag("myspots.add").assert(hasText("Добавить спот"))
         }
 

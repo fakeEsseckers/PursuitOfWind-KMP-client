@@ -138,6 +138,22 @@ class TodayViewModelTest {
         }
 
     @Test
+    fun `a spot out of the forecast has no answer and gets it at once when it is back in`() =
+        runTest(dispatcher) {
+            riderWithSpot()
+            val spots = koin.get<SpotRepository>()
+            spots.setInForecast(NORDSTRAND, inForecast = false).value()
+
+            viewModel().state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.content == Content.Empty(Missing.SPOTS_IN_FORECAST) && !it.isRefreshing }
+                spots.setInForecast(NORDSTRAND, inForecast = true).value()
+
+                assertEquals(3, awaitState { it.days().size == 3 }.days().size)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `a spot moved while Today is shown gets the forecast of its new place at once`() =
         runTest(dispatcher) {
             riderWithSpot()
@@ -317,10 +333,12 @@ class TodayViewModelTest {
             val viewModel = viewModel()
             viewModel.onIntent(TodayIntent.SetUpProfile)
             viewModel.onIntent(TodayIntent.AddSpot)
+            viewModel.onIntent(TodayIntent.ChooseSpots)
 
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
                 assertEquals(TodayEffect.OpenProfile, awaitItem())
                 assertEquals(TodayEffect.AddSpot, awaitItem())
+                assertEquals(TodayEffect.OpenSpots, awaitItem())
                 expectNoEvents()
             }
         }

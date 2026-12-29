@@ -4,36 +4,37 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -41,7 +42,6 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ActionButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.AppSnackbarHost
-import io.github.esseckers.pursuitofwind.core.designsystem.component.BarIconButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.MessageState
 import io.github.esseckers.pursuitofwind.core.designsystem.component.RefreshNoticeBanner
 import io.github.esseckers.pursuitofwind.core.designsystem.component.Skeleton
@@ -50,6 +50,7 @@ import io.github.esseckers.pursuitofwind.core.designsystem.component.screenInset
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
+import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.action_add_spot
@@ -57,26 +58,35 @@ import io.github.esseckers.pursuitofwind.core.resources.action_refresh
 import io.github.esseckers.pursuitofwind.core.resources.action_retry
 import io.github.esseckers.pursuitofwind.core.resources.banner_spots_failed
 import io.github.esseckers.pursuitofwind.core.resources.banner_spots_offline
+import io.github.esseckers.pursuitofwind.core.resources.my_spots_about_all
+import io.github.esseckers.pursuitofwind.core.resources.my_spots_about_forecast
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_empty_body
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_empty_title
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_error_title
+import io.github.esseckers.pursuitofwind.core.resources.my_spots_in_forecast
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_loading
+import io.github.esseckers.pursuitofwind.core.resources.my_spots_tab_all
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_title
+import io.github.esseckers.pursuitofwind.core.resources.spots_none_in_forecast_body
+import io.github.esseckers.pursuitofwind.core.resources.spots_none_in_forecast_title
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.MySpotUi
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsIntent
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState.Content
+import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsTab
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The Spots tab: the rider's spots and "Add a spot". Stateless; `SpotsRoute`
- * connects it to its ViewModel and shows [snackbarHostState]'s messages (removed, with undo; a removal that could not
- * be saved). Pull to refresh, or the button by the title; screen readers get a "Refresh" action on the title too.
+ * The Spots tab: the spots Today gives an answer for, all of the rider's spots beside them, and "Add a spot". Stateless;
+ * `SpotsRoute` connects it to its ViewModel and shows [snackbarHostState]'s messages (removed, with undo; a change that
+ * could not be saved). [map] draws the small map of each card. The list is fetched as the tab opens and on a pull;
+ * screen readers get a "Refresh" action on the title for the pull.
  */
 @Composable
 internal fun SpotsScreen(
     state: SpotsState,
+    map: SpotMap,
     onIntent: (SpotsIntent) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
@@ -95,7 +105,10 @@ internal fun SpotsScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            SpotsTopBar(refreshLabel, refreshAction, refresh)
+            Column {
+                TabTitle(title = stringResource(Res.string.my_spots_title), modifier = Modifier.semantics { customActions = refreshAction })
+                if (state.showsTabs) SpotsTabs(state.tab, onShow = { onIntent(SpotsIntent.ShowTab(it)) })
+            }
         },
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
         contentWindowInsets = screenInsets(),
@@ -105,13 +118,23 @@ internal fun SpotsScreen(
             }
         },
     ) { padding ->
+        // Each list keeps its own place while the rider turns between the two, and past an empty one.
+        val scrolls = SpotsTab.entries.associateWith { key(it) { rememberLazyListState() } }
         Refreshable(state, refresh, modifier = Modifier.padding(padding)) {
             when (val content = state.content) {
                 Content.Loading -> LoadingSpots()
                 Content.Empty -> NoSpots(onAdd = { onIntent(SpotsIntent.AddSpot) })
                 is Content.Error -> SpotsError(content.message, refresh)
-                is Content.Ready -> SpotList(content.spots, state.notice, onIntent)
+                Content.NoneInForecast -> NoneInForecast(state, onIntent)
+                is Content.Ready -> SpotList(content.spots, state, map, onIntent, scroll = scrolls.getValue(state.tab))
             }
+        }
+        state.removal?.let { removal ->
+            RemoveSpotDialog(
+                name = removal.name,
+                onConfirm = { onIntent(SpotsIntent.Remove(removal.id)) },
+                onDismiss = { onIntent(SpotsIntent.KeepSpot) },
+            )
         }
     }
 }
@@ -134,27 +157,22 @@ private fun Refreshable(
     }
 }
 
-/** The title with a refresh button; the list also pulls to refresh. */
+/** The spots in the forecast, and all of them. */
 @Composable
-private fun SpotsTopBar(
-    refreshLabel: String,
-    refreshAction: List<CustomAccessibilityAction>,
-    onRefresh: () -> Unit,
+private fun SpotsTabs(
+    selected: SpotsTab,
+    onShow: (SpotsTab) -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.Bottom) {
-        TabTitle(
-            title = stringResource(Res.string.my_spots_title),
-            modifier = Modifier.weight(1f).semantics { customActions = refreshAction },
-        )
-        BarIconButton(
-            icon = AppIcons.Refresh,
-            label = refreshLabel,
-            onClick = onRefresh,
-            modifier =
-                Modifier
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
-                    .testTag("myspots.refresh"),
-        )
+    PrimaryTabRow(selectedTabIndex = selected.ordinal, containerColor = Color.Transparent) {
+        SpotsTab.entries.forEach { tab ->
+            Tab(
+                selected = tab == selected,
+                onClick = { onShow(tab) },
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = { Text(stringResource(if (tab == SpotsTab.ALL) Res.string.my_spots_tab_all else Res.string.my_spots_in_forecast)) },
+                modifier = Modifier.testTag("myspots.tab.${tab.name}"),
+            )
+        }
     }
 }
 
@@ -171,27 +189,29 @@ private fun AddSpotButton(onClick: () -> Unit) {
 @Composable
 private fun SpotList(
     spots: List<MySpotUi>,
-    notice: RefreshNotice?,
+    state: SpotsState,
+    map: SpotMap,
     onIntent: (SpotsIntent) -> Unit,
+    scroll: LazyListState,
 ) {
     LazyColumn(
+        state = scroll,
         modifier = Modifier.widthIn(max = Sizes.contentMaxWidth).fillMaxSize().testTag("myspots.list"),
         contentPadding = PaddingValues(start = Spacing.m, end = Spacing.m, top = Spacing.s, bottom = Sizes.fabClearance),
         verticalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
-        notice?.let {
-            item(key = "notice") {
-                RefreshNoticeBanner(
-                    notice = it,
-                    offline = Res.string.banner_spots_offline,
-                    failed = Res.string.banner_spots_failed,
-                    tagPrefix = "myspots",
-                    onRetry = { onIntent(SpotsIntent.Refresh) },
-                )
-            }
+        state.notice?.let {
+            item(key = "notice") { SpotsNotice(it, onIntent) }
         }
-        items(spots, key = { it.id.value }) { spot ->
-            SpotCard(spot = spot, onIntent = onIntent)
+        item(key = "about") {
+            Text(
+                text = stringResource(if (state.tab == SpotsTab.ALL) Res.string.my_spots_about_all else Res.string.my_spots_about_forecast),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        items(spots, key = { it.id.value }, contentType = { "spot" }) { spot ->
+            SpotCard(spot = spot, map = map, onIntent = onIntent)
         }
     }
 }
@@ -226,6 +246,46 @@ private fun NoSpots(onAdd: () -> Unit) {
                     text = stringResource(Res.string.action_add_spot),
                     onClick = onAdd,
                     modifier = Modifier.testTag("myspots.addFirst"),
+                )
+            },
+        )
+    }
+}
+
+/** The last refresh failed: what is shown is the saved list. */
+@Composable
+private fun SpotsNotice(
+    notice: RefreshNotice,
+    onIntent: (SpotsIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    RefreshNoticeBanner(
+        notice = notice,
+        offline = Res.string.banner_spots_offline,
+        failed = Res.string.banner_spots_failed,
+        tagPrefix = "myspots",
+        onRetry = { onIntent(SpotsIntent.Refresh) },
+        modifier = modifier,
+    )
+}
+
+/** There are spots, but Today counts none of them. */
+@Composable
+private fun NoneInForecast(
+    state: SpotsState,
+    onIntent: (SpotsIntent) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("myspots.noneInForecast")) {
+        state.notice?.let { SpotsNotice(it, onIntent, modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s)) }
+        MessageState(
+            icon = AppIcons.Pin,
+            title = stringResource(Res.string.spots_none_in_forecast_title),
+            body = stringResource(Res.string.spots_none_in_forecast_body),
+            action = {
+                ActionButton(
+                    text = stringResource(Res.string.my_spots_tab_all),
+                    onClick = { onIntent(SpotsIntent.ShowTab(SpotsTab.ALL)) },
+                    modifier = Modifier.testTag("myspots.showAll"),
                 )
             },
         )

@@ -10,6 +10,7 @@ import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
@@ -296,9 +297,8 @@ class AppNavigationTest {
             showApp()
             waitForTag("today.header")
             onNodeWithTag("tab.spots").performClick()
-            waitForTag("myspots.remove.spt_0001")
-            onNodeWithTag("myspots.list").performScrollToNode(hasTestTag("myspots.remove.spt_0001"))
-            onNodeWithTag("myspots.remove.spt_0001").performClick()
+            waitForTag("myspots.menu.spt_0001")
+            deleteFromList("spt_0001")
 
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasText("Undo")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("myspots.card.spt_0001").assertDoesNotExist()
@@ -306,7 +306,12 @@ class AppNavigationTest {
 
             // The spot added in its place is as it was, under an id of its own.
             waitForTag("myspots.open.spt_0002")
-            onNodeWithTag("myspots.refresh").performClick()
+            val refresh =
+                onNode(isHeading() and hasText("Spots"))
+                    .fetchSemanticsNode()
+                    .config[SemanticsActions.CustomActions]
+                    .single { it.label == "Refresh" }
+            runOnIdle { refresh.action() }
             waitForIdle()
             val left =
                 runBlocking {
@@ -319,6 +324,26 @@ class AppNavigationTest {
                 }
             assertEquals(listOf("Nordstrand Bay" to 2.hours), left)
             onNodeWithTag("myspots.card.spt_0001").assertDoesNotExist()
+        }
+
+    @Test
+    fun `with every spot out of the forecast Today leads to the Spots tab`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH, PHONE_HEIGHT)) {
+            runBlocking {
+                graph.koin
+                    .get<SpotRepository>()
+                    .setInForecast(NORDSTRAND, inForecast = false)
+                    .value()
+            }
+            showApp()
+
+            waitForTag("today.chooseSpots")
+            onNodeWithTag("today.chooseSpots").performClick()
+
+            // Straight to the list with the switch in it, and not to the same message again.
+            waitForTag("myspots.forecast.${NORDSTRAND.value}")
+            onNodeWithTag("tab.spots").assertIsSelected()
+            onNodeWithTag("myspots.tab.ALL").assertIsSelected()
         }
 
     @Test
@@ -459,8 +484,7 @@ class AppNavigationTest {
             openFromList("spt_0001")
             waitUntil(timeoutMillis = TIMEOUT_MS) { forecastOf("Nordstrand Bay") }
 
-            onNodeWithTag("myspots.list").performScrollToNode(hasTestTag("myspots.remove.spt_0001"))
-            onNodeWithTag("myspots.remove.spt_0001").performClick()
+            deleteFromList("spt_0001")
 
             // The pane is as before a spot was opened, not a "Spot not found" that Undo would not mend.
             waitForTag("myspots.noSpot")
@@ -577,6 +601,15 @@ class AppNavigationTest {
             val today = onNodeWithTag("tab.today").getUnclippedBoundsInRoot()
             assertEquals(today.top, onNodeWithTag("tab.profile").getUnclippedBoundsInRoot().top)
         }
+
+    /** Deletes [spotId] from its card's menu and confirms it. */
+    private fun ComposeUiTest.deleteFromList(spotId: String) {
+        onNodeWithTag("myspots.list").performScrollToNode(hasTestTag("myspots.menu.$spotId"))
+        onNodeWithTag("myspots.menu.$spotId").performClick()
+        onNodeWithTag("myspots.remove.$spotId").performClick()
+        waitForTag("myspots.removeDialog.confirm")
+        onNodeWithTag("myspots.removeDialog.confirm").performClick()
+    }
 
     /** Opens the forecast of [spotId] from the Spots list. */
     private fun ComposeUiTest.openFromList(spotId: String) {

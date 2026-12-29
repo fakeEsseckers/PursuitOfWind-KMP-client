@@ -80,13 +80,13 @@ internal class MapLibreSpotMap(
         val reportBaseMap by rememberUpdatedState(onBaseMap)
         val colors = MapColors.current()
         val interactions = if (map.preview) MapInteractions.None else rememberInteractions(onTap)
-        // Another attempt starts the map over, which loads the base map again.
-        key(map.attempt) {
+        // Another attempt, or another base map, starts the map over.
+        key(map.attempt, map.dark) {
             // The device's own position, read only once the system has let the app (the screen decides: `position.shown`).
             val location = rememberLocationState(enabled = map.position.shown)
             val state =
                 rememberMapState(
-                    baseStyle = BaseStyle.Uri(STYLE_URL),
+                    baseStyle = BaseStyle.Uri(if (map.dark) DARK_STYLE_URL else STYLE_URL),
                     initialCameraPosition = CameraPosition(center = map.start.center.toPosition(), zoom = map.start.zoom),
                 ) {
                     SpotLayers(currentMap, colors, currentOnSpot, location)
@@ -124,6 +124,9 @@ internal class MapLibreSpotMap(
     private companion object {
         /** OpenFreeMap's general-purpose style: roads, water and place names. */
         const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
+
+        /** Its dark style, for the small pictures in dark cards. */
+        const val DARK_STYLE_URL = "https://tiles.openfreemap.org/styles/dark"
     }
 }
 
@@ -172,8 +175,8 @@ private fun MapOverlayScope.Shore(
 }
 
 /**
- * The colors the map draws with, from the app's theme. The base map is light in both themes, so names are dark with a
- * light halo, as on any street map.
+ * The colors the map draws with, from the app's theme. A base map with names on it is light in both themes, so they are
+ * dark with a light halo, as on any street map; the dark one is only for a picture of one place.
  */
 private data class MapColors(
     val rideable: Color,

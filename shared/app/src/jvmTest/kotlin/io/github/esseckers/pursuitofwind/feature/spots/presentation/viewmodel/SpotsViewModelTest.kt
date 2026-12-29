@@ -8,6 +8,7 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.error_network
+import io.github.esseckers.pursuitofwind.core.ui.Step
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
 import io.github.esseckers.pursuitofwind.data.fake.NetworkMode
@@ -17,11 +18,13 @@ import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
+import io.github.esseckers.pursuitofwind.feature.spots.domain.entity.RemovedSpot
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.MySpotUi
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsEffect
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsIntent
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState.Content
+import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsTab
 import io.github.esseckers.pursuitofwind.testing.HeldRequests
 import io.github.esseckers.pursuitofwind.testing.addSpot
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
@@ -40,6 +43,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -51,8 +55,9 @@ class SpotsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val clock = ControllableClock(at(SATURDAY, 8))
     private val adds = HeldRequests { it.method == HttpMethod.Post && it.url.encodedPath == "/v1/spots" }
+    private val spotSaves = HeldRequests { it.method == HttpMethod.Put && it.url.encodedPath.startsWith("/v1/spots/") }
     private val graph =
-        testGraph(clock, module { single<HttpClientEngine> { adds.engine(get<FakePursuitOfWindServer>()) } })
+        testGraph(clock, module { single<HttpClientEngine> { adds.engine(spotSaves.engine(get<FakePursuitOfWindServer>())) } })
     private val koin: Koin = graph.koin
     private val server get() = koin.get<FakePursuitOfWindServer>()
     private val spots get() = koin.get<SpotRepository>()
@@ -70,6 +75,7 @@ class SpotsViewModelTest {
     fun tearDown() {
         // A test that failed while a request was held must not leave its request waiting.
         adds.release()
+        spotSaves.release()
         viewModels.clear()
         koin.close()
         releaseMainDispatcher()
@@ -113,6 +119,167 @@ class SpotsViewModelTest {
         }
 
     @Test
+    fun `drive steps are saved as they are made and end at the last value`() =
+        runTest(dispatcher) {
+            twoSpots()
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitSettled()
+                viewModel.onIntent(SpotsIntent.ChangeDrive(saltLagoon, Step.UP))
+                viewModel.onIntent(SpotsIntent.ChangeDrive(saltLagoon, Step.UP))
+                // Shown at once, before anything is saved.
+                val shown = awaitState { state -> state.salt().drive == 190.minutes }
+                assertEquals(true, shown.salt().saving)
+
+                awaitState { state -> state.spots().none { it.saving } && state.salt().drive == 190.minutes }
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(listOf("Nordstrand Bay" to 120, "Salt Lagoon" to 190), savedSpots())
+        }
+
+    @Test
+    fun `taps while a save is in flight go out together in one more request`() =
+        runTest(dispatcher) {
+            twoSpots()
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitSettled()
+                spotSaves.hold()
+                viewModel.onIntent(SpotsIntent.ChangeDrive(saltLagoon, Step.UP))
+                spotSaves.awaitHeld()
+                viewModel.onIntent(SpotsIntent.ChangeDrive(saltLagoon, Step.UP))
+                viewModel.onIntent(SpotsIntent.ChangeDrive(saltLagoon, Step.UP))
+                viewModel.onIntent(SpotsIntent.ChangeDrive(saltLagoon, Step.UP))
+                spotSaves.release()
+
+                val saved = awaitState { state -> !state.salt().saving }
+                assertEquals(220.minutes, saved.salt().drive)
+                assertEquals(2, spotSaves.sent)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals("Salt Lagoon" to 220, savedSpots().last())
+        }
+
+    @Test
+    fun `changes made just before the tab is left are all still saved`() =
+        runTest(dispatcher) {
+            twoSpots()
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitSettled()
+                spotSaves.hold()
+                viewModel.onIntent(SpotsIntent.ChangeDrive(saltLagoon, Step.UP))
+                spotSaves.awaitHeld()
+                // Waits for the held request, which is still running when the tab goes away.
+                viewModel.onIntent(SpotsIntent.ChangeDrive(saltLagoon, Step.UP))
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModels.clear()
+            spotSaves.release()
+
+            spots.spots.first { cached -> cached.value.any { it.id == saltLagoon && it.drive == 190.minutes } }
+            assertEquals("Salt Lagoon" to 190, savedSpots().last())
+        }
+
+    @Test
+    fun `a spot removed while its save is in flight stays removed and its unsent change is dropped`() =
+        runTest(dispatcher) {
+            twoSpots()
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitSettled()
+                spotSaves.hold()
+                viewModel.onIntent(SpotsIntent.ChangeDrive(saltLagoon, Step.UP))
+                spotSaves.awaitHeld()
+                // Waits behind the held save, and would fail with the spot gone if it were sent.
+                viewModel.onIntent(SpotsIntent.ChangeDrive(saltLagoon, Step.UP))
+                viewModel.onIntent(SpotsIntent.Remove(saltLagoon))
+                assertEquals(listOf("Nordstrand Bay"), awaitState { it.spots().size == 1 }.spots().map { it.name })
+                spotSaves.release()
+
+                val removed = awaitState { it.inputs.removing.isEmpty() && it.inputs.saving.isEmpty() }
+                assertEquals(listOf("Nordstrand Bay"), removed.spots().map { it.name })
+                assertEquals(emptyMap(), removed.inputs.edits)
+                assertEquals(1, spotSaves.sent)
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
+                val removed = assertIs<SpotsEffect.Removed>(awaitItem()).removed.spot
+                // As the rider saw it last, with the change that was not sent.
+                assertEquals("Salt Lagoon" to 190.minutes, removed.name to removed.drive)
+                expectNoEvents()
+            }
+            assertEquals(listOf("Nordstrand Bay" to 120), savedSpots())
+        }
+
+    @Test
+    fun `a change that cannot be saved goes back to the cached value and says why`() =
+        runTest(dispatcher) {
+            twoSpots()
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitSettled()
+                server.networkMode = NetworkMode.OFFLINE
+                viewModel.onIntent(SpotsIntent.ChangeDrive(NORDSTRAND, Step.UP))
+                awaitState { state -> state.spots().single { it.id == NORDSTRAND }.let { it.drive == 135.minutes && it.saving } }
+                val reverted = awaitState { state -> state.spots().single { it.id == NORDSTRAND }.let { !it.saving } }
+                assertEquals(2.hours, reverted.spots().single { it.id == NORDSTRAND }.drive)
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.effects.test(
+                timeout = TURBINE_TIMEOUT,
+            ) { assertEquals(SpotsEffect.SaveFailed(Res.string.error_network), awaitItem()) }
+            server.networkMode = NetworkMode.NORMAL
+            assertEquals("Nordstrand Bay" to 120, savedSpots().first())
+        }
+
+    @Test
+    fun `a spot leaves the forecast and comes back into it without a connection`() =
+        runTest(dispatcher) {
+            twoSpots()
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitSettled()
+                server.networkMode = NetworkMode.OFFLINE
+                viewModel.onIntent(SpotsIntent.SetInForecast(saltLagoon, inForecast = false))
+                awaitState { state -> state.spots().map { it.id } == listOf(NORDSTRAND) }
+                viewModel.onIntent(SpotsIntent.ShowTab(SpotsTab.ALL))
+                assertFalse(awaitState { it.tab == SpotsTab.ALL }.salt().inForecast)
+                viewModel.onIntent(SpotsIntent.SetInForecast(saltLagoon, inForecast = true))
+                awaitState { it.salt().inForecast }
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a spot removed from outside the forecast stays outside it after undo`() =
+        runTest(dispatcher) {
+            twoSpots()
+            spots.setInForecast(saltLagoon, inForecast = false).value()
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitSettled()
+                viewModel.onIntent(SpotsIntent.ShowTab(SpotsTab.ALL))
+                viewModel.onIntent(SpotsIntent.Remove(saltLagoon))
+                awaitState { it.inputs.removing.isEmpty() && it.spots().size == 1 && it.tab == SpotsTab.ALL }
+                val removed = assertIs<SpotsEffect.Removed>(viewModel.effects.first()).removed
+                assertFalse(removed.inForecast)
+                viewModel.onIntent(SpotsIntent.Undo(removed))
+                awaitState { it.inputs.restoring.isEmpty() && it.spots().size == 2 }
+                cancelAndIgnoreRemainingEvents()
+            }
+            val choice = spots.forecastChoice.first { it.leftOut.isNotEmpty() }
+            assertEquals(listOf("Nordstrand Bay"), choice.inForecast.value.map { it.name })
+        }
+
+    @Test
     fun `a removed spot goes at once and undo adds it again as it was`() =
         runTest(dispatcher) {
             twoSpots()
@@ -130,13 +297,15 @@ class SpotsViewModelTest {
                 awaitState { it.inputs.removing.isEmpty() && it.spots().size == 1 }
                 cancelAndIgnoreRemainingEvents()
             }
-            viewModel.effects.test(timeout = TURBINE_TIMEOUT) { assertEquals(SpotsEffect.Removed(nordstrand), awaitItem()) }
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
+                assertEquals(SpotsEffect.Removed(RemovedSpot(nordstrand, inForecast = true)), awaitItem())
+            }
             // Gone on the server too: a refresh does not bring it back.
             assertEquals(listOf("Salt Lagoon" to 160), savedSpots())
 
             viewModel.state.test(timeout = TURBINE_TIMEOUT) {
                 adds.hold()
-                viewModel.onIntent(SpotsIntent.Undo(nordstrand))
+                viewModel.onIntent(SpotsIntent.Undo(RemovedSpot(nordstrand, inForecast = true)))
                 // Back in its place at once, before the server has answered.
                 val back = awaitState { state -> state.spots().any { it.id == NORDSTRAND && it.restoring } }
                 assertEquals(listOf("Nordstrand Bay", "Salt Lagoon"), back.spots().map { it.name })
@@ -170,7 +339,7 @@ class SpotsViewModelTest {
                 viewModel.onIntent(SpotsIntent.Remove(NORDSTRAND))
                 awaitState { it.inputs.removing.isEmpty() && it.spots().size == 1 }
                 server.networkMode = NetworkMode.OFFLINE
-                viewModel.onIntent(SpotsIntent.Undo(nordstrand))
+                viewModel.onIntent(SpotsIntent.Undo(RemovedSpot(nordstrand, inForecast = true)))
                 awaitState { state -> state.spots().any { it.restoring } }
                 awaitState { state -> state.inputs.restoring.isEmpty() && state.spots().size == 1 }
                 cancelAndIgnoreRemainingEvents()
@@ -236,6 +405,24 @@ class SpotsViewModelTest {
         }
 
     @Test
+    fun `the way to a spot is asked of the app once and never for a spot that is gone`() =
+        runTest(dispatcher) {
+            twoSpots()
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitSettled()
+                viewModel.onIntent(SpotsIntent.Route(SpotId("gone")))
+                viewModel.onIntent(SpotsIntent.Route(saltLagoon))
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
+                assertEquals(SpotsEffect.OpenRoute(GeoPoint(53.0712, 8.2156)), awaitItem())
+                expectNoEvents()
+            }
+        }
+
+    @Test
     fun `offline with nothing cached shows an error and a retry recovers`() =
         runTest(dispatcher) {
             server.networkMode = NetworkMode.OFFLINE
@@ -257,6 +444,8 @@ class SpotsViewModelTest {
 
             assertIs<SpotsViewModel>(fromGraph[SpotsViewModel::class])
         }
+
+    private fun SpotsState.salt(): MySpotUi = spots().single { it.id == saltLagoon }
 
     private fun SpotsState.spots(): List<MySpotUi> = (content as? Content.Ready)?.spots.orEmpty()
 

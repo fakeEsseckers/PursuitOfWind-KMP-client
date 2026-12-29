@@ -261,15 +261,28 @@
 
     <!-- Spots tab -->
     <string name="tab_spots">Spots</string>
-    <string name="my_spots_title">Your spots</string>
+    <string name="my_spots_title">Spots</string>
+    <string name="my_spots_in_forecast">In forecast</string>
+    <string name="my_spots_to_forecast">To forecast</string>
+    <string name="my_spots_forecast_switch">%1$s in the daily forecast</string>
+    <string name="my_spots_tab_all">All spots</string>
+    <string name="my_spots_about_forecast">Each spot here gets an answer on Today every day. Changes are saved at once.</string>
+    <string name="my_spots_about_all">Today counts only the spots marked “In forecast”. Changes are saved at once.</string>
+    <string name="spots_none_in_forecast_title">No spot in the forecast</string>
+    <string name="spots_none_in_forecast_body">Tap “To forecast” on the spots you want an answer for every day.</string>
+    <string name="action_choose_spots">Choose spots</string>
+    <string name="my_spots_map">%1$s on the map</string>
+    <string name="my_spots_menu">More for %1$s</string>
+    <string name="my_spots_delete">Delete the spot</string>
+    <string name="my_spots_delete_title">Delete %1$s?</string>
+    <string name="my_spots_delete_body">The spot and its forecast go from your list.</string>
     <string name="my_spots_forecast">Hourly forecast</string>
     <string name="action_change">Change</string>
     <string name="my_spots_change">Change %1$s</string>
-    <string name="action_remove">Remove</string>
-    <string name="my_spots_remove">Remove %1$s</string>
-    <string name="my_spots_removed">%1$s removed</string>
+    <string name="my_spots_removed">%1$s deleted</string>
     <string name="action_undo">Undo</string>
     <string name="action_add_spot">Add a spot</string>
+    <string name="my_spots_saving">Saving…</string>
     <string name="my_spots_restoring">Restoring…</string>
     <string name="my_spots_save_failed">Couldn’t save the change.</string>
     <string name="my_spots_loading">Loading your spots</string>

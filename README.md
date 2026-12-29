@@ -78,7 +78,7 @@ A rider without their own kites, at a resort for example, turns on "I rent kites
 
 The app speaks English and Russian. It follows the phone, and the profile has a language choice (each language by its own name) that applies at once and stays on the device. Strings come from Compose Multiplatform resources, which read the platform's locale, so a new language composes the screens again; the back stack and every screen's ViewModel live above that, and the rider stays where they were, with what they typed.
 
-After that the app opens on Today, with Today, Spots and Profile as tabs. The Profile tab is the same form, saved in place: "Save" appears once something changed, and a failed save says why and keeps what was typed. The form's button ("Continue" in onboarding, "Save" in the tab) stands under the form and over the keyboard, so it is in reach wherever the form is scrolled to; only a window too short for that (a phone on its side with the keyboard up) keeps it at the end of the form. Today's empty states lead to the profile or the map where a spot is added.
+After that the app opens on Today, with Today, Spots and Profile as tabs. The Profile tab is the same form, saved in place: "Save" appears once something changed, and a failed save says why and keeps what was typed. The form's button ("Continue" in onboarding, "Save" in the tab) floats over the form and the keyboard with nothing behind it, so it is in reach wherever the form is scrolled to, and the end of the form scrolls clear of it; only a window too short for that (a phone on its side with the keyboard up) keeps it at the end of the form. Today's empty states lead to the profile, the map where a spot is added, or the Spots tab.
 
 The profile also has the switch for [notifications](#notifications), off until the rider turns it on. There is no separate Settings screen: units, language and the alerts switch are in the profile.
 
@@ -88,10 +88,12 @@ Text fields keep their own text and cursor while the form lives in the ViewModel
 
 ## Spots
 
-The Spots tab lists the rider's own spots by name; nobody else sees them, and there is no catalog to pick from ([ADR 0022](docs/adr/0022-own-spots-only.md)). Every spot gets an answer on Today. Each card has the drive from home, the hourly forecast, "Share", "Change" (its name, drive, place and water) and "Remove"; "Add a spot" floats over the list.
+The Spots tab lists the rider's own spots by name; nobody else sees them, and there is no catalog to pick from ([ADR 0022](docs/adr/0022-own-spots-only.md)). "In forecast" has the spots Today and the notifications count, "All spots" has every one. Each card has a small map with the spot's pin, the switch into the forecast and out of it, "Change" (its name, drive, place and water), the route in a maps app, "Share", a menu with "Delete the spot", the drive from home in steps and the hourly forecast; "Add a spot" floats over the list.
 
-- **Remove and undo:** "Remove" deletes the spot, which hides it at once, with "Undo" in the snackbar. A deleted spot is gone from the server, so "Undo" adds a new one with the same name, place, water and drive; session windows announced for the old one are not announced again. A removal that fails brings the spot back and says why, and either one finishes even if the rider leaves the tab meanwhile.
-- **Refresh:** the tab refreshes when it opens and on pull-to-refresh. `SpotRepository` runs refreshes and writes of the spots one at a time, from any screen, so a refresh never brings back the list from before a change.
+- **In the forecast or not:** a new spot is in the forecast. The choice is kept on the phone and needs no connection; after a new installation every spot is in the forecast again ([ADR 0024](docs/adr/0024-which-spots-are-in-the-forecast.md)).
+- **The drive** changes on the card and is saved at once. Quick taps go out as a request or two, and a save that fails puts the old value back and says why.
+- **Delete and undo:** "Delete the spot" asks first and hides the spot at once, with "Undo" in the snackbar. A deleted spot is gone from the server, so "Undo" adds a new one with the same name, place, water and drive; session windows announced for the old one are not announced again. A removal that fails brings the spot back and says why, and either one finishes even if the rider leaves the tab meanwhile.
+- **Refresh:** the tab refreshes when it opens and on pull-to-refresh; there is no button for it. `SpotRepository` runs refreshes and writes of the spots one at a time, from any screen, so a refresh never brings back the list from before a change.
 
 ### Adding a spot
 
@@ -225,6 +227,7 @@ A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full che
 | [0021](docs/adr/0021-rental-kites-are-a-device-setting.md) | Rental kites are a device setting |
 | [0022](docs/adr/0022-own-spots-only.md) | Own spots only: no crews, no shared catalog, no name |
 | [0023](docs/adr/0023-a-spot-in-three-steps-and-sharing-as-text.md) | A spot in three steps, its place as text, and sharing as a message |
+| [0024](docs/adr/0024-which-spots-are-in-the-forecast.md) | Which spots are in the forecast is the phone's choice, and the Spots tab edits again |
 
 ## Roadmap
 
@@ -239,7 +242,7 @@ A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full che
 9. Ready for a server: a build takes its address, the engine and the contract are published for it, release builds with R8 — done; store listings come with the first store release
 10. Every build talks to a server; the fake backend is for tests only — done (the iOS half is built only in CI, which gives the address on the command line; `Config.local.xcconfig` is not yet tried on a Mac)
 11. Deleting an account: the contract (`DELETE /v1/me`), the data layer, the Profile action and the server's half — done
-12. One rider, own spots: crews, the shared catalog and the rider's name are out of the contract (version 2.0.0), the data layer and the app — done ([ADR 0022](docs/adr/0022-own-spots-only.md)); a shorter first launch, a spot in three steps or by coordinates, and sharing — done, not yet run on a phone ([ADR 0023](docs/adr/0023-a-spot-in-three-steps-and-sharing-as-text.md))
+12. One rider, own spots: crews, the shared catalog and the rider's name are out of the contract (version 2.0.0), the data layer and the app — done ([ADR 0022](docs/adr/0022-own-spots-only.md)); a shorter first launch, a spot in three steps or by coordinates, and sharing — done, not yet run on a phone ([ADR 0023](docs/adr/0023-a-spot-in-three-steps-and-sharing-as-text.md)); choosing which spots are in the forecast, with a small map on each card — done, not yet run on a phone ([ADR 0024](docs/adr/0024-which-spots-are-in-the-forecast.md))
 13. Server phase, in its [own repository](https://github.com/fakeEsseckers/PursuitOfWind-backend): the API and a staging are running on contract 2.0.0 — done; next is trying the app on phones, then the first store release, on Android first
 
 ## Disclaimer

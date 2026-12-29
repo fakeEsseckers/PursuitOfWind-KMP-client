@@ -25,5 +25,6 @@ One decision per file, numbered in order, never renumbered. Superseded records s
 | [0019](0019-deleting-an-account.md) | Deleting an account | Accepted; the crew and catalog rules superseded by 0022 |
 | [0020](0020-route-to-a-spot-with-a-web-link.md) | Route to a spot with a web link | Accepted |
 | [0021](0021-rental-kites-are-a-device-setting.md) | Rental kites are a device setting | Accepted; what the profile shows superseded by 0023 |
-| [0022](0022-own-spots-only.md) | Own spots only: no crews, no shared catalog, no name | Accepted |
-| [0023](0023-a-spot-in-three-steps-and-sharing-as-text.md) | A spot in three steps, its place as text, and sharing as a message | Accepted |
+| [0022](0022-own-spots-only.md) | Own spots only: no crews, no shared catalog, no name | Accepted; which spots Today counts superseded by 0024 |
+| [0023](0023-a-spot-in-three-steps-and-sharing-as-text.md) | A spot in three steps, its place as text, and sharing as a message | Accepted; what a card of the Spots tab does superseded by 0024 |
+| [0024](0024-which-spots-are-in-the-forecast.md) | Which spots are in the forecast is the phone's choice, and the Spots tab edits again | Accepted |
