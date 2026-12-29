@@ -140,11 +140,12 @@ class AccountDeletionRepositoryTest {
                 assertNotNull(alex.network.tokens.read("installation_id"))
                 CacheOwnership.USER_TABLES.forEach { assertTrue(alex.rows(it) > 0, it) }
                 assertEquals(
-                    "Alex",
+                    ALEX.own.weightKg,
                     alex.profiles.profile
                         .first()
                         .value
-                        ?.displayName,
+                        ?.own
+                        ?.weightKg,
                 )
                 assertTrue(alex.alerts.enabled.first())
                 assertEquals(

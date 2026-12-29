@@ -24,7 +24,6 @@ public enum class WindUnitDto {
  */
 @Serializable
 public data class RiderProfileDto(
-    val displayName: String,
     val weightKg: Double,
     val level: SkillLevelDto,
     val quiverM2: List<Double>,

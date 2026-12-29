@@ -24,7 +24,6 @@ internal object ProfileFormMapper {
         val rider = profile.own
         val limitUnit = limitUnit(profile.windUnit)
         return ProfileForm(
-            name = profile.displayName,
             weightKg = formatTenths(rider.weightKg),
             level = rider.level,
             unit = profile.windUnit,
@@ -40,16 +39,12 @@ internal object ProfileFormMapper {
         )
     }
 
-    /** [form] after [edit]. Text arrives already filtered by its field (name length, [acceptsNumber]); steppers stop at their bounds. */
+    /** [form] after [edit]. Text arrives already filtered by its field ([acceptsNumber]); steppers stop at their bounds. */
     fun edit(
         form: ProfileForm,
         edit: ProfileEdit,
     ): ProfileForm =
         when (edit) {
-            is ProfileEdit.Name -> {
-                form.copy(name = edit.text)
-            }
-
             is ProfileEdit.Weight -> {
                 form.copy(weightKg = edit.text)
             }
@@ -105,8 +100,6 @@ internal object ProfileFormMapper {
     /** The profile to save, or every field that needs fixing. */
     fun check(form: ProfileForm): ProfileCheck {
         val errors = mutableMapOf<ProfileField, ProfileError>()
-        val name = form.name.trim()
-        if (name.isEmpty()) errors[ProfileField.NAME] = ProfileError.NAME_MISSING
         val weight = parseNumber(form.weightKg)
         when (weight) {
             null -> errors[ProfileField.WEIGHT] = ProfileError.WEIGHT_MISSING
@@ -116,7 +109,6 @@ internal object ProfileFormMapper {
         if (errors.isNotEmpty() || weight == null) return ProfileCheck.Invalid(errors)
         return ProfileCheck.Valid(
             Profile(
-                displayName = name,
                 own =
                     RiderProfile(
                         weightKg = weight,

@@ -19,7 +19,6 @@ import kotlin.time.Duration.Companion.hours
 
 val ALEX_PROFILE =
     RiderProfileDto(
-        displayName = "Alex",
         weightKg = 80.0,
         level = SkillLevelDto.INTERMEDIATE,
         quiverM2 = listOf(7.0, 9.0, 12.0),

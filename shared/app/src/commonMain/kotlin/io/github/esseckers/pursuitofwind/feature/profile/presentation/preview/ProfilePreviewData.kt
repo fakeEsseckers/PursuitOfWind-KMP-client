@@ -19,7 +19,6 @@ import io.github.esseckers.pursuitofwind.feature.profile.presentation.viewmodel.
 internal object ProfilePreviewData {
     val alex =
         Profile(
-            displayName = "Alex",
             own = RiderProfile(weightKg = 80.0, level = SkillLevel.INTERMEDIATE, quiverM2 = listOf(7.0, 9.0, 12.0)),
             windUnit = WindUnit.KNOTS,
         )
@@ -35,7 +34,7 @@ internal object ProfilePreviewData {
     /** Alex's profile with the weight changed, not saved yet. */
     val edited = reduce(ProfileResult.Loaded(alex), ProfileResult.Edited(ProfileEdit.Weight("78")))
 
-    /** A new rider tried to continue without a name, with a weight out of range and a wind range upside down. */
+    /** A new rider tried to continue with a weight out of range and a wind range upside down. */
     val invalid =
         reduce(
             ProfileResult.Loaded(null),

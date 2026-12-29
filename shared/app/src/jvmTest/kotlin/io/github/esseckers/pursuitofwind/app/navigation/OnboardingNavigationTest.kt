@@ -101,7 +101,6 @@ class OnboardingNavigationTest {
             onNodeWithTag("welcome.start").performScrollTo().performClick()
 
             waitFor("profile.form")
-            onNodeWithTag("profile.name").performTextInput("Mira")
             onNodeWithTag("profile.weight").performTextInput("70")
             onNodeWithTag("profile.save").performClick()
 
@@ -121,13 +120,14 @@ class OnboardingNavigationTest {
 
             runBlocking {
                 assertEquals(
-                    "Mira",
+                    70.0,
                     graph.koin
                         .get<ProfileRepository>()
                         .profile
                         .first()
                         .value
-                        ?.displayName,
+                        ?.own
+                        ?.weightKg,
                 )
                 val followed =
                     graph.koin
@@ -156,7 +156,6 @@ class OnboardingNavigationTest {
             onNodeWithTag("welcome").assertIsDisplayed()
             onNodeWithTag("welcome.start").performScrollTo().performClick()
             waitFor("profile.form")
-            onNodeWithTag("profile.name").performTextInput("Mira")
             onNodeWithTag("profile.weight").performTextInput("70")
             onNodeWithTag("profile.save").performClick()
             showList("spots")
@@ -221,7 +220,6 @@ class OnboardingNavigationTest {
             waitFor("welcome")
             onNodeWithTag("welcome.start").performScrollTo().performClick()
             waitFor("profile.form")
-            onNodeWithTag("profile.name").performTextInput("Mira")
             onNodeWithTag("profile.weight").performTextInput("70")
             onNodeWithTag("profile.save").performClick()
             showList("spots")
@@ -283,7 +281,6 @@ class OnboardingNavigationTest {
             waitFor("welcome")
             onNodeWithTag("welcome.start").performScrollTo().performClick()
             waitFor("profile.form")
-            onNodeWithTag("profile.name").performTextInput("Mira")
             onNodeWithTag("profile.weight").performTextInput("70")
             onNodeWithTag("profile.save").performClick()
             showList("spots")
@@ -292,7 +289,7 @@ class OnboardingNavigationTest {
 
             onNodeWithContentDescription("Back").performClick()
             waitFor("profile.form")
-            onNodeWithTag("profile.name").assert(hasText("Mira"))
+            onNodeWithTag("profile.weight").assert(hasText("70"))
         }
 
     @Test

@@ -10,7 +10,6 @@ import kotlin.time.Instant
 class ContractJsonTest {
     private val profile =
         RiderProfileDto(
-            displayName = "Alex",
             weightKg = 80.0,
             level = SkillLevelDto.INTERMEDIATE,
             quiverM2 = listOf(7.0, 9.0, 12.0),

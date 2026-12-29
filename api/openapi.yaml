@@ -626,14 +626,8 @@ components:
         `ridingToHour`; otherwise the request fails with `422 VALIDATION_FAILED`. `PUT` replaces the whole profile: a
         field left out takes its default, so riding hours left out become 9 to 21, and an end left out is 21 even
         when the start sent is later.
-      required: [displayName, weightKg, level, quiverM2, minSessionMinutes, maxDriveMinutes, windUnit]
+      required: [weightKg, level, quiverM2, minSessionMinutes, maxDriveMinutes, windUnit]
       properties:
-        displayName:
-          type: string
-          minLength: 1
-          maxLength: 40
-          pattern: '\S'
-          description: Must contain a non-space character.
         weightKg:
           type: number
           minimum: 30
@@ -684,8 +678,7 @@ components:
         windUnit:
           $ref: '#/components/schemas/WindUnit'
       examples:
-        - displayName: Alex
-          weightKg: 80
+        - weightKg: 80
           level: INTERMEDIATE
           quiverM2: [7, 9, 12]
           minSessionMinutes: 120
@@ -693,8 +686,7 @@ components:
           ridingFromHour: 9
           ridingToHour: 21
           windUnit: KNOTS
-        - displayName: Mira
-          weightKg: 62.5
+        - weightKg: 62.5
           level: ADVANCED
           quiverM2: [6, 8, 10]
           minWindMps: 6.2

@@ -45,7 +45,6 @@ internal fun <T> Outcome<T>.value(): T = assertIs<Outcome.Success<T>>(this, toSt
 
 internal val ALEX: Profile =
     Profile(
-        displayName = "Alex",
         own =
             RiderProfile(
                 weightKg = 80.0,

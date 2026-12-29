@@ -173,7 +173,7 @@ private fun ProfileFields(
     onIntent: (ProfileIntent) -> Unit,
 ) {
     val onEdit: (ProfileEdit) -> Unit = { onIntent(ProfileIntent.Edit(it)) }
-    AboutYouFields(form = state.form, version = state.formVersion, errors = state.errors, onEdit = onEdit)
+    WeightField(form = state.form, version = state.formVersion, errors = state.errors, onEdit = onEdit)
     LevelChoice(level = state.form.level, onEdit = onEdit)
     KiteChoices(
         kites = state.kites,

@@ -177,7 +177,6 @@
     <string name="profile_title">Profile</string>
     <string name="profile_setup_title">About you</string>
     <string name="profile_setup_intro">Your weight, level and kites decide which wind works for you.</string>
-    <string name="profile_name">Name</string>
     <string name="profile_weight">Weight</string>
     <string name="unit_kg">kg</string>
     <string name="profile_level">Level</string>
@@ -217,7 +216,6 @@
     <string name="profile_wind_range_hint">Leave empty to use the range of your level.</string>
     <string name="profile_min_wind">Lowest wind</string>
     <string name="profile_max_wind">Highest wind</string>
-    <string name="profile_error_name">Enter your name</string>
     <string name="profile_error_weight">Enter your weight</string>
     <string name="profile_error_weight_range">Between 30 and 200 kg</string>
     <string name="profile_error_wind_number">Enter a number, or leave it empty</string>

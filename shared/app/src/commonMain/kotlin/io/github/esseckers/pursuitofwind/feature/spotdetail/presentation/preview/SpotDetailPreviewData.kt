@@ -46,7 +46,7 @@ internal object SpotDetailPreviewData {
     val saturday8am: Instant = LocalDateTime(2026, 10, 24, 8, 0).toInstant(zone)
     val spotId = SpotId("nordstrand-bay")
 
-    private val profile = Profile("Alex", RiderProfile(80.0, SkillLevel.INTERMEDIATE, listOf(7.0, 9.0, 12.0)), WindUnit.KNOTS)
+    private val profile = Profile(RiderProfile(80.0, SkillLevel.INTERMEDIATE, listOf(7.0, 9.0, 12.0)), WindUnit.KNOTS)
 
     val hours: List<ForecastHour> = (0 until 96).map { forecastHour(saturday8am + it.hours) }
 

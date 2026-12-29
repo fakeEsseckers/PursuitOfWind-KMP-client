@@ -14,7 +14,6 @@ import kotlin.test.assertEquals
 class ApiLimitsContractTest {
     @Test
     fun `the rider profile`() {
-        assertEquals(ApiLimits.RiderProfile.DISPLAY_NAME_MAX_LENGTH.toDouble(), field("RiderProfile", "displayName", "maxLength"))
         assertEquals(ApiLimits.RiderProfile.WEIGHT_MIN_KG, field("RiderProfile", "weightKg", "minimum"))
         assertEquals(ApiLimits.RiderProfile.WEIGHT_MAX_KG, field("RiderProfile", "weightKg", "maximum"))
         assertEquals(ApiLimits.RiderProfile.QUIVER_MAX_KITES.toDouble(), field("RiderProfile", "quiverM2", "maxItems"))

@@ -22,7 +22,7 @@ import kotlin.time.Duration.Companion.minutes
 
 class ProfileFormMapperTest {
     private val filled =
-        ProfileForm(name = "Alex", weightKg = "80", level = SkillLevel.INTERMEDIATE, unit = WindUnit.KNOTS, kitesM2 = setOf(12.0, 7.0, 9.0))
+        ProfileForm(weightKg = "80", level = SkillLevel.INTERMEDIATE, unit = WindUnit.KNOTS, kitesM2 = setOf(12.0, 7.0, 9.0))
 
     @Test
     fun `a saved profile fills the form and checks back to the same profile`() {
@@ -48,10 +48,9 @@ class ProfileFormMapperTest {
     }
 
     @Test
-    fun `a valid form becomes a profile with the name trimmed and the kites in order`() {
-        val profile = (ProfileFormMapper.check(filled.copy(name = "  Alex ", weightKg = "62,5")) as ProfileCheck.Valid).profile
+    fun `a valid form becomes a profile with the kites in order`() {
+        val profile = (ProfileFormMapper.check(filled.copy(weightKg = "62,5")) as ProfileCheck.Valid).profile
 
-        assertEquals("Alex", profile.displayName)
         assertEquals(62.5, profile.rider.weightKg)
         assertEquals(listOf(7.0, 9.0, 12.0), profile.rider.quiverM2)
         assertEquals(120.minutes, profile.rider.minSession)
@@ -61,11 +60,10 @@ class ProfileFormMapperTest {
 
     @Test
     fun `every field that needs fixing is reported at once`() {
-        val check = ProfileFormMapper.check(ProfileForm(name = " ", weightKg = "", minWind = "25", maxWind = "15"))
+        val check = ProfileFormMapper.check(ProfileForm(weightKg = "", minWind = "25", maxWind = "15"))
 
         assertEquals(
             mapOf(
-                ProfileField.NAME to ProfileError.NAME_MISSING,
                 ProfileField.WEIGHT to ProfileError.WEIGHT_MISSING,
                 ProfileField.MAX_WIND to ProfileError.WIND_NOT_ABOVE_MIN,
             ),

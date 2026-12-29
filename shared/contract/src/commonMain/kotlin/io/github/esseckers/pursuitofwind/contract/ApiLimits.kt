@@ -8,7 +8,6 @@ package io.github.esseckers.pursuitofwind.contract
 public object ApiLimits {
     /** `RiderProfile`. */
     public object RiderProfile {
-        public const val DISPLAY_NAME_MAX_LENGTH: Int = 40
         public const val WEIGHT_MIN_KG: Double = 30.0
         public const val WEIGHT_MAX_KG: Double = 200.0
         public const val QUIVER_MAX_KITES: Int = 10

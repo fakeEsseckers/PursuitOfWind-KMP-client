@@ -11,7 +11,6 @@ import kotlin.time.Duration.Companion.minutes
 
 internal fun RiderProfileDto.toProfile(rentalKites: Boolean): Profile =
     Profile(
-        displayName = displayName,
         own =
             RiderProfile(
                 weightKg = weightKg,
@@ -29,7 +28,6 @@ internal fun RiderProfileDto.toProfile(rentalKites: Boolean): Profile =
 
 internal fun Profile.toDto(): RiderProfileDto =
     RiderProfileDto(
-        displayName = displayName,
         weightKg = own.weightKg,
         level = own.level.toDto(),
         quiverM2 = own.quiverM2,

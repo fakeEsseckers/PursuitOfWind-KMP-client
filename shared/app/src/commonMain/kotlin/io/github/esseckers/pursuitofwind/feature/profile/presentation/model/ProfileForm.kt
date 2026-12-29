@@ -23,7 +23,6 @@ import io.github.esseckers.pursuitofwind.engine.model.WindSpeed
  *   untouched limit never rounds it. [maxWindSpeed] likewise.
  */
 internal data class ProfileForm(
-    val name: String = "",
     val weightKg: String = "",
     val level: SkillLevel = SkillLevel.INTERMEDIATE,
     val unit: WindUnit = WindUnit.KNOTS,
@@ -40,10 +39,6 @@ internal data class ProfileForm(
 
 /** One change the rider makes to the form. */
 internal sealed interface ProfileEdit {
-    data class Name(
-        val text: String,
-    ) : ProfileEdit
-
     data class Weight(
         val text: String,
     ) : ProfileEdit
@@ -94,14 +89,12 @@ internal sealed interface ProfileEdit {
 
 /** The fields that can be wrong. Choices (level, unit, kites, steppers) can only hold valid values. */
 internal enum class ProfileField {
-    NAME,
     WEIGHT,
     MIN_WIND,
     MAX_WIND,
 }
 
 internal enum class ProfileError {
-    NAME_MISSING,
     WEIGHT_MISSING,
     WEIGHT_OUT_OF_RANGE,
     WIND_NOT_A_NUMBER,
@@ -128,8 +121,6 @@ internal data class KiteChoice(
 
 /** The API's limits of a rider profile (`ApiLimits.RiderProfile`), and the steps the form moves in. */
 internal object ProfileLimits {
-    /** In characters as the API counts them (`ApiLimits.lengthOf`). */
-    const val NAME_MAX_LENGTH = ApiLimits.RiderProfile.DISPLAY_NAME_MAX_LENGTH
     const val WEIGHT_MIN_KG = ApiLimits.RiderProfile.WEIGHT_MIN_KG
     const val WEIGHT_MAX_KG = ApiLimits.RiderProfile.WEIGHT_MAX_KG
     const val MAX_KITES = ApiLimits.RiderProfile.QUIVER_MAX_KITES

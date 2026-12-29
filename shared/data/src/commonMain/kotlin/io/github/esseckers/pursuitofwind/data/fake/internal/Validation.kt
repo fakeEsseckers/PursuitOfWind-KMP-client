@@ -54,7 +54,6 @@ internal object Validation {
 
     fun profile(profile: RiderProfileDto) {
         val limits = ApiLimits.RiderProfile
-        requireText(profile.displayName, "displayName", limits.DISPLAY_NAME_MAX_LENGTH)
         check422(profile.weightKg in limits.WEIGHT_MIN_KG..limits.WEIGHT_MAX_KG) {
             "weightKg must be between ${limits.WEIGHT_MIN_KG.plain()} and ${limits.WEIGHT_MAX_KG.plain()}, was ${profile.weightKg}"
         }

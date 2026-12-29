@@ -166,8 +166,7 @@ class AccountDeletionNavigationTest {
             onNodeWithTag("welcome.start").performScrollTo().performClick()
             waitFor("profile.form")
             // An empty form, not Alex's.
-            onNodeWithTag("profile.name").assert(hasText(""))
-            onNodeWithTag("profile.name").performTextInput("Mira")
+            onNodeWithTag("profile.weight").assert(hasText(""))
             onNodeWithTag("profile.weight").performTextInput("70")
             onNodeWithTag("profile.save").performClick()
 

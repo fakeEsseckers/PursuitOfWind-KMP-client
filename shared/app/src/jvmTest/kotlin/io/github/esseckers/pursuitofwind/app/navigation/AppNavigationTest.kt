@@ -212,7 +212,7 @@ class AppNavigationTest {
 
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("profile.form")).fetchSemanticsNodes().isNotEmpty() }
             onNode(isHeading() and hasText("Profile")).assertIsDisplayed()
-            onNodeWithTag("profile.name").assert(hasText("Alex"))
+            onNodeWithTag("profile.weight").assert(hasText("80"))
             onNodeWithTag("tab.profile").assertIsSelected()
 
             onNodeWithTag("tab.today").performClick()

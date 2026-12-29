@@ -61,7 +61,6 @@ class WindowAlertsCheckTest {
     private val clock = ControllableClock(LocalDate(2026, 10, 22).atTime(LocalTime(8, 0)).toInstant(TimeZone.of("Europe/Berlin")))
     private val alex =
         Profile(
-            displayName = "Alex",
             own = RiderProfile(weightKg = 80.0, level = SkillLevel.INTERMEDIATE, quiverM2 = listOf(7.0, 9.0, 12.0)),
             windUnit = WindUnit.KNOTS,
         )

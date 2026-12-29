@@ -107,7 +107,7 @@ class ProfileScreenTest {
             show(ProfilePreviewData.empty, mode = ProfileMode.SET_UP)
 
             onNode(isHeading() and hasText("About you")).assertIsDisplayed()
-            onNodeWithTag("profile.name").performTextInput("Mira")
+            onNodeWithTag("profile.weight").performTextInput("62,5")
             onNodeWithTag("profile.level.ADVANCED").performScrollTo().performClick()
             onNodeWithTag("profile.kite.9").performScrollTo().performClick()
             onNodeWithTag("profile.unit.METERS_PER_SECOND").performScrollTo().performClick()
@@ -116,7 +116,7 @@ class ProfileScreenTest {
 
             assertEquals(
                 listOf(
-                    ProfileEdit.Name("Mira"),
+                    ProfileEdit.Weight("62,5"),
                     ProfileEdit.Level(SkillLevel.ADVANCED),
                     ProfileEdit.Kite(9.0, owned = true),
                     ProfileEdit.Units(WindUnit.METERS_PER_SECOND),
@@ -140,33 +140,10 @@ class ProfileScreenTest {
         }
 
     @Test
-    fun `names longer than the server takes are never typed`() =
-        runComposeUiTest {
-            show(ProfilePreviewData.empty, mode = ProfileMode.SET_UP)
-
-            onNodeWithTag("profile.name").performTextInput("a".repeat(ProfileLimits.NAME_MAX_LENGTH + 1))
-            onNodeWithTag("profile.name").performTextInput("a".repeat(ProfileLimits.NAME_MAX_LENGTH))
-
-            assertEquals(listOf(ProfileEdit.Name("a".repeat(ProfileLimits.NAME_MAX_LENGTH))), edits())
-        }
-
-    @Test
-    fun `a name counts an emoji as one character as the server does`() =
-        runComposeUiTest {
-            show(ProfilePreviewData.empty, mode = ProfileMode.SET_UP)
-            val kite = "\uD83E\uDE81"
-
-            onNodeWithTag("profile.name").performTextInput(kite.repeat(ProfileLimits.NAME_MAX_LENGTH))
-
-            assertEquals(listOf(ProfileEdit.Name(kite.repeat(ProfileLimits.NAME_MAX_LENGTH))), edits())
-        }
-
-    @Test
     fun `errors show under their fields and hidden settings open to show theirs`() =
         runComposeUiTest {
             show(ProfilePreviewData.invalid, mode = ProfileMode.SET_UP)
 
-            onNodeWithText("Enter your name").assertExists()
             onNodeWithText("Between 30 and 200 kg").assertExists()
             onNodeWithText("Must be above your lowest wind").performScrollTo().assertIsDisplayed()
             // Over the button too, which may be far from the first field with an error.
@@ -204,7 +181,7 @@ class ProfileScreenTest {
 
             // At the top of a form longer than the screen, with nothing scrolled.
             val atTop = onNodeWithTag("profile.save").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-            onNodeWithTag("profile.name").assertIsDisplayed()
+            onNodeWithTag("profile.weight").assertIsDisplayed()
             onNodeWithTag("profile.maxWind").performScrollTo().assertIsDisplayed()
             val atEnd = onNodeWithTag("profile.save").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             val form = onNodeWithTag("profile.form").fetchSemanticsNode().boundsInRoot
@@ -307,13 +284,13 @@ class ProfileScreenTest {
             var state by mutableStateOf(ProfilePreviewData.empty)
             setContent { PursuitOfWindTheme(darkTheme = false) { ProfileScreen(state = state, mode = ProfileMode.SET_UP, onIntent = {}) } }
 
-            onNodeWithTag("profile.name").performTextInput("Al")
-            onNodeWithTag("profile.name").assert(hasText("Al"))
+            onNodeWithTag("profile.weight").performTextInput("7")
+            onNodeWithTag("profile.weight").assert(hasText("7"))
             // Same version: typing is kept even though this state does not have it yet.
-            state = state.copy(form = state.form.copy(name = ""))
-            onNodeWithTag("profile.name").assert(hasText("Al"))
+            state = state.copy(form = state.form.copy(weightKg = ""))
+            onNodeWithTag("profile.weight").assert(hasText("7"))
             state = ProfilePreviewData.saved.copy(formVersion = state.formVersion + 1)
-            onNodeWithTag("profile.name").assert(hasText("Alex"))
+            onNodeWithTag("profile.weight").assert(hasText("80"))
         }
 
     @Test

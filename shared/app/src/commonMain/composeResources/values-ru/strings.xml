@@ -188,7 +188,6 @@
     <string name="profile_title">Профиль</string>
     <string name="profile_setup_title">О тебе</string>
     <string name="profile_setup_intro">Вес, уровень и набор кайтов определяют, какой ветер тебе подходит.</string>
-    <string name="profile_name">Имя</string>
     <string name="profile_weight">Вес</string>
     <string name="unit_kg">кг</string>
     <string name="profile_level">Уровень</string>
@@ -228,7 +227,6 @@
     <string name="profile_wind_range_hint">Оставь пустым, чтобы взять диапазон твоего уровня.</string>
     <string name="profile_min_wind">Минимальный ветер</string>
     <string name="profile_max_wind">Максимальный ветер</string>
-    <string name="profile_error_name">Введи имя</string>
     <string name="profile_error_weight">Введи вес</string>
     <string name="profile_error_weight_range">От 30 до 200 кг</string>
     <string name="profile_error_wind_number">Введи число или оставь пустым</string>

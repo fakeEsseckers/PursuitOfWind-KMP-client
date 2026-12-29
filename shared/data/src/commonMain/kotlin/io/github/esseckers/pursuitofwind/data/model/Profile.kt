@@ -4,10 +4,9 @@ import io.github.esseckers.pursuitofwind.engine.model.RiderProfile
 
 /**
  * The rider's own profile. [rider] is what the decision engine gets, so screens and background checks pass it to the
- * engine as it is; [displayName] and [windUnit] are for people.
+ * engine as it is; [windUnit] is for people.
  */
 public data class Profile(
-    val displayName: String,
     /** The rider as saved, with their own kites: what the form shows and the server keeps. */
     val own: RiderProfile,
     val windUnit: WindUnit,

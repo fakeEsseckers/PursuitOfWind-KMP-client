@@ -7,7 +7,6 @@ import io.github.esseckers.pursuitofwind.core.resources.language_system
 import io.github.esseckers.pursuitofwind.core.resources.level_advanced
 import io.github.esseckers.pursuitofwind.core.resources.level_beginner
 import io.github.esseckers.pursuitofwind.core.resources.level_intermediate
-import io.github.esseckers.pursuitofwind.core.resources.profile_error_name
 import io.github.esseckers.pursuitofwind.core.resources.profile_error_weight
 import io.github.esseckers.pursuitofwind.core.resources.profile_error_weight_range
 import io.github.esseckers.pursuitofwind.core.resources.profile_error_wind_number
@@ -49,7 +48,6 @@ internal fun unitName(unit: WindUnit): StringResource =
 
 internal fun errorText(error: ProfileError): StringResource =
     when (error) {
-        ProfileError.NAME_MISSING -> Res.string.profile_error_name
         ProfileError.WEIGHT_MISSING -> Res.string.profile_error_weight
         ProfileError.WEIGHT_OUT_OF_RANGE -> Res.string.profile_error_weight_range
         ProfileError.WIND_NOT_A_NUMBER -> Res.string.profile_error_wind_number

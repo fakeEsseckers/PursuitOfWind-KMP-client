@@ -2,6 +2,7 @@ package io.github.esseckers.pursuitofwind.data.repository
 
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.AppLanguage
+import io.github.esseckers.pursuitofwind.data.model.WindUnit
 import io.github.esseckers.pursuitofwind.data.model.errorOrNull
 import io.github.esseckers.pursuitofwind.data.model.outcomeOf
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
@@ -52,11 +53,11 @@ class StorageFailureTest {
 
                 val followed = alex.spots.follow(SpotId("salt-lagoon"), drive = 60.minutes, favorite = true).value()
                 assertEquals(
-                    "Alexandra",
+                    WindUnit.BEAUFORT,
                     alex.profiles
-                        .save(ALEX.copy(displayName = "Alexandra"))
+                        .save(ALEX.copy(windUnit = WindUnit.BEAUFORT))
                         .value()
-                        .displayName,
+                        .windUnit,
                 )
 
                 alex.disk.full = false
@@ -69,11 +70,11 @@ class StorageFailureTest {
                         .value,
                 )
                 assertEquals(
-                    "Alexandra",
+                    WindUnit.BEAUFORT,
                     alex.profiles.profile
                         .first()
                         .value
-                        ?.displayName,
+                        ?.windUnit,
                 )
             }
         }

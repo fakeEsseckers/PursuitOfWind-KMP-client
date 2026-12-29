@@ -114,7 +114,7 @@ class RentalKitesRepositoryTest {
                         .value!!
 
                 // The fake backend rejects more than ten kites: the twelve rental sizes would fail here.
-                val saved = alex.profiles.save(shown.copy(displayName = "Alexander")).value()
+                val saved = alex.profiles.save(shown.copy(own = shown.own.copy(weightKg = 78.0))).value()
                 alex.profiles.refresh().value()
 
                 assertTrue(saved.rentalKites)
@@ -124,7 +124,7 @@ class RentalKitesRepositoryTest {
                     alex.profiles.profile
                         .first()
                         .value
-                assertEquals("Alexander", stored?.displayName)
+                assertEquals(78.0, stored?.own?.weightKg)
                 assertEquals(ALEX.own.quiverM2, stored?.own?.quiverM2)
             }
         }

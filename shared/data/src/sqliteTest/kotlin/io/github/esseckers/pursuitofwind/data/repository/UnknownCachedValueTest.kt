@@ -43,7 +43,7 @@ class UnknownCachedValueTest {
             world {
                 val alex = device()
                 alex.profiles.save(ALEX).value()
-                alex.settingsFile.edit { it[PROFILE] = "{\"displayName\":" }
+                alex.settingsFile.edit { it[PROFILE] = "{\"weightKg\":" }
 
                 assertEquals(
                     null,
@@ -54,11 +54,12 @@ class UnknownCachedValueTest {
 
                 alex.profiles.refresh().value()
                 assertEquals(
-                    ALEX.displayName,
+                    ALEX.own.weightKg,
                     alex.profiles.profile
                         .first()
                         .value
-                        ?.displayName,
+                        ?.own
+                        ?.weightKg,
                 )
             }
         }
@@ -77,6 +78,23 @@ class UnknownCachedValueTest {
 
                 assertNotNull(profile.updatedAt)
                 assertEquals(RidingHours.DEFAULT, profile.value?.rider?.ridingHours)
+            }
+        }
+
+    @Test
+    fun `a profile cached with a name, as earlier versions kept it, reads as the rest of it`() =
+        runTest {
+            world {
+                val alex = device()
+                alex.profiles.save(ALEX).value()
+                alex.settingsFile.edit { stored ->
+                    stored[PROFILE] = stored[PROFILE]!!.replaceFirst("{", "{\"displayName\":\"Alex\",")
+                }
+
+                val profile = alex.profiles.profile.first()
+
+                assertNotNull(profile.updatedAt)
+                assertEquals(ALEX, profile.value)
             }
         }
 
@@ -100,7 +118,7 @@ class UnknownCachedValueTest {
 
                 assertNotNull(profile.updatedAt)
                 assertEquals(RidingHours.DEFAULT, profile.value?.rider?.ridingHours)
-                assertEquals(ALEX.displayName, profile.value?.displayName)
+                assertEquals(ALEX.own.weightKg, profile.value?.own?.weightKg)
             }
         }
 

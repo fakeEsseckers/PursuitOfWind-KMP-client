@@ -107,7 +107,7 @@ class ProfileDeletionViewModelTest {
 
                 // The dialog stays as it is, deleting, and the form is not wiped by the data that says "nothing" now.
                 assertEquals(AccountDeletionUi(deleting = true), done.deletion)
-                assertEquals("Alex", done.form.name)
+                assertEquals("80", done.form.weightKg)
                 cancelAndIgnoreRemainingEvents()
             }
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
@@ -121,7 +121,7 @@ class ProfileDeletionViewModelTest {
             assertNull(account.userId.value)
             assertNotEquals(oldUser, account.signIn().value())
             assertEquals(1, deletes.sent)
-            assertEquals("Alex", viewModel.state.value.form.name)
+            assertEquals("80", viewModel.state.value.form.weightKg)
             assertFalse(viewModel.state.value.loading)
         }
 
@@ -143,11 +143,12 @@ class ProfileDeletionViewModelTest {
                 assertFalse(failed.inputs.deleted)
                 assertEquals(oldUser, account.userId.value)
                 assertEquals(
-                    "Alex",
+                    80.0,
                     profiles.profile
                         .first()
                         .value
-                        ?.displayName,
+                        ?.own
+                        ?.weightKg,
                 )
 
                 server.networkMode = NetworkMode.NORMAL

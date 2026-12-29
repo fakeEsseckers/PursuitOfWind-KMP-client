@@ -28,9 +28,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import io.github.esseckers.pursuitofwind.contract.ApiLimits
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ChoiceChip
 import io.github.esseckers.pursuitofwind.core.designsystem.component.DraftTextField
 import io.github.esseckers.pursuitofwind.core.designsystem.component.SectionTitle
@@ -55,7 +53,6 @@ import io.github.esseckers.pursuitofwind.core.resources.profile_min_session_long
 import io.github.esseckers.pursuitofwind.core.resources.profile_min_session_shorter
 import io.github.esseckers.pursuitofwind.core.resources.profile_min_wind
 import io.github.esseckers.pursuitofwind.core.resources.profile_more
-import io.github.esseckers.pursuitofwind.core.resources.profile_name
 import io.github.esseckers.pursuitofwind.core.resources.profile_rental_hint
 import io.github.esseckers.pursuitofwind.core.resources.profile_rental_switch
 import io.github.esseckers.pursuitofwind.core.resources.profile_riding_from
@@ -94,36 +91,23 @@ import kotlin.time.Duration.Companion.minutes
 // The groups of the profile form. Each one sends edits; none keeps state of its own apart from what is open.
 
 @Composable
-internal fun AboutYouFields(
+internal fun WeightField(
     form: ProfileForm,
     version: Int,
     errors: Map<ProfileField, ProfileError>,
     onEdit: (ProfileEdit) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        DraftTextField(
-            value = form.name,
-            version = version,
-            onValueChange = { onEdit(ProfileEdit.Name(it)) },
-            label = stringResource(Res.string.profile_name),
-            // Longer names than the server allows are never typed.
-            accepts = { ApiLimits.lengthOf(it) <= ProfileLimits.NAME_MAX_LENGTH },
-            error = errors[ProfileField.NAME]?.let { stringResource(errorText(it)) },
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-            modifier = Modifier.testTag("profile.name"),
-        )
-        DraftTextField(
-            value = form.weightKg,
-            version = version,
-            onValueChange = { onEdit(ProfileEdit.Weight(it)) },
-            label = stringResource(Res.string.profile_weight),
-            accepts = ::acceptsNumber,
-            error = errors[ProfileField.WEIGHT]?.let { stringResource(errorText(it)) },
-            suffix = stringResource(Res.string.unit_kg),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-            modifier = Modifier.testTag("profile.weight"),
-        )
-    }
+    DraftTextField(
+        value = form.weightKg,
+        version = version,
+        onValueChange = { onEdit(ProfileEdit.Weight(it)) },
+        label = stringResource(Res.string.profile_weight),
+        accepts = ::acceptsNumber,
+        error = errors[ProfileField.WEIGHT]?.let { stringResource(errorText(it)) },
+        suffix = stringResource(Res.string.unit_kg),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        modifier = Modifier.testTag("profile.weight"),
+    )
 }
 
 @Composable
