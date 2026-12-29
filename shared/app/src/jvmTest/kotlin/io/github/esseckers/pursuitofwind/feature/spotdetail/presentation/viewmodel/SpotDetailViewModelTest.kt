@@ -303,7 +303,8 @@ class SpotDetailViewModelTest {
                 assertFalse(awaitReady().inputs.refresh.finished, "A fresh forecast is not fetched again")
                 koin.get<SpotRepository>().remove(NORDSTRAND).value()
 
-                assertEquals(Content.Missing(Missing.SPOT), awaitState { it.content !is Content.Ready }.content)
+                // The spot and its hours are read apart, so the hours can be seen gone a moment before the spot is.
+                assertEquals(Content.Missing(Missing.SPOT), awaitState { it.content is Content.Missing }.content)
                 cancelAndIgnoreRemainingEvents()
             }
         }
