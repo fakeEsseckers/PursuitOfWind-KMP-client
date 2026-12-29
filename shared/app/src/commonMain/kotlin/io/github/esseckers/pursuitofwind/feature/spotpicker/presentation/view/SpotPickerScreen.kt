@@ -176,7 +176,8 @@ private fun CatalogViews(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(start = Spacing.m, end = Spacing.m, top = Spacing.s).testTag("spots.choose"),
+            // As far from the map or the list under it as from the switch over it.
+            modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s).testTag("spots.choose"),
         )
         val shown = state.map
         if (state.view == CatalogView.MAP && shown != null) {
@@ -203,7 +204,7 @@ private fun SpotList(
 ) {
     LazyColumn(
         modifier = Modifier.widthIn(max = Sizes.contentMaxWidth).fillMaxSize().testTag("spots.list"),
-        contentPadding = PaddingValues(start = Spacing.m, top = Spacing.m, end = Spacing.m, bottom = Spacing.m + bottomClear),
+        contentPadding = PaddingValues(start = Spacing.m, top = Spacing.s, end = Spacing.m, bottom = Spacing.m + bottomClear),
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         notice?.let {

@@ -334,6 +334,30 @@ class SpotPickerScreenTest {
         }
 
     @Test
+    fun `the line is as far from the map under it as from the switch and the list starts where it did`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            val gap = 8f * PHONE_DENSITY.density
+            show(SpotPickerPreviewData.onMap)
+            val switch = onNodeWithTag("spots.view").fetchSemanticsNode().boundsInRoot
+            val overMap = onNodeWithTag("spots.choose").fetchSemanticsNode().boundsInRoot
+            val shown = onNodeWithTag("map").fetchSemanticsNode().boundsInRoot
+
+            assertEquals(gap, overMap.top - switch.bottom, 0.5f)
+            assertEquals(gap, shown.top - overMap.bottom, 0.5f)
+
+            show(SpotPickerPreviewData.chosen)
+            val overList = onNodeWithTag("spots.choose").fetchSemanticsNode().boundsInRoot
+            val card =
+                SemanticsMatcher("a spot's card") {
+                    SemanticsProperties.TestTag in it.config && it.config[SemanticsProperties.TestTag].startsWith("spots.spot.")
+                }
+            val first = onAllNodes(card).fetchSemanticsNodes().minOf { it.boundsInRoot.top }
+
+            assertEquals(overMap, overList)
+            assertEquals(2 * gap, first - overList.bottom, 0.5f)
+        }
+
+    @Test
     fun `add a spot is as tall as done and on one line with it`() =
         runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
             show(SpotPickerPreviewData.chosen)
