@@ -38,3 +38,7 @@ A rider who lives hours from the water wants to hear that a session window has a
 - Negative, in this phase only: the fake backend keeps its state in the app's process. A check that Android runs in a new process meets a backend that has forgotten the rider, as any restart of the app does: it still announces from what the phone had cached, the sign-in that follows drops the rider's cache, and later checks find no profile. Hourly alerts therefore last only while the app's process lives. A real server does not forget, so this goes with the fake.
 - Notifications are decision support, like the verdicts they repeat, not safety advice.
 - Revisit when: the server exists and sends pushes through `PUT /v1/me/push-token`. Whether the local check is then removed or kept as a fallback is undecided.
+
+## Update: every spot counts, and no push token (2026-12-29)
+
+There are no favorites any more ([ADR 0022](0022-own-spots-only.md)): the check covers every spot of the rider. The contract no longer has `PUT /v1/me/push-token`; if the server is to send pushes one day, the operation comes back with them. Until then the local check is the only source of these notifications.

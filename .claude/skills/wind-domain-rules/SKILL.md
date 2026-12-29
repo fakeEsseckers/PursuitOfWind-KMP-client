@@ -104,8 +104,8 @@ candidates  = quiver sizes within [0.8 × idealM2, 1.15 × idealM2]
 ### 7. Day decision
 
 - Days are calendar dates in the **spot's time zone**. Hours are assigned to a day by their start instant converted to that zone. Dates before today (spot zone) are skipped.
-- `Go`: best qualifying window across favorite spots for that day, with recommended kite (most frequent hour recommendation in the window; tie → smaller), leaveBy, confidence, and every other qualifying window of the day as alternatives, best first.
-- `NoGo.primaryReason`: if all favorite spots are TOO_FAR → TOO_FAR. If any GO hour existed that day but no window qualified → WINDOW_TOO_SHORT. If an hour's only reason is OUTSIDE_RIDING_HOURS → OUTSIDE_RIDING_HOURS. Otherwise the most frequent reason across daylight hours within the riding hours (hours without DARK or OUTSIDE_RIDING_HOURS) of reachable spots, counting every reason of an hour; tie → more severe; no daylight hour within the riding hours → the same over all daylight hours, not counting OUTSIDE_RIDING_HOURS; no daylight hour → DARK.
+- `Go`: best qualifying window across the rider's spots for that day, with recommended kite (most frequent hour recommendation in the window; tie → smaller), leaveBy, confidence, and every other qualifying window of the day as alternatives, best first.
+- `NoGo.primaryReason`: if all spots are TOO_FAR → TOO_FAR. If any GO hour existed that day but no window qualified → WINDOW_TOO_SHORT. If an hour's only reason is OUTSIDE_RIDING_HOURS → OUTSIDE_RIDING_HOURS. Otherwise the most frequent reason across daylight hours within the riding hours (hours without DARK or OUTSIDE_RIDING_HOURS) of reachable spots, counting every reason of an hour; tie → more severe; no daylight hour within the riding hours → the same over all daylight hours, not counting OUTSIDE_RIDING_HOURS; no daylight hour → DARK.
 - `NoGo.details`: one `SpotNoGo` per spot, same rule per spot.
 - `nextGoDay`: earliest later date within the forecast horizon that has a `Go`.
 

@@ -98,7 +98,7 @@ The kite is computed for NO_GO hours too; the UI decides whether to show it.
 
 ## 7. Day decision
 
-- A day is a calendar date in the spot's time zone; an hour belongs to the date of its start there, and windows are built per day, so they never cross local midnight. Dates before today (in the spot's zone) are skipped. A date covers the favorite spots that have forecast hours on it; dates only a too-far spot covers are left out unless no spot is reachable at all.
+- A day is a calendar date in the spot's time zone; an hour belongs to the date of its start there, and windows are built per day, so they never cross local midnight. Dates before today (in the spot's zone) are skipped. A date covers the rider's spots that have forecast hours on it; dates only a too-far spot covers are left out unless no spot is reachable at all.
 - `Go`: the best qualifying window of the day across reachable spots; every other qualifying window of the day is an alternative, best first. Kite, `leaveBy` and confidence come from the window.
 - `NoGo.primaryReason`:
   1. every spot is beyond the maximum drive: TOO_FAR;

@@ -1,6 +1,6 @@
 ---
 name: compose-ui-engineer
-description: Builds Pursuit Of Wind screens and the design system in Compose Multiplatform — Welcome, Today, Spot detail with the custom Canvas wind chart, Profile, Spots, the spot picker and map, Crew and the ride offer — including MVI ViewModels, state, previews, EN/RU strings and accessibility. Use for any UI or presentation-layer work in shared/app.
+description: Builds Pursuit Of Wind screens and the design system in Compose Multiplatform — Welcome, Today, Spot detail with the custom Canvas wind chart, Profile, Spots and the map where a spot is added — including MVI ViewModels, state, previews, EN/RU strings and accessibility. Use for any UI or presentation-layer work in shared/app.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 color: green

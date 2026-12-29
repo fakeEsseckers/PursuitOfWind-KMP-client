@@ -1,6 +1,6 @@
 # Pursuit Of Wind
 
-Kitesurf session decision app: tells a rider whether it is worth driving to the spot today (window, kite size, when to leave, confidence) and who from their crew is driving with free seats. Kotlin Multiplatform client (Android + iOS, Compose Multiplatform). Every build of the app talks to a real server: a Ktor server in a separate repository (`fakeEsseckers/PursuitOfWind-backend`) that implements `api/openapi.yaml` and consumes `:shared:windengine` and `:shared:contract` as published Maven artifacts. The in-app fake backend stays for automated tests only (ADR 0018). The server's address is not in the repository.
+Kitesurf session decision app: tells a rider whether it is worth driving to the spot today (window, kite size, when to leave, confidence). A utility for one rider: only their own spots, no crews, no shared catalog, no names (ADR 0022). Kotlin Multiplatform client (Android + iOS, Compose Multiplatform). Every build of the app talks to a real server: a Ktor server in a separate repository (`fakeEsseckers/PursuitOfWind-backend`) that implements `api/openapi.yaml` and consumes `:shared:windengine` and `:shared:contract` as published Maven artifacts. The in-app fake backend stays for automated tests only (ADR 0018). The server's address is not in the repository.
 
 The full brief for this phase is `docs/prompts/client-phase.ru.md` (Russian). It opens with dated plan changes; where it still disagrees with an ADR, this file or the code, those win. This file is the short operating manual.
 

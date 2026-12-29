@@ -1,6 +1,6 @@
 # 0013. Riders add spots on a map
 
-- Status: Accepted
+- Status: Accepted; the shared catalog ("One catalog for everyone", following, "Add to mine", the spot picker) is superseded by [0022](0022-own-spots-only.md)
 - Date: 2026-10-27
 
 ## Context
@@ -57,3 +57,6 @@ The "my location" tap and the drive-time suggestion named under "The map" were n
 - The map has a third way to open besides adding a spot and changing one: on a particular spot (`SpotMap(showing = id)`). The camera starts on the spot and it is chosen as if its marker had been tapped, with the drive the rider already has to it if they follow it; following it from there is the same "Add to my spots" as for any tapped spot.
 - The Spots tab's map opens the screen of any spot of the catalog, so a spot's screen now works for spots the rider does not follow. It shows the forecast, judged with the usual drive, and a floating "Add to mine" that follows the spot as a favorite with that drive (the same `favorite` value the picker gives a new spot) through `SpotRepository.follow`. A spot in neither list is looked up once in the catalog (when the cached catalog is stale) and otherwise reads "Spot not found".
 
+## Update: spots are private (2026-12-29)
+
+There is no catalog any more, so what this record says about it no longer holds: a spot belongs to the rider who added it, nobody else sees it, and the picker, following and "Add to mine" are gone ([ADR 0022](0022-own-spots-only.md)). What stays: a pin, a name and an arrow towards the water; sectors from that one direction, worked out by the server with the engine's rule; weather for any place; the MapLibre map; the question about an existing spot when a pin lands within a kilometre of one, now among the rider's own.

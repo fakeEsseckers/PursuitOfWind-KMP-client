@@ -25,7 +25,7 @@ The rider opens the app, sees that today is worth the drive and wants to go. The
 ## Consequences
 
 - Positive: one press from "worth going" to a route; the same link and the same tests on both platforms; nothing new to configure or keep.
-- Positive: the only data that leaves the app is a spot's coordinates, which are already public in the catalog.
+- Positive: the only data that leaves the app is a spot's coordinates, and only when the rider presses "Route".
 - Negative: where Google Maps takes the rider next (mode, start) is Google's choice, and the link depends on Google keeping the documented form.
 - Negative: on iOS `openURL` answers after it returns, so `LinkLauncher` says true for any valid URL; a link nothing opens shows no message there.
 - Not known: none of this has run on a phone. The Android intent, the iOS call, what a phone without Google Maps does and how the buttons look in both themes on a device were not looked at. The iOS implementation compiles (`compileKotlinIosArm64` and `compileKotlinIosSimulatorArm64`) and nothing more.
