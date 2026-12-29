@@ -147,8 +147,8 @@ public class SpotRepository internal constructor(
 
     /**
      * Caches [saved] as the server answered; the answer stands even when the cache cannot be written. A spot this device
-     * cannot read (a time zone its database does not know) fails as [AppError.Unknown], as it would in any list of
-     * spots, though the server keeps it.
+     * cannot read (sectors that are none) fails as [AppError.Unknown], as it would be left out of any list of spots,
+     * though the server keeps it.
      */
     private suspend fun cacheSpot(saved: SpotDto): Spot {
         val entity = saved.toEntity()
