@@ -3,7 +3,7 @@
 //   TEAM_ID = <your Apple developer team id>
 // and, if the bundle id is taken under your team, BUNDLE_ID = <a unique id>.
 TEAM_ID =
-BUNDLE_ID = io.github.esseckers.pursuitofwind
+BUNDLE_ID = id.esseckers.pursuitofwind
 APP_NAME = PursuitOfWind
 MARKETING_VERSION = 0.1.0
 CURRENT_PROJECT_VERSION = 1

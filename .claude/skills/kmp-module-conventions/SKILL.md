@@ -29,7 +29,7 @@ Allowed dependency direction: `contract` and `windengine` are independent leaves
   - `pursuitofwind.root` — `moduleGraph { }` and `checkModuleGraph` (root project only).
 - A module build file states only what is specific to it: `kotlin { android { namespace = appNamespace("engine") } }`, `explicitApi()`, `jvm()`, dependencies. `appNamespace()`, `androidCompileSdk` and friends come from `io.github.esseckers.pursuitofwind.buildlogic`.
 - Android targets of KMP library modules use `com.android.kotlin.multiplatform.library` with the `kotlin { android { } }` block (`androidLibrary { }` is deprecated in AGP 9.3). Only `:androidApp` applies `com.android.application`; AGP 9 compiles its Kotlin without the Kotlin Android plugin.
-- Namespace root is defined once as `pursuitofwind.namespace=io.github.esseckers.pursuitofwind` in `gradle.properties`, so it can be changed in one place. The Android `applicationId` uses the same value.
+- Namespace root is defined once as `pursuitofwind.namespace=io.github.esseckers.pursuitofwind` in `gradle.properties`, so it can be changed in one place. The app's id for the phone and the store is separate: `pursuitofwind.applicationId=id.esseckers.pursuitofwind`, and `BUNDLE_ID` in `iosApp/Configuration/Config.xcconfig` for iOS.
 - Turn on configuration cache, build cache and parallel builds. Keep `org.gradle.jvmargs` sized for 16 GB machines (Codespaces 4-core).
 - `explicitApi()` in `windengine` and `contract`.
 
