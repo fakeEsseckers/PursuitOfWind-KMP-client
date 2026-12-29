@@ -38,10 +38,10 @@ class MapCameraUiTest {
 
     @Test
     fun `the camera goes in to the rider as far as a few beaches and never back out`() {
-        // From a region or the whole world: twice as large as the zoom 10 it first went to.
-        assertEquals(11.0, MapCameraUi.atRider(MapCameraUi.REGION_ZOOM))
-        assertEquals(11.0, MapCameraUi.atRider(MapCameraUi.WORLD.zoom))
-        assertEquals(11.0, MapCameraUi.atRider(10.0))
+        // From a region or the whole world: two and a half times as large as the zoom 11 it went to before.
+        assertEquals(12.3, MapCameraUi.atRider(MapCameraUi.REGION_ZOOM))
+        assertEquals(12.3, MapCameraUi.atRider(MapCameraUi.WORLD.zoom))
+        assertEquals(12.3, MapCameraUi.atRider(10.0))
         // A rider who is closer in already stays there.
         assertEquals(MapCameraUi.SPOT_ZOOM, MapCameraUi.atRider(MapCameraUi.SPOT_ZOOM))
     }

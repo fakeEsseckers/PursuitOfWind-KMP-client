@@ -67,10 +67,10 @@ internal data class MapCameraUi(
         const val REGION_ZOOM: Double = 8.0
 
         /**
-         * How far in the camera goes to the rider: a phone shows about 10 km across in the tropics and less further
-         * from the equator, the beaches around the rider and not the whole coast.
+         * How far in the camera goes to the rider: a phone shows about 4 km across in the tropics and less further
+         * from the equator, the beach the rider is at and the ones next to it. Each level doubles the scale.
          */
-        const val MY_POSITION_ZOOM: Double = 11.0
+        const val MY_POSITION_ZOOM: Double = 12.3
 
         /**
          * Degrees of longitude a phone sees at zoom 0, across the narrower side of the map: about 300 dp of a world
