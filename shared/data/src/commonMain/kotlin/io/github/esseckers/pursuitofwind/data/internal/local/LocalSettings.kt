@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import io.github.esseckers.pursuitofwind.contract.ContractJson
 import io.github.esseckers.pursuitofwind.contract.RiderProfileDto
 import io.github.esseckers.pursuitofwind.data.internal.mapping.cachedProfile
@@ -37,7 +38,7 @@ internal data class StoredProfile(
 /**
  * Small values in DataStore Preferences: the rider's profile, the id of the user the cache belongs to, the app's
  * language, whether the app asked for the rider's location, whether the rider asked to be told about new session
- * windows, whether the rider rents kites, and the windows already announced.
+ * windows, whether the rider rents kites, the spots left out of the forecast, and the windows already announced.
  */
 @Suppress("TooManyFunctions") // One save per stored value.
 internal class LocalSettings(
@@ -65,6 +66,10 @@ internal class LocalSettings(
 
     /** Whether the rider rents kites where they are: off until the rider says so, and a device choice too. */
     val rentalKites: Flow<Boolean> = store.data.map { it[RENTAL_KITES] ?: false }.storageErrors()
+
+    /** The spots the rider took out of Today's forecast. A spot is in it until the rider says otherwise. */
+    val spotsLeftOut: Flow<Set<SpotId>> =
+        store.data.map { preferences -> preferences[SPOTS_LEFT_OUT].orEmpty().mapTo(mutableSetOf(), ::SpotId) }.storageErrors()
 
     private fun Preferences.storedProfile(): StoredProfile? =
         this[PROFILE_UPDATED_AT]?.let { updatedAt ->
@@ -121,6 +126,18 @@ internal class LocalSettings(
         storage { store.edit { preferences -> preferences[RENTAL_KITES] = enabled } }
     }
 
+    suspend fun saveLeftOut(
+        spotId: SpotId,
+        leftOut: Boolean,
+    ) {
+        storage {
+            store.edit { preferences ->
+                val before = preferences[SPOTS_LEFT_OUT].orEmpty()
+                preferences[SPOTS_LEFT_OUT] = if (leftOut) before + spotId.value else before - spotId.value
+            }
+        }
+    }
+
     /** The windows the rider was told about; none when nothing was stored or it cannot be read. */
     suspend fun notifiedWindows(): List<NotifiedWindow> =
         storage {
@@ -148,7 +165,10 @@ internal class LocalSettings(
     /** The user whose data the cache holds, null on a fresh install. */
     suspend fun cacheOwner(): String? = storage { store.data.first()[CACHE_OWNER] }
 
-    /** Drops the profile and the announced windows, and records [userId] as the new owner of the cache. */
+    /**
+     * Drops the profile, the choice of spots for the forecast and the announced windows, and records [userId] as the new
+     * owner of the cache.
+     */
     suspend fun switchOwner(userId: String) {
         storage {
             store.edit { preferences ->
@@ -159,9 +179,10 @@ internal class LocalSettings(
     }
 
     /**
-     * Drops what belongs to the account that was deleted: the profile, the announced windows and the owner of the
-     * cache, and turns "tell me about new windows" and "I rent kites" off. The alerts go off first, since they are what
-     * can still act for the user. The language and the location question stay: they are the phone's.
+     * Drops what belongs to the account that was deleted: the profile, the choice of spots for the forecast, the
+     * announced windows and the owner of the cache, and turns "tell me about new windows" and "I rent kites" off. The
+     * alerts go off first, since they are what can still act for the user. The language and the location question stay:
+     * they are the phone's.
      */
     suspend fun forgetUser() {
         storage {
@@ -188,12 +209,13 @@ internal class LocalSettings(
         private val RENTAL_KITES = booleanPreferencesKey("rental_kites")
         private val LOCATION_ASKED = booleanPreferencesKey("location_asked")
         private val NOTIFIED_WINDOWS = stringPreferencesKey("notified_windows")
+        private val SPOTS_LEFT_OUT = stringSetPreferencesKey("spots_left_out")
 
         /**
          * What belongs to the user, dropped for a new owner; the language, the alerts choice, the rental kites choice,
          * the location question and the owner are the device's.
          */
-        private val USER_KEYS = listOf(PROFILE, PROFILE_UPDATED_AT, NOTIFIED_WINDOWS)
+        private val USER_KEYS = listOf(PROFILE, PROFILE_UPDATED_AT, NOTIFIED_WINDOWS, SPOTS_LEFT_OUT)
 
         /**
          * One open store per file per process: open it once (Koin `single`) and [close] it before opening the file

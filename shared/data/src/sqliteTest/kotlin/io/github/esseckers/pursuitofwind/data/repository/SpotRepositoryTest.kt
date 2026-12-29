@@ -138,7 +138,7 @@ class SpotRepositoryTest {
             world {
                 val alex = device()
                 alex.profiles.save(ALEX).value()
-                alex.addSpot()
+                alex.spots.setInForecast(alex.addSpot().id, inForecast = false).value()
                 // A new installation: the server creates a new user on the next call.
                 alex.network.tokens.delete("installation_id")
                 alex.network.tokens.delete("session")
@@ -148,6 +148,7 @@ class SpotRepositoryTest {
 
                 assertNotEquals("usr_0001", alex.account.userId.value)
                 assertEquals(emptyList(), alex.cachedSpots())
+                assertEquals(emptySet(), alex.settings.spotsLeftOut.first())
                 assertEquals(Cached(null, null), alex.profiles.profile.first())
             }
         }

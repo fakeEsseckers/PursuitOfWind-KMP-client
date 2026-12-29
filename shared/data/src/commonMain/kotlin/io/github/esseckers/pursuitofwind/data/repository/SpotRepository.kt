@@ -5,6 +5,7 @@ import io.github.esseckers.pursuitofwind.contract.CreateSpotRequestDto
 import io.github.esseckers.pursuitofwind.contract.GeoPointDto
 import io.github.esseckers.pursuitofwind.contract.SpotDto
 import io.github.esseckers.pursuitofwind.contract.SpotUpdateDto
+import io.github.esseckers.pursuitofwind.data.internal.local.LocalSettings
 import io.github.esseckers.pursuitofwind.data.internal.local.PursuitOfWindDatabase
 import io.github.esseckers.pursuitofwind.data.internal.local.SpotEntity
 import io.github.esseckers.pursuitofwind.data.internal.local.SyncKeys
@@ -20,12 +21,15 @@ import io.github.esseckers.pursuitofwind.data.internal.network.outcome
 import io.github.esseckers.pursuitofwind.data.internal.newIdempotencyKey
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
+import io.github.esseckers.pursuitofwind.data.model.ForecastChoice
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.model.Outcome
 import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.model.Bearing
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -37,6 +41,7 @@ import kotlin.time.Duration
 public class SpotRepository internal constructor(
     private val api: PursuitOfWindApi,
     private val database: PursuitOfWindDatabase,
+    private val settings: LocalSettings,
     private val clock: Clock,
 ) {
     private val spotRows = database.spots()
@@ -51,6 +56,15 @@ public class SpotRepository internal constructor(
 
     /** Every spot of the rider, by name. */
     public val spots: Flow<Cached<List<Spot>>> = sync.cached(SyncKeys.SPOTS, spotRows.spots().map { list -> list.map { it.toSpot() } })
+
+    /** The spots with the rider's choice of which ones get an answer every day ([setInForecast]), kept on this phone (ADR 0024). */
+    public val forecastChoice: Flow<ForecastChoice> = combine(spots, settings.spotsLeftOut, ::ForecastChoice).distinctUntilChanged()
+
+    /** Takes [spotId] into the daily forecast or out of it. A new spot is in it. */
+    public suspend fun setInForecast(
+        spotId: SpotId,
+        inForecast: Boolean,
+    ): Outcome<Unit> = outcome { settings.saveLeftOut(spotId, leftOut = !inForecast) }
 
     /** Replaces the cached spots with the server's; the forecasts of spots that are gone or moved go too. */
     public suspend fun refresh(): Outcome<Unit> =
@@ -70,7 +84,7 @@ public class SpotRepository internal constructor(
     /**
      * Adds a spot at [location] whose open water lies towards [water], [drive] from home. The server works out its
      * sectors from [water] and its time zone from [location]; it takes [timeZone], the phone's, only when it cannot. A
-     * phone set to a fixed offset is in no region, and says UTC.
+     * phone set to a fixed offset is in no region, and says UTC. The new spot is in the daily forecast.
      */
     public suspend fun add(
         name: String,
@@ -78,12 +92,24 @@ public class SpotRepository internal constructor(
         water: Bearing,
         drive: Duration,
         timeZone: TimeZone,
+    ): Outcome<Spot> = create(newSpot(name, location, water, drive, timeZone), inForecast = true)
+
+    /** Adds a deleted [spot] again, as it was and under a new id: into the daily forecast only when it was [inForecast]. */
+    public suspend fun addAgain(
+        spot: Spot,
+        inForecast: Boolean,
+    ): Outcome<Spot> = create(newSpot(spot.name, spot.location, spot.water, spot.drive, spot.timeZone), inForecast)
+
+    private suspend fun create(
+        request: CreateSpotRequestDto,
+        inForecast: Boolean,
     ): Outcome<Spot> =
         outcome {
             changes.withLock {
-                val zone = if (timeZone.isRegion()) timeZone else TimeZone.UTC
-                val request = CreateSpotRequestDto(name, location.toDto(), water.degrees, drive.inWholeMinutes.toInt(), zone.id)
-                cacheSpot(api.createSpot(request, newIdempotencyKey()))
+                val added = api.createSpot(request, newIdempotencyKey())
+                // Before the spot is cached, so that no forecast is fetched for one that is left out.
+                if (!inForecast) cacheAnswer { settings.saveLeftOut(SpotId(added.id), leftOut = true) }
+                cacheSpot(added)
             }
         }
 
@@ -112,7 +138,7 @@ public class SpotRepository internal constructor(
 
     /**
      * Deletes [spotId] and its forecast, on the server and here. A spot the server no longer has is deleted already, so
-     * that succeeds too. There is no undo: [add] makes a new spot, under a new id.
+     * that succeeds too. There is no undo: [addAgain] makes a new spot, under a new id.
      */
     public suspend fun remove(spotId: SpotId): Outcome<Unit> =
         outcome {
@@ -128,6 +154,7 @@ public class SpotRepository internal constructor(
                         dropForecastsWithoutSpot()
                     }
                 }
+                cacheAnswer { settings.saveLeftOut(spotId, leftOut = false) }
             }
         }
 
@@ -163,12 +190,23 @@ public class SpotRepository internal constructor(
         return entity.toSpot()
     }
 
-    private fun GeoPoint.toDto(): GeoPointDto = GeoPointDto(latitude, longitude)
-
-    /** Whether this is a place's zone (`Europe/Berlin`) and not an offset, also not one written as a zone (`Etc/GMT-2`). */
-    private fun TimeZone.isRegion(): Boolean = '/' in id && !id.startsWith("Etc/")
-
     private companion object {
         const val NOT_FOUND = 404
     }
 }
+
+private fun newSpot(
+    name: String,
+    location: GeoPoint,
+    water: Bearing,
+    drive: Duration,
+    timeZone: TimeZone,
+): CreateSpotRequestDto {
+    val zone = if (timeZone.isRegion()) timeZone else TimeZone.UTC
+    return CreateSpotRequestDto(name, location.toDto(), water.degrees, drive.inWholeMinutes.toInt(), zone.id)
+}
+
+private fun GeoPoint.toDto(): GeoPointDto = GeoPointDto(latitude, longitude)
+
+/** Whether this is a place's zone (`Europe/Berlin`) and not an offset, also not one written as a zone (`Etc/GMT-2`). */
+private fun TimeZone.isRegion(): Boolean = '/' in id && !id.startsWith("Etc/")

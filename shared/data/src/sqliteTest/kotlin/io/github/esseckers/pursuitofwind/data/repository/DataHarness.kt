@@ -45,7 +45,7 @@ internal class DataHarness(
     val account = AccountRepository(network.session, network.api, userCache, network.clients)
     val profiles = ProfileRepository(network.api, settings, clock)
     val preferences = PreferencesRepository(settings)
-    val spots = SpotRepository(network.api, database, clock)
+    val spots = SpotRepository(network.api, database, settings, clock)
     val forecasts = ForecastRepository(network.api, database, clock)
     val alerts = WindowAlertsRepository(settings)
 

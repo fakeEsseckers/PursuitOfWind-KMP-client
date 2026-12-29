@@ -46,11 +46,13 @@ class AccountDeletionRepositoryTest {
             world {
                 val alex = device()
                 alex.settleIn()
+                alex.spots.setInForecast(alex.cachedSpots().first().id, inForecast = false).value()
                 val oldUser = alex.account.userId.value
 
                 alex.account.deleteAccount().value()
 
                 assertNotNull(oldUser)
+                assertEquals(emptySet(), alex.settings.spotsLeftOut.first())
                 assertNull(alex.account.userId.value)
                 assertNull(alex.network.tokens.read("session"))
                 assertNull(alex.network.tokens.read("installation_id"))
