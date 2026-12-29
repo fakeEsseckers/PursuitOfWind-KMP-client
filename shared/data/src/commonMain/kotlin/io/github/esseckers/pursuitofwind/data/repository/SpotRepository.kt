@@ -69,7 +69,8 @@ public class SpotRepository internal constructor(
 
     /**
      * Adds a spot at [location] whose open water lies towards [water], [drive] from home. The server works out its
-     * sectors from [water] and its time zone from [location]; it takes [timeZone], the phone's, only when it cannot.
+     * sectors from [water] and its time zone from [location]; it takes [timeZone], the phone's, only when it cannot. A
+     * phone set to a fixed offset is in no region, and says UTC.
      */
     public suspend fun add(
         name: String,
@@ -80,7 +81,8 @@ public class SpotRepository internal constructor(
     ): Outcome<Spot> =
         outcome {
             changes.withLock {
-                val request = CreateSpotRequestDto(name, location.toDto(), water.degrees, drive.inWholeMinutes.toInt(), timeZone.id)
+                val zone = if (timeZone.isRegion()) timeZone else TimeZone.UTC
+                val request = CreateSpotRequestDto(name, location.toDto(), water.degrees, drive.inWholeMinutes.toInt(), zone.id)
                 cacheSpot(api.createSpot(request, newIdempotencyKey()))
             }
         }
@@ -162,6 +164,9 @@ public class SpotRepository internal constructor(
     }
 
     private fun GeoPoint.toDto(): GeoPointDto = GeoPointDto(latitude, longitude)
+
+    /** Whether this is a place's zone (`Europe/Berlin`) and not an offset, also not one written as a zone (`Etc/GMT-2`). */
+    private fun TimeZone.isRegion(): Boolean = '/' in id && !id.startsWith("Etc/")
 
     private companion object {
         const val NOT_FOUND = 404
