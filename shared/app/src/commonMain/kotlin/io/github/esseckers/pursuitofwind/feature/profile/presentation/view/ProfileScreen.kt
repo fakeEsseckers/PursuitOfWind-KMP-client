@@ -1,5 +1,8 @@
 package io.github.esseckers.pursuitofwind.feature.profile.presentation.view
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,10 +20,20 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.esseckers.pursuitofwind.core.designsystem.component.AppSnackbarHost
 import io.github.esseckers.pursuitofwind.core.designsystem.component.FloatingError
@@ -51,9 +64,9 @@ import org.jetbrains.compose.resources.stringResource
  * The rider's profile as a form: onboarding's "About you" ([ProfileMode.SET_UP], with back and "Continue") or the
  * Profile tab ([ProfileMode.TAB], saved in place, with "Delete account" at its end and the dialog that confirms it).
  * Onboarding asks only for what the first answer needs: the weight, the level and the kites. The rest has working
- * defaults and is in the tab. Stateless; `ProfileRoute` connects it to its ViewModel. The form's button stands under the form and over the
- * keyboard, in reach wherever the form is scrolled to: "Continue" all through onboarding, "Save" in the tab once
- * there is something to save ([saveOffered]).
+ * defaults and is in the tab. Stateless; `ProfileRoute` connects it to its ViewModel. The form's button floats over the
+ * form and the keyboard, in reach wherever the form is scrolled to: "Continue" all through onboarding, "Save" in the tab
+ * once there is something to save ([saveOffered]).
  * [snackbarHostState] shows the tab's "Profile saved". With [alertsOffered] false the form leaves out the alerts about
  * new session windows: this device cannot check for them while the app is closed. Only with [deletionOffered] does
  * the tab have "Delete account" and show its dialog; a caller that says nothing offers neither.
@@ -121,24 +134,32 @@ private fun ProfileForm(
     onIntent: (ProfileIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val focus = LocalFocusManager.current
+    val onSave = {
+        // The rider is done typing. What stopped the save is said above the button, over what a field could be hidden behind.
+        focus.clearFocus()
+        onIntent(ProfileIntent.Save)
+    }
     val save: (@Composable (Modifier) -> Unit)? =
-        if (saveOffered(state, mode)) ({ SaveArea(state, mode, onSave = { onIntent(ProfileIntent.Save) }, modifier = it) }) else null
+        if (saveOffered(state, mode)) ({ SaveArea(state, mode, onSave = onSave, modifier = it) }) else null
     BoxWithConstraints(modifier = modifier.fillMaxSize().imePadding()) {
-        // A window too short to give the button room of its own (a phone on its side with the keyboard up) keeps the
-        // button where it was, at the end of the form, and all of its height for the form.
-        val underForm = save.takeIf { maxHeight >= MIN_HEIGHT_FOR_BUTTON_UNDER_FORM }
-        Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        // A window too short for a button over the form (a phone on its side with the keyboard up) has it at the end of the
+        // form instead, and all of its height for the form.
+        val floating = save.takeIf { maxHeight >= MIN_HEIGHT_FOR_FLOATING_BUTTON }
+        var buttonHeight by remember { mutableStateOf(BUTTON_ROOM) }
+        // Room for the button is kept before it is there too: it comes with the first change, over the field being typed in.
+        KeepFocusAbove(covered = maxOf(buttonHeight, BUTTON_ROOM).takeIf { maxHeight >= MIN_HEIGHT_FOR_FLOATING_BUTTON } ?: 0.dp) {
             Column(
                 modifier =
                     Modifier
-                        .weight(1f)
                         .widthIn(max = Sizes.contentMaxWidth)
-                        .fillMaxWidth()
+                        .fillMaxSize()
+                        .testTag("profile.form")
                         .verticalScroll(rememberScrollState())
-                        // The button under the form keeps clear of the bottom of the window itself.
-                        .then(if (underForm != null) Modifier else Modifier.windowInsetsPadding(contentEndInsets()))
+                        .windowInsetsPadding(contentEndInsets())
                         .padding(Spacing.m)
-                        .testTag("profile.form"),
+                        // The last of the form can be scrolled out from behind the button.
+                        .padding(bottom = if (floating == null) 0.dp else buttonHeight),
                 verticalArrangement = Arrangement.spacedBy(Spacing.l),
             ) {
                 if (mode == ProfileMode.SET_UP) {
@@ -153,7 +174,7 @@ private fun ProfileForm(
                     ProfileMode.SET_UP -> Hint(text = stringResource(Res.string.profile_setup_later))
                     ProfileMode.TAB -> Preferences(state, alertsOffered, onIntent)
                 }
-                if (underForm == null) save?.invoke(Modifier)
+                if (floating == null) save?.invoke(Modifier)
                 // The last thing in the tab, and not part of onboarding.
                 if (canDelete) {
                     DeleteAccountButton(
@@ -162,12 +183,52 @@ private fun ProfileForm(
                     )
                 }
             }
-            underForm?.invoke(
-                Modifier
-                    .windowInsetsPadding(contentEndInsets())
-                    .padding(start = Spacing.m, top = Spacing.s, end = Spacing.m, bottom = Spacing.m),
-            )
         }
+        val density = LocalDensity.current
+        floating?.invoke(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(contentEndInsets())
+                .onSizeChanged { buttonHeight = with(density) { it.height.toDp() } }
+                .padding(start = Spacing.m, top = Spacing.s, end = Spacing.m, bottom = Spacing.m),
+        )
+    }
+}
+
+/**
+ * Scrolls what takes focus in [content] clear of the [covered] strip at the bottom, where the button floats. Not while it
+ * is being pressed: a mouse press moves the focus, and what it is on must not move away before the release.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun KeepFocusAbove(
+    covered: Dp,
+    content: @Composable () -> Unit,
+) {
+    val coveredPx = with(LocalDensity.current) { covered.toPx() }
+    val pressed = remember { mutableStateOf(false) }
+    val aboveTheButton =
+        remember(coveredPx) {
+            object : BringIntoViewSpec {
+                override fun calculateScrollDistance(
+                    offset: Float,
+                    size: Float,
+                    containerSize: Float,
+                ): Float = super.calculateScrollDistance(offset, size, if (pressed.value) containerSize else containerSize - coveredPx)
+            }
+        }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides aboveTheButton) {
+        Box(
+            contentAlignment = Alignment.TopCenter,
+            modifier =
+                Modifier.fillMaxSize().pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            pressed.value = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
+                        }
+                    }
+                },
+        ) { content() }
     }
 }
 
@@ -227,9 +288,9 @@ private fun saveOffered(
 ): Boolean = mode == ProfileMode.SET_UP || state.hasChanges || state.saving
 
 /**
- * The form's button. Where the window has the room it stands under the form and not in it: the form ends above it, so
- * no field is ever behind it, and the keyboard lifts the two together. What stopped the last try is said right above
- * the button.
+ * The form's button. Where the window has the room it floats over the form with nothing behind it but the form itself,
+ * which can be scrolled and pressed on both sides of it, and the keyboard lifts it. What stopped the last try is said
+ * right above the button.
  */
 @Composable
 private fun SaveArea(
@@ -256,7 +317,10 @@ private fun SaveArea(
 }
 
 /**
- * The least height of the form's part of the window at which the button gets room of its own under the form: the
- * button's block and a field or two above it. A small phone held upright with the keyboard up still has more.
+ * The least height of the form's part of the window at which the button floats over the form: the button's block and a
+ * field or two above it. A small phone held upright with the keyboard up still has more.
  */
-private val MIN_HEIGHT_FOR_BUTTON_UNDER_FORM = 200.dp
+private val MIN_HEIGHT_FOR_FLOATING_BUTTON = 200.dp
+
+/** The floating button with the space around it, at the usual font size. */
+private val BUTTON_ROOM = 80.dp

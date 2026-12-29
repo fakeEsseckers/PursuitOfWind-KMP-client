@@ -17,8 +17,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -33,7 +35,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
@@ -199,7 +203,7 @@ class ProfileScreenTest {
         }
 
     @Test
-    fun `the button is in reach wherever the form is scrolled to and no field is ever behind it`() =
+    fun `the button floats over the form in reach wherever it is scrolled to and the last field clears it`() =
         runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
             show(ProfilePreviewData.invalid)
 
@@ -212,10 +216,31 @@ class ProfileScreenTest {
             val said = onNodeWithTag("profile.fixFields").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 
             assertEquals(atTop, atEnd)
-            assertTrue(form.bottom <= said.top, "The form $form reaches under what the button says $said")
+            assertEquals(onRoot().fetchSemanticsNode().boundsInRoot.bottom, form.bottom, 0.5f)
+            onNodeWithTag("profile.form").performSemanticsAction(SemanticsActions.ScrollBy) { scroll -> scroll(0f, 100_000f) }
+            waitForIdle()
+            val last = onNodeWithTag("profile.delete").fetchSemanticsNode().boundsInRoot
+            assertTrue(last.bottom <= said.top, "The end of the form $last stays under what the button says $said")
             assertTrue(said.bottom <= atEnd.top, "What the button says $said is under the button $atEnd")
             onNodeWithTag("profile.save").performClick()
             assertEquals(listOf<ProfileIntent>(ProfileIntent.Save), intents)
+        }
+
+    @Test
+    fun `a field that takes focus moves out from behind the button`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(ProfilePreviewData.invalid)
+
+            onNodeWithTag("profile.maxWind").requestFocus()
+            waitForIdle()
+
+            val field = onNodeWithTag("profile.maxWind").fetchSemanticsNode().boundsInRoot
+            val button = onNodeWithTag("profile.save").fetchSemanticsNode().boundsInRoot
+            assertTrue(field.bottom <= button.top, "The field $field is behind the button $button")
+            // Saving ends the typing: the message above the button can then cover no field in use.
+            onNodeWithTag("profile.maxWind").assertIsFocused()
+            onNodeWithTag("profile.save").performClick()
+            onNodeWithTag("profile.maxWind").assertIsNotFocused()
         }
 
     @Test
