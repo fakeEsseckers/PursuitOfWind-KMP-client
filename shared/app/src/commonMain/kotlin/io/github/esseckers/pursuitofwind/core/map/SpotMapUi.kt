@@ -66,8 +66,11 @@ internal data class MapCameraUi(
         /** A region around one of the rider's spots. */
         const val REGION_ZOOM: Double = 8.0
 
-        /** Where the camera goes to the rider: far enough in to see the spots around them, never further out than it was. */
-        const val MY_POSITION_ZOOM: Double = 10.0
+        /**
+         * How far in the camera goes to the rider: a phone shows about 10 km across in the tropics and less further
+         * from the equator, the beaches around the rider and not the whole coast.
+         */
+        const val MY_POSITION_ZOOM: Double = 11.0
 
         /**
          * Degrees of longitude a phone sees at zoom 0, across the narrower side of the map: about 300 dp of a world
@@ -84,6 +87,9 @@ internal data class MapCameraUi(
         /** Spots closer than this still get a region, not a street. */
         private const val MIN_SPAN_DEG = 0.01
         private const val HALF_TURN_DEG = 180.0
+
+        /** The zoom of a camera at [current] that goes to the rider: in to [MY_POSITION_ZOOM], never further out than it was. */
+        fun atRider(current: Double): Double = maxOf(current, MY_POSITION_ZOOM)
 
         /**
          * Where to look so that all of [points] are in sight: the map fits them exactly once it knows its size
