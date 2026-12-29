@@ -33,6 +33,18 @@ class EngineMappersTest {
             isDaylight = true,
         )
 
+    private val dunePoint =
+        SpotDto(
+            id = "spt_0001",
+            name = "Dune Point",
+            location = GeoPointDto(55.0157, 8.4352),
+            timeZone = "Europe/Berlin",
+            rideableSectors = listOf(SectorDto(230.0, 20.0)),
+            dangerSectors = listOf(SectorDto(90.0, 180.0)),
+            waterBearingDeg = 300.0,
+            driveMinutes = 95,
+        )
+
     @Test
     fun `an hour reads the same straight from the API and through the cache`() {
         assertEquals(hour.toForecastHour(), hour.toEntity("spt_0001").toForecastHour())
@@ -40,17 +52,7 @@ class EngineMappersTest {
 
     @Test
     fun `a spot reads through the cache as the API gave it and brings its drive to the engine`() {
-        val spot =
-            SpotDto(
-                id = "spt_0001",
-                name = "Dune Point",
-                location = GeoPointDto(55.0157, 8.4352),
-                timeZone = "Europe/Berlin",
-                rideableSectors = listOf(SectorDto(230.0, 20.0)),
-                dangerSectors = listOf(SectorDto(90.0, 180.0)),
-                waterBearingDeg = 300.0,
-                driveMinutes = 95,
-            ).toEntity().toSpot()
+        val spot = dunePoint.toEntity().toSpot()
 
         assertEquals(
             Spot(
@@ -66,6 +68,23 @@ class EngineMappersTest {
             spot,
         )
         assertEquals(95.minutes, spot.toSpotConfig().drive)
+    }
+
+    @Test
+    fun `a spot in a time zone this phone does not know reads in the phone's own and is cached under the server's name for it`() {
+        val cached = validEntities(listOf(dunePoint.copy(timeZone = "Mars/Olympus"))).single()
+
+        assertEquals("Mars/Olympus", cached.timeZone)
+        val tokyo = TimeZone.of("Asia/Tokyo")
+        assertEquals(dunePoint.toEntity().toSpot().copy(timeZone = tokyo), cached.toSpot(phonesZone = tokyo))
+        assertEquals(TimeZone.of("Europe/Berlin"), dunePoint.toEntity().toSpot(phonesZone = tokyo).timeZone)
+    }
+
+    @Test
+    fun `a spot whose sectors cannot be read is left out and the others stay`() {
+        val broken = dunePoint.copy(id = "spt_0002", rideableSectors = listOf(SectorDto(20.0, 20.0)))
+
+        assertEquals(listOf("spt_0001"), validEntities(listOf(broken, dunePoint)).map { it.id })
     }
 
     @Test

@@ -97,8 +97,12 @@ internal object Validation {
  */
 private fun String.hasNonSpace(): Boolean = any { !it.isWhitespace() }
 
-/** An IANA region id this server knows (`Europe/Berlin`), or `UTC`; not a fixed offset such as `+02:00` or `GMT+1`. */
-private fun isRegionZone(id: String): Boolean = id == "UTC" || (id.contains('/') && runCatching { TimeZone.of(id) }.isSuccess)
+/**
+ * An IANA region id this server knows (`Europe/Berlin`), or `UTC`; not a fixed offset such as `+02:00` or `GMT+1`, also not
+ * one written as a region (`Etc/GMT+1`).
+ */
+private fun isRegionZone(id: String): Boolean =
+    id == "UTC" || id == "Etc/UTC" || ('/' in id && !id.startsWith("Etc/") && runCatching { TimeZone.of(id) }.isSuccess)
 
 /** `30` for 30.0, as the spec writes its limits. */
 private fun Double.plain(): String = if (this % 1.0 == 0.0) toLong().toString() else toString()

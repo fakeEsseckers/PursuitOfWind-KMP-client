@@ -34,7 +34,7 @@ internal class SpotMapRepositoryImpl(
         deviceZone: TimeZone,
     ): AppError? =
         withContext(NonCancellable) {
-            spots.add(spot.name, spot.location, spot.water, drive, zoneForServer(deviceZone)).errorOrNull()
+            spots.add(spot.name, spot.location, spot.water, drive, deviceZone).errorOrNull()
         }
 
     override suspend fun change(
@@ -54,9 +54,6 @@ internal class SpotMapRepositoryImpl(
                 is Outcome.Failure -> changed.error
             }
         }
-
-    /** The API takes a region id (`Europe/Berlin`) or UTC; a device set to a fixed offset sends UTC. */
-    private fun zoneForServer(zone: TimeZone): TimeZone = if ('/' in zone.id || zone == TimeZone.UTC) zone else TimeZone.UTC
 
     private companion object {
         const val NOT_FOUND = 404

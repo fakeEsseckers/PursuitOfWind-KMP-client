@@ -15,6 +15,7 @@ import io.github.esseckers.pursuitofwind.engine.model.ForecastHour
 import io.github.esseckers.pursuitofwind.engine.model.ModelId
 import io.github.esseckers.pursuitofwind.engine.model.Sector
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
+import kotlinx.datetime.IllegalTimeZoneException
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.builtins.ListSerializer
 import kotlin.time.Duration.Companion.minutes
@@ -26,10 +27,13 @@ private val SECTORS = ListSerializer(SectorDto.serializer())
 private val MODELS = ListSerializer(ModelWindDto.serializer())
 
 /**
- * The cache row for this spot. Checked by mapping it back ([toSpot]): a spot with an unknown time zone or broken
- * sectors throws here, so it never reaches the cache, where it would break every read of the spot list.
+ * The cache row for this spot. Checked by mapping it back ([toSpot]): a spot with broken sectors throws here, so it
+ * never reaches the cache, where it would break every read of the spot list.
  */
-internal fun SpotDto.toEntity(): SpotEntity = toUncheckedEntity().also { it.toSpot() }
+internal fun SpotDto.toEntity(): SpotEntity {
+    if (zoneOrNull(timeZone) == null) Logger.withTag("data").w { "Spot $id is in $timeZone, which this phone does not know" }
+    return toUncheckedEntity().also { it.toSpot() }
+}
 
 /** The valid ones of [spots]; invalid spots are logged and left out. */
 internal fun validEntities(spots: List<SpotDto>): List<SpotEntity> =
@@ -52,17 +56,31 @@ private fun SpotDto.toUncheckedEntity(): SpotEntity =
         driveMinutes = driveMinutes,
     )
 
-internal fun SpotEntity.toSpot(): Spot =
+/**
+ * The spot as the app uses it. The server names the zone of the place, and an old phone's zone data can lack one that was
+ * renamed or made since: then the spot is in [phonesZone]. Its hours, and with them the verdict on them, can be wrong
+ * when it lies in another zone than the phone, but a spot left out could not be used or even deleted. The cache keeps
+ * the server's name, so the spot is right as soon as the phone knows it.
+ */
+internal fun SpotEntity.toSpot(phonesZone: TimeZone = TimeZone.currentSystemDefault()): Spot =
     Spot(
         id = SpotId(id),
         name = name,
         location = GeoPoint(latitude, longitude),
-        timeZone = TimeZone.of(timeZone),
+        timeZone = zoneOrNull(timeZone) ?: phonesZone,
         rideableSectors = sectors(rideableSectors),
         dangerSectors = sectors(dangerSectors),
         water = Bearing(waterBearingDeg),
         drive = driveMinutes.minutes,
     )
+
+/** The zone called [id], or null if this phone does not know it. */
+private fun zoneOrNull(id: String): TimeZone? =
+    try {
+        TimeZone.of(id)
+    } catch (_: IllegalTimeZoneException) {
+        null
+    }
 
 private fun sectors(json: String): List<Sector> = ContractJson.decodeFromString(SECTORS, json).map { it.toSector() }
 

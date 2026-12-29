@@ -15,7 +15,7 @@ The owner's goal for the app is narrower: a utility for one rider. Open it, see 
 - **No catalog, no following, no favorites, no author.** `GET /v1/spots/catalog`, `/v1/me/spots`, `favorite`, `createdBy`, `createdAt` and `NOT_THE_CREATOR` are gone. Every spot of the rider counts on Today and in the background check.
 - **No crews.** Crews, invite codes, rides, seats, the crew feed and the push token are gone from the contract, the fake backend, the data layer and the app. The code is in the history: the last commit that has it is `340a971`.
 - **No name.** `RiderProfile` has no `displayName`; nobody but the rider sees the profile.
-- **The server works out the time zone** of a spot from its place, and takes the one the phone sent only when it cannot.
+- **The server works out the time zone** of a spot from its place, and takes the one the phone sent only when it cannot. A phone whose zone data does not know that zone shows the spot in its own zone rather than not at all.
 - **Deleting the account erases everything**: the profile, the spots, the sessions. Nothing of a rider is kept for the sake of others.
 - **Setting up ends on the map.** After the profile the app opens the map where the first spot is added (`Destination.SpotMap`); the spot picker is gone. A rider whose account turns out to have a spot goes on without adding another.
 - **Undo adds the spot again.** A deleted spot is gone from the server, so "Undo" after a removal sends `POST` with the same values, and the spot has a new id.

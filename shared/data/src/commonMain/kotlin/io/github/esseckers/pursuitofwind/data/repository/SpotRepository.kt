@@ -69,7 +69,8 @@ public class SpotRepository internal constructor(
 
     /**
      * Adds a spot at [location] whose open water lies towards [water], [drive] from home. The server works out its
-     * sectors from [water] and its time zone from [location]; it takes [timeZone], the phone's, only when it cannot.
+     * sectors from [water] and its time zone from [location]; it takes [timeZone], the phone's, only when it cannot. A
+     * phone set to a fixed offset is in no region, and says UTC.
      */
     public suspend fun add(
         name: String,
@@ -80,7 +81,8 @@ public class SpotRepository internal constructor(
     ): Outcome<Spot> =
         outcome {
             changes.withLock {
-                val request = CreateSpotRequestDto(name, location.toDto(), water.degrees, drive.inWholeMinutes.toInt(), timeZone.id)
+                val zone = if (timeZone.isRegion()) timeZone else TimeZone.UTC
+                val request = CreateSpotRequestDto(name, location.toDto(), water.degrees, drive.inWholeMinutes.toInt(), zone.id)
                 cacheSpot(api.createSpot(request, newIdempotencyKey()))
             }
         }
@@ -147,8 +149,8 @@ public class SpotRepository internal constructor(
 
     /**
      * Caches [saved] as the server answered; the answer stands even when the cache cannot be written. A spot this device
-     * cannot read (a time zone its database does not know) fails as [AppError.Unknown], as it would in any list of
-     * spots, though the server keeps it.
+     * cannot read (sectors that are none) fails as [AppError.Unknown], as it would be left out of any list of spots,
+     * though the server keeps it.
      */
     private suspend fun cacheSpot(saved: SpotDto): Spot {
         val entity = saved.toEntity()
@@ -162,6 +164,9 @@ public class SpotRepository internal constructor(
     }
 
     private fun GeoPoint.toDto(): GeoPointDto = GeoPointDto(latitude, longitude)
+
+    /** Whether this is a place's zone (`Europe/Berlin`) and not an offset, also not one written as a zone (`Etc/GMT-2`). */
+    private fun TimeZone.isRegion(): Boolean = '/' in id && !id.startsWith("Etc/")
 
     private companion object {
         const val NOT_FOUND = 404

@@ -6,13 +6,16 @@ import io.github.esseckers.pursuitofwind.data.fake.NetworkMode
 import io.github.esseckers.pursuitofwind.data.fake.THURSDAY_MORNING
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.model.errorOrNull
 import io.github.esseckers.pursuitofwind.data.network.fakeServer
 import io.github.esseckers.pursuitofwind.data.network.forwardingEngine
 import io.github.esseckers.pursuitofwind.engine.DecisionEngine
+import io.github.esseckers.pursuitofwind.engine.model.Bearing
 import io.github.esseckers.pursuitofwind.engine.model.ShoreSectors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -37,6 +40,19 @@ class SpotRepositoryTest {
                 )
                 alex.spots.refresh().value()
                 assertEquals(Cached(listOf(added), THURSDAY_MORNING), alex.spots.spots.first())
+            }
+        }
+
+    @Test
+    fun `a phone set to a fixed offset adds a spot in UTC`() =
+        runTest {
+            world {
+                val alex = device()
+
+                for (offset in listOf("+02:00", "GMT+2", "Etc/GMT-2")) {
+                    val added = alex.spots.add(offset, GeoPoint(54.6102, 8.3569), Bearing(250.0), 60.minutes, TimeZone.of(offset))
+                    assertEquals(TimeZone.UTC, added.value().timeZone, offset)
+                }
             }
         }
 
