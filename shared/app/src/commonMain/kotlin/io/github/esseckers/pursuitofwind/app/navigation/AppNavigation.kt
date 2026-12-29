@@ -173,6 +173,8 @@ private fun EntryProviderScope<NavKey>.onboarding(navigator: Navigator) {
     }
     entry<Destination.PickSpots> { key ->
         SpotPickerRoute(
+            // Read once: leaving the picker changes what is under it.
+            settingUp = remember { navigator.pickingEndsSetup },
             onFinished = navigator::finishPicking,
             onBack = { navigator.back(from = key) },
             onOpenMap = { navigator.open(Destination.SpotMap()) },

@@ -6,8 +6,12 @@ import io.github.esseckers.pursuitofwind.core.resources.error_server
 import io.github.esseckers.pursuitofwind.core.ui.Step
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
+import io.github.esseckers.pursuitofwind.engine.model.SpotId
+import io.github.esseckers.pursuitofwind.feature.spotpicker.CATALOG
 import io.github.esseckers.pursuitofwind.feature.spotpicker.FETCHED_AT
+import io.github.esseckers.pursuitofwind.feature.spotpicker.domain.entity.SpotPickerSnapshotEntity
 import io.github.esseckers.pursuitofwind.feature.spotpicker.following
+import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerInputs
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerState
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerState.Content
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.preview.SpotPickerPreviewData.dune
@@ -55,14 +59,132 @@ class SpotPickerReducerTest {
     }
 
     @Test
-    fun `done is offered only while a spot is chosen`() {
+    fun `on a visit done is offered once something changed and only while a spot is chosen`() {
+        val added = reduce(SpotPickerResult.Toggled(dune.id), from = loaded)
+        val takenBack = reduce(SpotPickerResult.Toggled(dune.id), from = added)
+        val longer = reduce(SpotPickerResult.DriveChanged(nordstrand.id, Step.UP), from = loaded)
         val none = reduce(SpotPickerResult.Toggled(nordstrand.id), from = loaded)
-        val one = reduce(SpotPickerResult.Toggled(dune.id), from = none)
+        val another = reduce(SpotPickerResult.Toggled(dune.id), from = none)
 
-        assertTrue(loaded.showDone)
+        // Nordstrand Bay is followed, and nothing was touched: there is nothing to be done with.
+        assertFalse(loaded.showDone)
+        assertTrue(added.showDone)
+        assertFalse(takenBack.showDone)
+        assertTrue(longer.showDone)
+        // A change, and no spot left: the picker is not left this way.
+        assertTrue(none.hasChanges)
         assertFalse(none.showDone)
-        assertTrue(one.showDone)
+        assertTrue(another.showDone)
         assertFalse(SpotPickerState().showDone)
+    }
+
+    @Test
+    fun `a spot added on the map in this visit is something to be done with though it is saved already`() {
+        val back = reduce(withAdded(), from = loaded)
+        // The picker's own refresh may still be on its way when the rider comes back from the map.
+        val early = reduce(SpotPickerResult.RefreshStarted, withAdded(), SpotPickerResult.RefreshFinished(null), from = loaded)
+
+        assertFalse(back.hasChanges)
+        assertTrue(back.showDone)
+        assertTrue(early.showDone)
+        // It stays so through what comes after.
+        assertTrue(reduce(SpotPickerResult.RefreshStarted, SpotPickerResult.RefreshFinished(null), from = back).showDone)
+    }
+
+    @Test
+    fun `a favorite of a spot the phone knew when the picker opened is not something the rider did here`() {
+        // A star set on another screen that lands late, or one the server has and the cache had missed.
+        val late = reduce(withDune(), from = loaded)
+        // A spot somebody else added, which a refresh brings, is not the rider's either: it is not a favorite.
+        val someoneElses = reduce(withAdded(favorite = false), from = loaded)
+
+        assertEquals(CATALOG.map { it.id }.toSet(), loaded.inputs.knownAtOpening)
+        assertFalse(loaded.showDone)
+        assertFalse(late.inputs.spotAdded)
+        assertFalse(late.showDone)
+        assertFalse(someoneElses.inputs.spotAdded)
+        assertFalse(someoneElses.showDone)
+        assertFalse(SpotPickerState().inputs.spotAdded)
+    }
+
+    @Test
+    fun `a save that is running keeps done to its end though the cache already shows what it wrote`() {
+        val saving = reduce(SpotPickerResult.Toggled(dune.id), SpotPickerResult.SaveStarted, from = loaded)
+        val written = reduce(withDune(), from = saving)
+
+        assertFalse(written.hasChanges)
+        assertTrue(written.saving)
+        assertTrue(written.showDone)
+    }
+
+    @Test
+    fun `a change of the choice takes away what the last save failed on`() {
+        val failed =
+            reduce(
+                SpotPickerResult.Toggled(dune.id),
+                SpotPickerResult.SaveStarted,
+                SpotPickerResult.SaveFinished(AppError.Network),
+                from = loaded,
+            )
+        val takenBack = reduce(SpotPickerResult.Toggled(dune.id), from = failed)
+        val driven = reduce(SpotPickerResult.DriveChanged(dune.id, Step.UP), from = failed)
+
+        assertTrue(failed.saveError != null && failed.showDone)
+        // Nothing is left to save: neither the button nor a message over where it was.
+        assertFalse(takenBack.showDone)
+        assertNull(takenBack.saveError)
+        assertNull(driven.saveError)
+        assertTrue(driven.showDone)
+    }
+
+    @Test
+    fun `a choice made while a save runs is not taken so the save keeps its button and its reason`() {
+        val saving = reduce(SpotPickerResult.Toggled(dune.id), SpotPickerResult.SaveStarted, from = loaded)
+        val tapped =
+            reduce(
+                SpotPickerResult.Toggled(dune.id),
+                SpotPickerResult.Toggled(nordstrand.id),
+                SpotPickerResult.DriveChanged(dune.id, Step.UP),
+                from = saving,
+            )
+        val failed = reduce(SpotPickerResult.SaveFinished(AppError.Network), from = tapped)
+
+        assertEquals(saving.inputs.choices, tapped.inputs.choices)
+        assertTrue(tapped.showDone)
+        // The reason has the button it belongs to.
+        assertTrue(failed.saveError != null && failed.showDone)
+    }
+
+    /** The followed spots with Dune Point among them, as the cache tells the picker. */
+    private fun withDune(favorite: Boolean = true) =
+        SpotPickerResult.DataChanged(snapshot(following(nordstrand, 2.hours), following(dune, 1.hours, favorite)))
+
+    /** The cache after a spot was added that the phone did not know: in the catalog, and followed. */
+    private fun withAdded(favorite: Boolean = true): SpotPickerResult.DataChanged {
+        val added = dune.copy(id = SpotId("harbor-flats"), name = "Harbor Flats")
+        val mySpots = listOf(following(nordstrand, 2.hours), following(added, 1.hours, favorite))
+        return SpotPickerResult.DataChanged(SpotPickerSnapshotEntity(Cached(CATALOG + added, FETCHED_AT), mySpots))
+    }
+
+    @Test
+    fun `at the end of onboarding done is offered while a spot is chosen whether anything changed or not`() {
+        val opened = SpotPickerState(inputs = SpotPickerInputs(settingUp = true))
+        // The rider's spots came back with their account: the same phone after a reinstall.
+        val followed =
+            reduce(
+                SpotPickerResult.DataChanged(snapshot(following(nordstrand, 2.hours))),
+                SpotPickerResult.RefreshFinished(null),
+                from = opened,
+            )
+        val none = reduce(SpotPickerResult.Toggled(nordstrand.id), from = followed)
+        val fresh = reduce(SpotPickerResult.DataChanged(snapshot()), SpotPickerResult.RefreshFinished(null), from = opened)
+
+        assertFalse(followed.hasChanges)
+        assertTrue(followed.showDone)
+        assertFalse(none.showDone)
+        assertFalse(fresh.showDone)
+        assertTrue(reduce(SpotPickerResult.Toggled(dune.id), from = fresh).showDone)
+        assertFalse(opened.showDone)
     }
 
     @Test

@@ -41,6 +41,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.koin.core.Koin
+import org.koin.core.parameter.parametersOf
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -76,11 +77,11 @@ class SpotPickerViewModelTest {
         releaseMainDispatcher()
     }
 
-    private fun viewModel(): SpotPickerViewModel =
+    private fun viewModel(settingUp: Boolean = false): SpotPickerViewModel =
         ViewModelProvider.create(
             viewModels,
             viewModelFactory {
-                initializer { SpotPickerViewModel(repository = koin.get(), myLocation = koin.get()) }
+                initializer { SpotPickerViewModel(repository = koin.get(), myLocation = koin.get(), settingUp = settingUp) }
             },
         )[
             SpotPickerViewModel::class,
@@ -277,17 +278,36 @@ class SpotPickerViewModelTest {
         }
 
     @Test
-    fun `done with a spot chosen and nothing changed finishes without a request`() =
+    fun `at the end of onboarding done with the spots that came back and nothing changed finishes without a request`() =
         runTest(dispatcher) {
             spots.follow(NORDSTRAND, 2.hours, favorite = true).value()
-            val viewModel = viewModel()
+            val viewModel = viewModel(settingUp = true)
             viewModel.state.test(timeout = TURBINE_TIMEOUT) {
-                awaitReady()
+                assertTrue(awaitReady().showDone)
                 server.networkMode = NetworkMode.OFFLINE
                 viewModel.onIntent(SpotPickerIntent.Done)
                 cancelAndIgnoreRemainingEvents()
             }
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) { assertEquals(SpotPickerEffect.Finished, awaitItem()) }
+        }
+
+    @Test
+    fun `on a visit done is not offered until something changed and does nothing before that`() =
+        runTest(dispatcher) {
+            spots.follow(NORDSTRAND, 2.hours, favorite = true).value()
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                val ready = awaitReady()
+                assertEquals(1, ready.selectedCount)
+                assertFalse(ready.showDone)
+                viewModel.onIntent(SpotPickerIntent.Done)
+                viewModel.onIntent(SpotPickerIntent.Toggle(saltLagoon))
+                assertTrue(awaitState { it.selectedCount == 2 }.showDone)
+                viewModel.onIntent(SpotPickerIntent.Toggle(saltLagoon))
+                assertFalse(awaitState { it.selectedCount == 1 }.showDone)
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) { expectNoEvents() }
         }
 
     @Test
@@ -309,7 +329,7 @@ class SpotPickerViewModelTest {
     fun `unchoosing the last spot takes done away and saves nothing`() =
         runTest(dispatcher) {
             spots.follow(NORDSTRAND, 2.hours, favorite = true).value()
-            val viewModel = viewModel()
+            val viewModel = viewModel(settingUp = true)
             viewModel.state.test(timeout = TURBINE_TIMEOUT) {
                 assertTrue(awaitReady().showDone)
                 viewModel.onIntent(SpotPickerIntent.Toggle(NORDSTRAND))
@@ -325,7 +345,11 @@ class SpotPickerViewModelTest {
     @Test
     fun `the app graph creates the view model of the spot picker`() =
         runTest(dispatcher) {
-            val fromGraph = ViewModelProvider.create(viewModels, viewModelFactory { initializer { koin.get<SpotPickerViewModel>() } })
+            val fromGraph =
+                ViewModelProvider.create(
+                    viewModels,
+                    viewModelFactory { initializer { koin.get<SpotPickerViewModel> { parametersOf(false) } } },
+                )
 
             assertIs<SpotPickerViewModel>(fromGraph[SpotPickerViewModel::class])
         }

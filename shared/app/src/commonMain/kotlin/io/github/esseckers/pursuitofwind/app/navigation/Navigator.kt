@@ -16,6 +16,16 @@ internal class Navigator(
     private val backStack: MutableList<NavKey>,
     private val features: AppFeatures = AppFeatures(),
 ) {
+    /**
+     * Whether the spot picker is the last step of onboarding, which the rider goes on from, and not a visit from a tab:
+     * nothing is under it, or what onboarding puts there.
+     */
+    val pickingEndsSetup: Boolean
+        get() {
+            val below = backStack.getOrNull(backStack.lastIndexOf(Destination.PickSpots) - 1)
+            return below == null || below == Destination.Welcome || below == Destination.SetUpProfile
+        }
+
     fun open(destination: Destination) {
         if (backStack.lastOrNull() != destination) backStack.add(destination)
     }
@@ -96,8 +106,7 @@ internal class Navigator(
      */
     fun finishPicking() {
         if (backStack.lastOrNull() != Destination.PickSpots) return
-        val below = backStack.getOrNull(backStack.lastIndex - 1)
-        if (below == null || below == Destination.Welcome || below == Destination.SetUpProfile) finishSetup() else back()
+        if (pickingEndsSetup) finishSetup() else back()
     }
 
     /**

@@ -49,6 +49,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -203,6 +204,75 @@ class OnboardingNavigationTest {
 
             waitFor("profile.form")
             waitUntil(timeoutMillis = TIMEOUT_MS) { links.link.value == AppLink.Invite("WIND-4KQ7") }
+        }
+
+    @Test
+    fun `a rider whose spots came back with the account goes on from the picker without choosing again`() =
+        runComposeUiTest {
+            // The same phone after a reinstall: the server still has the rider's spots, the app has no profile yet.
+            runBlocking {
+                graph.koin
+                    .get<SpotRepository>()
+                    .follow(NORDSTRAND, 2.hours, favorite = true)
+                    .value()
+            }
+            setContent {
+                KoinIsolatedContext(graph) {
+                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
+                }
+            }
+
+            waitFor("welcome")
+            onNodeWithTag("welcome.start").performScrollTo().performClick()
+            waitFor("profile.form")
+            onNodeWithTag("profile.name").performTextInput("Mira")
+            onNodeWithTag("profile.weight").performTextInput("70")
+            onNodeWithTag("profile.save").performScrollTo().performClick()
+            showList("spots")
+            waitFor("spots.toggle.nordstrand-bay")
+
+            // Nothing is changed, and "Done" is there all the same: it is the only way on.
+            waitFor("spots.done")
+            onNodeWithTag("spots.done").performClick()
+
+            waitFor("today.header")
+            onNodeWithTag("tab.today").assertIsSelected()
+        }
+
+    @Test
+    fun `a rider who comes back to the picker from the Spots tab gets done only while the choice differs from the saved one`() =
+        runComposeUiTest {
+            runBlocking {
+                graph.koin
+                    .get<ProfileRepository>()
+                    .save(alex())
+                    .value()
+                graph.koin
+                    .get<SpotRepository>()
+                    .follow(NORDSTRAND, 2.hours, favorite = true)
+                    .value()
+            }
+            setContent {
+                KoinIsolatedContext(graph) {
+                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
+                }
+            }
+            waitFor("today.header")
+            onNodeWithTag("tab.spots").performClick()
+            showList("myspots")
+            waitFor("myspots.add")
+            onNodeWithTag("myspots.add").performClick()
+            showList("spots")
+            val dune = "spots.toggle.dune-point"
+            waitFor(dune)
+
+            // Nordstrand Bay is followed, and nothing was touched here.
+            onNodeWithTag("spots.done").assertDoesNotExist()
+            onNodeWithTag("spots.list").performScrollToNode(hasTestTag(dune))
+            onNodeWithTag(dune).performClick()
+            onNodeWithTag("spots.done").assertIsDisplayed()
+            onNodeWithTag(dune).performClick()
+            onNodeWithTag("spots.done").assertDoesNotExist()
         }
 
     @Test

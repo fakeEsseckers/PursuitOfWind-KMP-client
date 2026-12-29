@@ -18,10 +18,12 @@ import kotlin.time.Duration
  * @property mapSpot the spot picked on the map, shown under it as in the list; null until one is picked.
  * @property baseMapFailed the map could not load, most likely without a connection; it says so, with a retry.
  * @property locationNotice what the rider has to know about their position: it is off for the app, or not available.
- * @property selectedCount how many spots are chosen. "Done" is offered once it is above zero: a rider cannot go on, or
+ * @property selectedCount how many spots are chosen. "Done" is not offered while it is zero: a rider cannot go on, or
  * save, without a spot.
  * @property changes what "Done" saves, in the order of the list: every spot whose choice differs from how it is followed.
- * @property saveError why the last save failed; cleared when the next one starts.
+ * Until there is one, or a spot added on the map, a visit from a tab has nothing to be done with: no "Done".
+ * @property saveError why the last save failed, said with "Done" and never without it; cleared when the rider changes a
+ * choice or the next save starts.
  * @property inputs what the reducer computes the rest from. The view does not read it.
  */
 internal data class SpotPickerState(
@@ -45,8 +47,15 @@ internal data class SpotPickerState(
     /** Whether "Done" would save anything. */
     val hasChanges: Boolean get() = changes.isNotEmpty()
 
-    /** Whether "Done" is offered, and does anything: at least one spot is chosen. */
-    val showDone: Boolean get() = selectedCount > 0
+    /**
+     * Whether "Done" is offered, and does anything: at least one spot is chosen, and the rider did something in this
+     * visit, which is a choice that differs from what is saved or a spot added on the map. At the end of onboarding a
+     * chosen spot is enough: a rider whose spots came back with their account (the same phone after a reinstall) goes
+     * on from here, and has no other way to. A save that is running keeps its button to the end, also once the cache
+     * shows what it wrote and nothing differs any more.
+     */
+    val showDone: Boolean
+        get() = selectedCount > 0 && (saving || hasChanges || inputs.spotAdded || inputs.settingUp)
 
     /** Whether the "Create a new spot" button floats: with a catalog to add to, or an empty one, not while loading or failed. */
     val showAddSpot: Boolean get() = content is Content.Ready || content is Content.Empty

@@ -35,6 +35,9 @@ import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerIntent
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerState
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.preview.SpotPickerPreviewData
+import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.viewmodel.SpotPickerReducer
+import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.viewmodel.SpotPickerResult
+import io.github.esseckers.pursuitofwind.feature.spotpicker.withAChoice
 import io.github.esseckers.pursuitofwind.testing.PHONE_DENSITY
 import io.github.esseckers.pursuitofwind.testing.PHONE_SIZE
 import io.github.esseckers.pursuitofwind.testing.ScriptedSpotMap
@@ -197,7 +200,7 @@ class SpotPickerScreenTest {
     @Test
     fun `done floats over the map too and the panel under the map stays clear of it`() =
         runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
-            show(SpotPickerPreviewData.onMap)
+            show(SpotPickerPreviewData.onMap.withAChoice())
 
             val button =
                 onNodeWithTag("spots.done")
@@ -213,9 +216,40 @@ class SpotPickerScreenTest {
         }
 
     @Test
+    fun `on a visit with the spots as they were the list has no done`() =
+        runComposeUiTest {
+            // Lake Weiss chosen and let go again: Nordstrand Bay is followed as before, and nothing is to be saved.
+            show(SpotPickerReducer.reduce(SpotPickerPreviewData.chosen, SpotPickerResult.Toggled(SpotPickerPreviewData.lakeWeiss.id)))
+
+            onNodeWithTag("spots.toggle.nordstrand-bay").assert(checked(ToggleableState.On))
+            onNodeWithTag("spots.done").assertDoesNotExist()
+            onNodeWithTag("spots.map").assertIsDisplayed()
+        }
+
+    @Test
+    fun `on a visit with the spots as they were the map has no done though a spot is picked on it`() =
+        runComposeUiTest {
+            show(SpotPickerPreviewData.onMap)
+
+            onNodeWithTag("spots.mapPanel").assertIsDisplayed()
+            onNodeWithTag("spots.done").assertDoesNotExist()
+        }
+
+    @Test
+    fun `at the end of onboarding the spots that came back with the account are enough for done`() =
+        runComposeUiTest {
+            val cameBack = SpotPickerPreviewData.mapClear
+            show(cameBack.copy(inputs = cameBack.inputs.copy(settingUp = true)))
+
+            onNodeWithTag("spots.done").assertIsDisplayed().performClick()
+
+            assertEquals(listOf<SpotPickerIntent>(SpotPickerIntent.Done), intents)
+        }
+
+    @Test
     fun `without a chosen spot the map has no done either`() =
         runComposeUiTest {
-            show(SpotPickerPreviewData.onMap.copy(selectedCount = 0))
+            show(SpotPickerPreviewData.onMap.withAChoice().copy(selectedCount = 0))
 
             onNodeWithTag("spots.done").assertDoesNotExist()
         }

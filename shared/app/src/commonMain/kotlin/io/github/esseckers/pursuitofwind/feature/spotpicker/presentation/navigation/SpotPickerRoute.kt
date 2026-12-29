@@ -23,19 +23,22 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 /**
  * Connects [SpotPickerScreen] to its [SpotPickerViewModel]; [onFinished] runs once the choices are saved, [onOpenMap]
- * when the rider goes to add a spot on the map. Coordinates the rider copies go to the system [clipboard]. No layout
- * here.
+ * when the rider goes to add a spot on the map. With [settingUp] the picker is the last step of onboarding, which the
+ * rider goes on from with the spots they have; otherwise it is a visit to change them, with nothing to finish until
+ * something changed. Coordinates the rider copies go to the system [clipboard]. No layout here.
  */
 @Composable
 internal fun SpotPickerRoute(
+    settingUp: Boolean,
     onFinished: () -> Unit,
     onBack: () -> Unit,
     onOpenMap: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: SpotPickerViewModel = koinViewModel(),
+    viewModel: SpotPickerViewModel = koinViewModel { parametersOf(settingUp) },
     map: SpotMap = koinInject(),
     clipboard: TextClipboard = koinInject(),
 ) {

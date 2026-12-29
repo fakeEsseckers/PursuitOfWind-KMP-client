@@ -11,5 +11,5 @@ import org.koin.dsl.module
 internal val spotPickerModule: Module =
     module {
         factory<SpotPickerRepository> { SpotPickerRepositoryImpl(get(), get()) }
-        viewModel { SpotPickerViewModel(repository = get(), myLocation = get()) }
+        viewModel { (settingUp: Boolean) -> SpotPickerViewModel(repository = get(), myLocation = get(), settingUp = settingUp) }
     }

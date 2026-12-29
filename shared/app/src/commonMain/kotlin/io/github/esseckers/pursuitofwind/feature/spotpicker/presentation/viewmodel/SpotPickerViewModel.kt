@@ -9,6 +9,7 @@ import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotpicker.domain.repository.SpotPickerRepository
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerEffect
+import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerInputs
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerIntent
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerState
 import kotlinx.coroutines.flow.Flow
@@ -22,14 +23,20 @@ import kotlinx.coroutines.flow.transform
  * The spot picker in MVI. While it is shown, the cached catalog and followed spots come in as results; the first time
  * it shows, it fetches both, so a new rider sees the whole catalog. Choices stay a draft until
  * [SpotPickerIntent.Done], which saves what changed and finishes with [SpotPickerEffect.Finished]; it does nothing
- * until a spot is chosen. A failed refresh or
- * save is part of the state. Coordinates the rider copies go out as [SpotPickerEffect.CopyCoordinates]. The "My
- * location" button, and the camera going to the rider when the picker opens, follow the rules of [MyLocation].
+ * while "Done" is not offered ([SpotPickerState.showDone]). A failed refresh or save is part of the state. Coordinates
+ * the rider copies go out as [SpotPickerEffect.CopyCoordinates]. The "My location" button, and the camera going to the
+ * rider when the picker opens, follow the rules of [MyLocation].
+ *
+ * @param settingUp the picker is the last step of onboarding, and not a visit from a tab to change the choice.
  */
 internal class SpotPickerViewModel(
     private val repository: SpotPickerRepository,
     myLocation: MyLocation,
-) : MviViewModel<SpotPickerState, SpotPickerIntent, SpotPickerResult, SpotPickerEffect>(SpotPickerState(), SpotPickerReducer) {
+    settingUp: Boolean,
+) : MviViewModel<SpotPickerState, SpotPickerIntent, SpotPickerResult, SpotPickerEffect>(
+        SpotPickerState(inputs = SpotPickerInputs(settingUp = settingUp)),
+        SpotPickerReducer,
+    ) {
     private val location =
         MyLocationDriver(
             myLocation,
@@ -114,8 +121,9 @@ internal class SpotPickerViewModel(
     }
 
     /**
-     * Saves what changed, then finishes; with nothing changed, finishes at once. One save at a time. With no spot chosen
-     * there is nothing to finish with: the picker is not left this way.
+     * Saves what changed, then finishes; with nothing left to save (the end of onboarding, or after a spot added on the
+     * map) finishes at once. One save at a time. With no spot chosen there is nothing to finish with: the picker is not
+     * left this way.
      */
     private fun done() {
         if (currentState.saving || !currentState.showDone) return

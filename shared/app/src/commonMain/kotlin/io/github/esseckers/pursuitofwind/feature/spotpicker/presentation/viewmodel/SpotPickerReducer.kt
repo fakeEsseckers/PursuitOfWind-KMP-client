@@ -4,6 +4,7 @@ import io.github.esseckers.pursuitofwind.core.location.MyLocationReducer
 import io.github.esseckers.pursuitofwind.core.mvi.Reducer
 import io.github.esseckers.pursuitofwind.core.ui.SPOT_DRIVE_STEPS
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
+import io.github.esseckers.pursuitofwind.feature.spotpicker.domain.entity.SpotPickerSnapshotEntity
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.mapper.SpotPickerStateMapper
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotChoice
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerInputs
@@ -22,7 +23,7 @@ internal object SpotPickerReducer : Reducer<SpotPickerState, SpotPickerResult> {
         val next =
             when (result) {
                 is SpotPickerResult.DataChanged -> {
-                    inputs.copy(snapshot = result.snapshot)
+                    inputs.copy(snapshot = result.snapshot, knownAtOpening = inputs.knownAtOpening ?: result.snapshot.known())
                 }
 
                 is SpotPickerResult.Toggled -> {
@@ -87,8 +88,18 @@ internal object SpotPickerReducer : Reducer<SpotPickerState, SpotPickerResult> {
             }
         }
 
+    private fun SpotPickerSnapshotEntity.known(): Set<SpotId> = (catalog.value.map { it.id } + mySpots.map { it.spot.id }).toSet()
+
     private fun SpotPickerInputs.choose(
         spotId: SpotId,
         change: (SpotChoice) -> SpotChoice,
-    ): SpotPickerInputs = copy(choices = choices + (spotId to change(SpotPickerStateMapper.choiceOf(this, spotId))))
+    ): SpotPickerInputs =
+        when {
+            // A save writes the choices as they were when it started and the picker is left when it ends: a change made
+            // meanwhile would show and then be lost.
+            saving -> this
+
+            // What the last save failed on is not said of a choice that is no longer the one it tried to save.
+            else -> copy(choices = choices + (spotId to change(SpotPickerStateMapper.choiceOf(this, spotId))), saveError = null)
+        }
 }

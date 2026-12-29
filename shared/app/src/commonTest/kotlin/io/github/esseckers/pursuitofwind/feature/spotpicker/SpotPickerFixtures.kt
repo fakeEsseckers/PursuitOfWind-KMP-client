@@ -5,7 +5,10 @@ import io.github.esseckers.pursuitofwind.data.model.MySpot
 import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.feature.spotpicker.domain.entity.SpotPickerSnapshotEntity
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerInputs
+import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.SpotPickerState
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.preview.SpotPickerPreviewData
+import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.viewmodel.SpotPickerReducer
+import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.viewmodel.SpotPickerResult
 import kotlin.time.Duration
 import kotlin.time.Instant
 
@@ -25,3 +28,7 @@ fun following(
 ): MySpot = MySpot(spot, drive, favorite)
 
 internal fun inputs(vararg mySpots: MySpot): SpotPickerInputs = SpotPickerInputs(snapshot = snapshot(*mySpots))
+
+/** This state after the rider also chose Salt Lagoon: a visit with something to be done with, so "Done" is offered. */
+internal fun SpotPickerState.withAChoice(): SpotPickerState =
+    SpotPickerReducer.reduce(this, SpotPickerResult.Toggled(SpotPickerPreviewData.saltLagoon.id))

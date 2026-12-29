@@ -33,6 +33,7 @@ import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.model.S
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.preview.SpotPickerPreviewData
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.preview.SpotPickerPreviewData.dune
 import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.preview.SpotPickerPreviewData.lakeWeiss
+import io.github.esseckers.pursuitofwind.feature.spotpicker.withAChoice
 import io.github.esseckers.pursuitofwind.testing.PHONE_DENSITY
 import io.github.esseckers.pursuitofwind.testing.PHONE_SIZE
 import io.github.esseckers.pursuitofwind.testing.ScriptedSpotMap
@@ -345,7 +346,7 @@ class SpotPickerMapScreenTest {
     @Test
     fun `the controls keep clear of the notices and the floating buttons`() =
         runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
-            show(SpotPickerPreviewData.locationOff)
+            show(SpotPickerPreviewData.locationOff.withAChoice())
 
             val controls = mapControls("spots")
             onNodeWithTag("spots.myLocation.settings").assertIsDisplayed()
@@ -363,7 +364,7 @@ class SpotPickerMapScreenTest {
         runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
             // The line under the switch takes two lines and "Create a new spot" stands above "Done": the map is too
             // short for the column of three.
-            show(SpotPickerPreviewData.locationOff, fontScale = 2f)
+            show(SpotPickerPreviewData.locationOff.withAChoice(), fontScale = 2f)
 
             onNodeWithTag("spots.zoomIn").assertDoesNotExist()
             onNodeWithTag("spots.zoomOut").assertDoesNotExist()

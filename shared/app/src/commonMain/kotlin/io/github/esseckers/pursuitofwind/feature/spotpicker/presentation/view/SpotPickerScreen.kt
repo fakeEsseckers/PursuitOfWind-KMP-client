@@ -82,10 +82,12 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The spot catalog to choose favorites from, each with its drive from home, as a list or on [map]; a line under the
  * switch between the two says that these are the spots there already are. Stateless; `SpotPickerRoute` connects it to
- * its ViewModel. "Done" floats at the bottom over the list or the map once a spot is chosen, so it is in reach however
- * long the list is, and there is no way on without a spot. "Create a new spot" floats at the bottom end (list, map
- * and empty catalog alike) and opens the map screen where a spot that is not in the catalog yet is added
- * ([onOpenMap]); the two never overlap ([FloatingButtons]). [snackbarHostState] says that coordinates were copied.
+ * its ViewModel. "Done" floats at the bottom over the list or the map, so it is in reach however long the list is. It
+ * comes once the rider has done something here (chosen a spot, dropped one, set a drive, added a spot on the map) and a
+ * spot is chosen; at the end of onboarding a chosen spot is enough ([SpotPickerState.showDone]). "Create a new spot"
+ * floats at the bottom end (list, map and empty catalog alike) and opens the map screen where a spot that is not in the
+ * catalog yet is added ([onOpenMap]); the two never overlap ([FloatingButtons]). [snackbarHostState] says that
+ * coordinates were copied.
  *
  * A rider with no spot has no way on: not even a first launch without a connection, where the picker stays with its
  * retry until the catalog arrives. That is the owner's rule; back still leaves the picker.
@@ -126,8 +128,7 @@ internal fun SpotPickerScreen(
             // leave this much room, and still scroll or draw under it.
             val navigationBar = contentEndInsets().asPaddingValues().calculateBottomPadding()
             var doneHeight by remember { mutableIntStateOf(0) }
-            val doneShown = state.showDone || state.saveError != null
-            val floating = doneShown || state.showAddSpot
+            val floating = state.showDone || state.showAddSpot
             // Until the buttons are measured, their minimum room is kept, so the list does not jump when they appear.
             val bottomClear =
                 if (floating) maxOf(with(LocalDensity.current) { doneHeight.toDp() }, navigationBar + Sizes.fabClearance) else navigationBar
@@ -143,7 +144,7 @@ internal fun SpotPickerScreen(
             if (floating) {
                 FloatingButtons(
                     modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { doneHeight = it.height },
-                    done = if (doneShown) ({ DoneButton(state, onDone = { onIntent(SpotPickerIntent.Done) }) }) else null,
+                    done = if (state.showDone) ({ DoneButton(state, onDone = { onIntent(SpotPickerIntent.Done) }) }) else null,
                     addSpot = if (state.showAddSpot) ({ AddSpotButton(onOpenMap) }) else null,
                 )
             }
@@ -252,8 +253,8 @@ private fun AddSpotButton(onOpenMap: () -> Unit) {
 }
 
 /**
- * "Done", once a spot is chosen; the reason the last save failed is announced right above it. [FloatingButtons] places
- * it at the bottom.
+ * "Done", while it is offered ([SpotPickerState.showDone]); the reason the last save failed is announced right above
+ * it. [FloatingButtons] places it at the bottom.
  */
 @Composable
 private fun DoneButton(
