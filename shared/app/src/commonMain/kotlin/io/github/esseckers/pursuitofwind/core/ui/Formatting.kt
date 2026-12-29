@@ -79,5 +79,5 @@ internal fun AppError.message(): StringResource =
         AppError.Unauthorized -> Res.string.error_unauthorized
         AppError.Storage -> Res.string.error_storage
         is AppError.Server -> Res.string.error_server
-        is AppError.Conflict, is AppError.Rejected, is AppError.Unknown -> Res.string.error_unknown
+        is AppError.Rejected, is AppError.Unknown -> Res.string.error_unknown
     }

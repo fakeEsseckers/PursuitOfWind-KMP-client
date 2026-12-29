@@ -7,9 +7,9 @@ import kotlinx.coroutines.flow.combine
 import kotlin.time.Instant
 
 /**
- * Keeps the cache tied to one user. The spot catalog and forecasts are the same for everyone and stay; followed spots,
- * crews, rides, feed positions and the profile belong to the user who fetched them (`CacheOwnershipTest` checks that
- * every table is one or the other, and what goes). They are dropped when another user signs in, and when the server
+ * Keeps the cache tied to one user. The spot catalog and forecasts are the same for everyone and stay; followed spots
+ * and the profile belong to the user who fetched them (`CacheOwnershipTest` checks that every table is one or the other,
+ * and what goes). They are dropped when another user signs in, and when the server
  * created the user just now ([newUser], `201`): then whatever the cache holds was fetched from a server that has
  * forgotten it (the fake backend after a restart hands out the same ids again).
  */
@@ -41,9 +41,6 @@ internal class UserCache(
     private suspend fun dropUserData() {
         database.withWriteTransaction {
             database.spots().deleteMySpots()
-            database.crews().deleteCrews()
-            database.crews().deleteAllMembers()
-            database.rides().deleteAll()
             database.syncState().deleteUserState()
         }
     }
@@ -53,11 +50,19 @@ internal class UserCache(
 internal fun <T> SyncStateDao.cached(
     key: String,
     values: Flow<T>,
-): Flow<Cached<T>> = combine(values, observe(key)) { value, state -> Cached(value, state?.updatedAt?.let(Instant::fromEpochMilliseconds)) }
+): Flow<Cached<T>> =
+    combine(values, observe(key)) { value, state ->
+        Cached(
+            value,
+            state?.let {
+                Instant.fromEpochMilliseconds(it.updatedAt)
+            },
+        )
+    }
 
 internal suspend fun SyncStateDao.markUpdated(
     key: String,
     at: Instant,
 ) {
-    upsert(SyncStateEntity(key, at.toEpochMilliseconds(), get(key)?.cursor))
+    upsert(SyncStateEntity(key, at.toEpochMilliseconds()))
 }

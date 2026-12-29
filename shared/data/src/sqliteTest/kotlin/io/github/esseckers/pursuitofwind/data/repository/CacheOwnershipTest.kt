@@ -48,8 +48,6 @@ class CacheOwnershipTest {
                 alex.spots.refreshCatalog().value()
                 alex.spots.follow(saltLagoon, drive = 160.minutes, favorite = true).value()
                 alex.forecasts.refresh(saltLagoon).value()
-                alex.crews.join("WIND-4KQ7").value()
-                alex.crews.sync("crw_weekend").value()
                 alex.preferences.setLanguage(AppLanguage.RUSSIAN).value()
                 CacheOwnership.USER_TABLES.forEach { assertTrue(alex.rows(it) > 0, it) }
                 val sharedKeys = alex.query("SELECT `key` FROM ${CacheOwnership.MIXED_TABLE}").filter(CacheOwnership::isSharedKey)
@@ -60,7 +58,7 @@ class CacheOwnershipTest {
 
                 CacheOwnership.USER_TABLES.forEach { assertEquals(0, alex.rows(it), it) }
                 CacheOwnership.SHARED_TABLES.forEach { assertTrue(alex.rows(it) > 0, it) }
-                // The user's fetch times and feed cursors are gone, and everyone's stay.
+                // The user's fetch times are gone, and everyone's stay.
                 assertEquals(sharedKeys.sorted(), alex.query("SELECT `key` FROM ${CacheOwnership.MIXED_TABLE}").sorted())
                 assertEquals(
                     null,

@@ -92,7 +92,7 @@ class AuthTest {
     @Test
     fun `a missing token is a plain bearer challenge`() =
         runTest {
-            val response = fakeDriver().call(ApiRoute.LIST_MY_CREWS)
+            val response = fakeDriver().call(ApiRoute.LIST_MY_SPOTS)
 
             assertEquals(401, response.status)
             assertEquals("Bearer", response.headers[HttpHeaders.WWWAuthenticate])

@@ -2,9 +2,8 @@ package io.github.esseckers.pursuitofwind.data.fake
 
 import io.github.esseckers.pursuitofwind.contract.ApiHeaders
 import io.github.esseckers.pursuitofwind.contract.ApiRoute
-import io.github.esseckers.pursuitofwind.contract.CreateCrewRequestDto
-import io.github.esseckers.pursuitofwind.contract.CrewListDto
 import io.github.esseckers.pursuitofwind.contract.ProblemCode
+import io.github.esseckers.pursuitofwind.contract.SpotPageDto
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.testTimeSource
@@ -82,16 +81,16 @@ class NetworkModeTest {
                 (1..30).map { n ->
                     driver
                         .send(
-                            ApiRoute.CREATE_CREW,
+                            ApiRoute.CREATE_SPOT,
                             token = token,
-                            value = CreateCrewRequestDto("Crew $n"),
+                            value = SANDBANK.copy(name = "Spot $n"),
                             idempotencyKey = FakeApiDriver.key(n),
                         ).status
                 }
             driver.server.networkMode = NetworkMode.NORMAL
-            val crews = driver.call(ApiRoute.LIST_MY_CREWS, token = token).decode(CrewListDto.serializer()).items
+            val spots = driver.call(ApiRoute.LIST_SPOT_CATALOG, token = token).decode(SpotPageDto.serializer()).items
 
             assertTrue(503 in statuses)
-            assertEquals(statuses.count { it == 201 }, crews.size)
+            assertEquals(statuses.count { it == 201 }, spots.count { it.name.startsWith("Spot ") })
         }
 }

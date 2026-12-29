@@ -31,7 +31,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- pursuitofwind://invite/CODE and pursuitofwind://spot/ID: the app reads them strictly and ignores the rest. -->
+            <!-- pursuitofwind://spot/ID: the app reads such links strictly and ignores the rest. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

@@ -6,8 +6,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
-import io.github.esseckers.pursuitofwind.core.AppFeatures
-import io.github.esseckers.pursuitofwind.core.domain.entity.RideRoleEntity
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.error_network
@@ -16,7 +14,6 @@ import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
 import io.github.esseckers.pursuitofwind.data.fake.NetworkMode
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
-import io.github.esseckers.pursuitofwind.data.repository.CrewRepository
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
 import io.github.esseckers.pursuitofwind.engine.model.Reason
@@ -30,13 +27,11 @@ import io.github.esseckers.pursuitofwind.feature.today.alex
 import io.github.esseckers.pursuitofwind.feature.today.at
 import io.github.esseckers.pursuitofwind.feature.today.hour
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.DayUi
-import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayEffect
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayIntent
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState.Content
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState.Missing
-import io.github.esseckers.pursuitofwind.feature.today.ride
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.testGraph
 import io.github.esseckers.pursuitofwind.testing.value
@@ -66,8 +61,7 @@ import kotlin.time.Duration.Companion.seconds
 class TodayViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val clock = ControllableClock(THURSDAY_8AM)
-    private var crew = false
-    private val lazyKoin = lazy { testGraph(clock, features = AppFeatures(crew = crew)).koin }
+    private val lazyKoin = lazy { testGraph(clock).koin }
     private val koin: Koin by lazyKoin
     private val server get() = koin.get<FakePursuitOfWindServer>()
 
@@ -154,35 +148,18 @@ class TodayViewModelTest {
         }
 
     @Test
-    fun `a favorite spot with wind gives three GO days and the ride of the crew on Saturday`() =
+    fun `a favorite spot with wind gives three GO days`() =
         runTest(dispatcher) {
-            crew = true
             riderWithFavorite()
-            koin.get<CrewRepository>().join("WIND-4KQ7").value()
 
             viewModel().state.test(timeout = TURBINE_TIMEOUT) {
-                // The cache settles after the refresh ends: wait until the synced ride has reached the card.
-                val ready = awaitState { state -> state.days().getOrNull(2)?.let { it is DayUi.Go && it.rides.isNotEmpty() } == true }
+                val ready = awaitState { it.days().size == 3 && !it.isRefreshing }
                 val days = ready.days().map { assertIs<DayUi.Go>(it) }
 
                 assertEquals(listOf(THURSDAY, FRIDAY, SATURDAY), days.map { it.date })
                 assertEquals(listOf(DayLabel.Today, DayLabel.Tomorrow), days.take(2).map { it.label })
                 assertTrue(days.all { it.spotName == "Nordstrand Bay" && it.kiteM2 == 9.0 })
                 assertTrue(days[0].leaveNow, "At 08:00 the 05:30 departure for today has passed")
-                assertEquals(
-                    listOf(
-                        RideUi(
-                            id = "rid_7f3c",
-                            driverName = "Andrei",
-                            departAt = "10:30",
-                            departed = false,
-                            seatsFree = 2,
-                            role = RideRoleEntity.NONE,
-                            pending = false,
-                        ),
-                    ),
-                    days[2].rides,
-                )
                 assertEquals(Duration.ZERO, ready.updatedAgo)
                 assertNull(ready.notice)
                 cancelAndIgnoreRemainingEvents()

@@ -9,9 +9,7 @@ import io.github.esseckers.pursuitofwind.core.platform.BackgroundRefreshSchedule
 import io.github.esseckers.pursuitofwind.core.platform.LinkLauncher
 import io.github.esseckers.pursuitofwind.core.platform.LocalNotifier
 import io.github.esseckers.pursuitofwind.core.platform.LocationPermission
-import io.github.esseckers.pursuitofwind.core.platform.NoPushToken
 import io.github.esseckers.pursuitofwind.core.platform.NotificationPermission
-import io.github.esseckers.pursuitofwind.core.platform.PushTokenSource
 import io.github.esseckers.pursuitofwind.core.platform.ShareLauncher
 import io.github.esseckers.pursuitofwind.core.platform.TextClipboard
 import io.github.esseckers.pursuitofwind.data.Environment
@@ -35,7 +33,7 @@ import org.koin.dsl.module
  * refused when asked), its periodic check a [RecordingBackgroundRefreshScheduler], and the rider is in
  * Berlin, like the fixtures, whatever the machine's zone.
  * [overrides] replace definitions of the graph, such as the HTTP engine with [HeldRequests.engine]. [features] is what the app ships
- * with; the tests about a part that is switched off there (the crew, deleting the account) turn it on.
+ * with; the tests about a part that is switched off there (deleting the account) turn it on.
  */
 internal fun testGraph(
     clock: ControllableClock,
@@ -45,7 +43,7 @@ internal fun testGraph(
     koinApplication {
         val platform =
             module {
-                single { FakePursuitOfWindServer(get(), steadyBreeze(clock)) }
+                single { FakePursuitOfWindServer(get(), steadyBreeze()) }
                 single<ShareLauncher> { RecordingShareLauncher() }
                 single<LinkLauncher> { RecordingLinkLauncher() }
                 single<AppLocale> { RecordingAppLocale() }
@@ -55,16 +53,15 @@ internal fun testGraph(
                 single<NotificationPermission> { RecordingNotificationPermission() }
                 single<LocationPermission> { ScriptedPermission() }
                 single<BackgroundRefreshScheduler> { RecordingBackgroundRefreshScheduler() }
-                single<PushTokenSource> { NoPushToken }
             }
         modules(
             appModules(Environment.Fake, clock, riderZone = { TimeZone.of("Europe/Berlin") }, features = features) + platform + overrides,
         )
     }
 
-/** The default seed (spots, Weekend Crew, Andrei's Saturday ride) with 18 kn from 240° everywhere, so verdicts are known. */
-internal fun steadyBreeze(clock: ControllableClock): Seed {
-    val seed = Seed.default(clock.now())
+/** The default seed with 18 kn from 240° everywhere, so verdicts are known. */
+internal fun steadyBreeze(): Seed {
+    val seed = Seed.default()
     val steady =
         ForecastProfile(
             meanKn = 18.0,

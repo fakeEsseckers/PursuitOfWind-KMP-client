@@ -1,11 +1,14 @@
 package io.github.esseckers.pursuitofwind.data.network
 
+import io.github.esseckers.pursuitofwind.contract.CreateSpotRequestDto
 import io.github.esseckers.pursuitofwind.contract.PlatformDto
+import io.github.esseckers.pursuitofwind.contract.SpotDto
 import io.github.esseckers.pursuitofwind.data.auth.InMemorySecureTokenStore
 import io.github.esseckers.pursuitofwind.data.auth.InstallationIdSource
 import io.github.esseckers.pursuitofwind.data.auth.RandomInstallationIdSource
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
+import io.github.esseckers.pursuitofwind.data.fake.SANDBANK
 import io.github.esseckers.pursuitofwind.data.fake.Seed
 import io.github.esseckers.pursuitofwind.data.fake.THURSDAY_MORNING
 import io.github.esseckers.pursuitofwind.data.internal.network.AuthSession
@@ -23,8 +26,11 @@ import kotlinx.coroutines.test.TestScope
 /** A fake server on the test scheduler, so its delays and the client's retry back-off run in virtual time. */
 internal fun TestScope.fakeServer(
     clock: ControllableClock = ControllableClock(THURSDAY_MORNING),
-    seed: Seed = Seed.default(clock.now()),
+    seed: Seed = Seed.default(),
 ): FakePursuitOfWindServer = FakePursuitOfWindServer(clock, seed, StandardTestDispatcher(testScheduler))
+
+/** The request to add a spot called [name]; everything else about it is the same each time. */
+internal fun newSpot(name: String): CreateSpotRequestDto = SANDBANK.copy(name = name)
 
 /**
  * The network half of the data layer as the app wires it: one device (its own token store) talking to [engine].
@@ -55,4 +61,7 @@ internal class NetworkHarness(
             execute(request)
         }
     }
+
+    /** Every spot the server knows. */
+    suspend fun catalog(): List<SpotDto> = api.spotCatalogPage(cursor = null, limit = 100).items
 }

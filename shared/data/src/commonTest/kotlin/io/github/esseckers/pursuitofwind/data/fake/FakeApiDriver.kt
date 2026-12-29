@@ -134,5 +134,5 @@ class FakeApiDriver(
 /** A driver on a fresh fake server whose engine runs on the test scheduler, so delays are virtual. */
 fun TestScope.fakeDriver(
     clock: ControllableClock = ControllableClock(THURSDAY_MORNING),
-    seed: Seed = Seed.default(clock.now()),
+    seed: Seed = Seed.default(),
 ): FakeApiDriver = FakeApiDriver(FakePursuitOfWindServer(clock, seed, StandardTestDispatcher(testScheduler)))

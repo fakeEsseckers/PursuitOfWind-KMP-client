@@ -16,9 +16,7 @@ import io.github.esseckers.pursuitofwind.core.platform.IosTextClipboard
 import io.github.esseckers.pursuitofwind.core.platform.LinkLauncher
 import io.github.esseckers.pursuitofwind.core.platform.LocalNotifier
 import io.github.esseckers.pursuitofwind.core.platform.LocationPermission
-import io.github.esseckers.pursuitofwind.core.platform.NoPushToken
 import io.github.esseckers.pursuitofwind.core.platform.NotificationPermission
-import io.github.esseckers.pursuitofwind.core.platform.PushTokenSource
 import io.github.esseckers.pursuitofwind.core.platform.ShareLauncher
 import io.github.esseckers.pursuitofwind.core.platform.TextClipboard
 import io.github.esseckers.pursuitofwind.core.platform.installNotificationTapDelegate
@@ -48,7 +46,6 @@ fun startPursuitOfWindIos() {
                 single<LocalNotifier> { IosLocalNotifier() }
                 single<NotificationPermission> { IosNotificationPermission() }
                 single<BackgroundRefreshScheduler> { IosBackgroundRefreshScheduler() }
-                single<PushTokenSource> { NoPushToken }
             },
     )
     installNotificationTapDelegate()

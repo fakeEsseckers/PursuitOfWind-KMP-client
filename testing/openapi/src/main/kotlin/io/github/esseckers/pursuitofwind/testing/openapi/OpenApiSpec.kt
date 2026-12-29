@@ -60,7 +60,7 @@ object OpenApiSpec {
         return validate(refName(ref), json)
     }
 
-    /** The operation for an HTTP [method] and a path template such as `/v1/rides/{rideId}/seats`. */
+    /** The operation for an HTTP [method] and a path template such as `/v1/spots/{spotId}/forecast`. */
     fun operation(
         method: String,
         pathTemplate: String,

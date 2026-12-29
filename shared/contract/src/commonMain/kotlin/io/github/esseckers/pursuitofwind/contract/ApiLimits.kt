@@ -37,18 +37,6 @@ public object ApiLimits {
         public const val DRIVE_MAX_MINUTES: Int = 1440
     }
 
-    /** `CreateCrewRequest`. */
-    public object Crew {
-        public const val NAME_MAX_LENGTH: Int = 40
-    }
-
-    /** `CreateRideRequest` and `Ride`. */
-    public object Ride {
-        public const val MEETING_POINT_MAX_LENGTH: Int = 120
-        public const val SEATS_MIN: Int = 1
-        public const val SEATS_MAX: Int = 8
-    }
-
     /** The `limit` query parameter of every paged list. */
     public object Paging {
         public const val LIMIT_MAX: Int = 100

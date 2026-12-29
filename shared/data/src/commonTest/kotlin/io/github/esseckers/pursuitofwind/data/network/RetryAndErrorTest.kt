@@ -1,9 +1,8 @@
 package io.github.esseckers.pursuitofwind.data.network
 
-import io.github.esseckers.pursuitofwind.contract.CreateRideRequestDto
 import io.github.esseckers.pursuitofwind.contract.ProblemCode
+import io.github.esseckers.pursuitofwind.contract.SpotUpdateDto
 import io.github.esseckers.pursuitofwind.data.fake.NetworkMode
-import io.github.esseckers.pursuitofwind.data.fake.THURSDAY_MORNING
 import io.github.esseckers.pursuitofwind.data.internal.network.outcome
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Outcome
@@ -22,7 +21,6 @@ import kotlinx.coroutines.test.testTimeSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
 
 class RetryAndErrorTest {
@@ -51,11 +49,11 @@ class RetryAndErrorTest {
         runTest {
             val server = fakeServer()
             val device = NetworkHarness(server.engine)
-            device.api.myCrews()
+            device.api.mySpots()
             server.networkMode = NetworkMode.OFFLINE
 
             val start = testTimeSource.markNow()
-            val result = outcome { device.api.myCrews() }
+            val result = outcome { device.api.mySpots() }
 
             assertEquals(AppError.Network, result.errorOrNull())
             assertEquals((500 + 1_000 + 2_000).milliseconds, start.elapsedNow())
@@ -67,11 +65,11 @@ class RetryAndErrorTest {
             val device = NetworkHarness(serverAnswering(HttpStatusCode.ServiceUnavailable))
             device.session.tokens()
 
-            val read = outcome { device.api.myCrews() }
+            val read = outcome { device.api.mySpots() }
             val readAttempts = device.apiSends.size.also { device.apiSends.clear() }
-            val write = outcome { device.api.createCrew("Crew", key(1)) }
+            val write = outcome { device.api.createSpot(newSpot("Spot"), key(1)) }
             val writeAttempts = device.apiSends.size.also { device.apiSends.clear() }
-            device.clients.api.post("/v1/crews")
+            device.clients.api.post("/v1/spots")
             val plainAttempts = device.apiSends.size
 
             assertEquals(AppError.Server(503), read.errorOrNull())
@@ -85,7 +83,7 @@ class RetryAndErrorTest {
             val device = NetworkHarness(serverAnswering(HttpStatusCode.InternalServerError))
             device.session.tokens()
 
-            val result = outcome { device.api.myCrews() }
+            val result = outcome { device.api.mySpots() }
 
             assertEquals(AppError.Server(500), result.errorOrNull())
             assertEquals(1, device.apiSends.size)
@@ -96,21 +94,17 @@ class RetryAndErrorTest {
         runTest {
             val server = fakeServer()
             val device = NetworkHarness(server.engine)
-            device.api.myCrews()
+            device.api.mySpots()
             server.networkMode = NetworkMode.FLAKY
 
             val results =
-                (1..10).map { n -> outcome { device.api.createCrew("Crew $n", key(n)) } } + (1..10).map { outcome { device.api.myCrews() } }
+                (1..10).map { n -> outcome { device.api.createSpot(newSpot("Spot $n"), key(n)) } } +
+                    (1..10).map { outcome { device.api.mySpots() } }
             server.networkMode = NetworkMode.NORMAL
 
             assertTrue(results.all { it is Outcome.Success }, results.toString())
             assertTrue(device.apiSends.size > results.size + 1, "FLAKY should have caused retries")
-            assertEquals(
-                10,
-                device.api
-                    .myCrews()
-                    .items.size,
-            )
+            assertEquals(10, device.catalog().count { it.name.startsWith("Spot ") })
         }
 
     @Test
@@ -119,26 +113,20 @@ class RetryAndErrorTest {
             val server = fakeServer()
             val device = NetworkHarness(server.engine)
             val owner = NetworkHarness(server.engine)
-            device.api.joinCrew("WIND-4KQ7", key(1))
-            val privateCrew = owner.api.createCrew("Private", key(2))
-            val backwards = CreateRideRequestDto("salt-lagoon", THURSDAY_MORNING + 1.days, THURSDAY_MORNING, THURSDAY_MORNING, "Station", 2)
-            device.api.takeSeat("rid_7f3c", key(3))
+            val added = owner.api.createSpot(newSpot("Private"), key(1))
+            val update = SpotUpdateDto("Renamed", added.location, added.waterBearingDeg)
 
             val errors =
                 listOf(
-                    outcome { device.api.takeSeat("rid_7f3c", key(4)) },
-                    outcome { device.api.ride("rid_nope") },
-                    outcome { device.api.members(privateCrew.id) },
-                    outcome { device.api.feed("crw_weekend", since = "evt_gone", limit = 10) },
-                    outcome { owner.api.createRide(privateCrew.id, backwards, key(5)) },
+                    outcome { device.api.updateSpot("spt_nope", update, key(2)) },
+                    outcome { device.api.updateSpot(added.id, update, key(3)) },
+                    outcome { owner.api.updateSpot(added.id, update.copy(name = " "), key(4)) },
                 ).map { it.errorOrNull() }
 
             assertEquals(
                 listOf(
-                    AppError.Conflict(ProblemCode.ALREADY_JOINED),
                     AppError.Rejected(404, ProblemCode.NOT_FOUND),
-                    AppError.Rejected(403, ProblemCode.NOT_A_MEMBER),
-                    AppError.Rejected(410, ProblemCode.FEED_RESET),
+                    AppError.Rejected(403, ProblemCode.NOT_THE_CREATOR),
                     AppError.Rejected(422, ProblemCode.VALIDATION_FAILED),
                 ),
                 errors,
@@ -151,7 +139,7 @@ class RetryAndErrorTest {
             val device = NetworkHarness(serverAnswering(HttpStatusCode.OK, body = """{"items": 7}"""))
             device.session.tokens()
 
-            val result = outcome { device.api.myCrews() }
+            val result = outcome { device.api.mySpots() }
 
             assertTrue(result.errorOrNull() is AppError.Unknown, result.toString())
         }

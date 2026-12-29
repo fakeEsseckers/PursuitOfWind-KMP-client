@@ -24,10 +24,7 @@ internal class World(
     private val devices = mutableListOf<DataHarness>()
 
     /** A device talking to the server directly, or through [engine] (for example one that loses answers). */
-    fun device(
-        engine: HttpClientEngine = server.engine,
-        feedPageSize: Int = 100,
-    ): DataHarness = DataHarness(engine, clock, dispatcher, feedPageSize).also { devices += it }
+    fun device(engine: HttpClientEngine = server.engine): DataHarness = DataHarness(engine, clock, dispatcher).also { devices += it }
 
     fun close() {
         devices.forEach { it.close() }

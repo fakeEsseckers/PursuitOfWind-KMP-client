@@ -8,13 +8,13 @@ import io.github.esseckers.pursuitofwind.data.internal.local.SyncKeys
  * user's group and nothing else. `sync_state` holds keys of both kinds; [isSharedKey] tells them apart.
  */
 internal object CacheOwnership {
-    /** What one user fetched: the spots they follow, their crews, the crews' members and rides. */
-    val USER_TABLES: Set<String> = setOf("my_spots", "crews", "members", "rides")
+    /** What one user fetched: the spots they follow. */
+    val USER_TABLES: Set<String> = setOf("my_spots")
 
     /** The same for every user: the spot catalog and the forecasts. */
     val SHARED_TABLES: Set<String> = setOf("spots", "forecast_hours")
 
-    /** Fetch times and feed cursors of both kinds. */
+    /** Fetch times of both kinds. */
     const val MIXED_TABLE: String = "sync_state"
 
     /** True for the [SyncKeys] of shared data; every other key belongs to the user. */

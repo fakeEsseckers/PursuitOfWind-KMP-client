@@ -61,14 +61,11 @@ internal data class AlertsUi(
 /**
  * The dialog "Delete account?".
  *
- * @property mentionsCrew the dialog also says the rider leaves their crews and the rides offered are cancelled; true
- *   while the crew is switched on.
  * @property deleting the request is on its way: the buttons give way to progress and the dialog cannot be dismissed.
  *   It stays so once the server confirmed, until the app leaves the screen.
  * @property failed the last attempt failed; the dialog says so and offers the buttons again.
  */
 internal data class AccountDeletionUi(
-    val mentionsCrew: Boolean,
     val deleting: Boolean = false,
     val failed: Boolean = false,
 )

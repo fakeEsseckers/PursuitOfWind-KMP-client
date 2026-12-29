@@ -209,24 +209,17 @@ class ProfileAndSpotRepositoryTest {
                 val alex = device()
                 alex.spots.refreshCatalog().value()
                 alex.spots.follow(SpotId("salt-lagoon"), drive = 160.minutes, favorite = true).value()
-                alex.crews.join("WIND-4KQ7").value()
                 // A new installation: the server creates a new user on the next call.
                 alex.network.tokens.delete("installation_id")
                 alex.network.tokens.delete("session")
                 alex.network.clients.forgetTokens()
 
-                alex.crews.refreshCrews().value()
+                alex.spots.refreshMySpots().value()
 
                 assertNotEquals("usr_0001", alex.account.userId.value)
                 assertEquals(
                     emptyList(),
                     alex.spots.mySpots
-                        .first()
-                        .value,
-                )
-                assertEquals(
-                    emptyList(),
-                    alex.crews.crews
                         .first()
                         .value,
                 )
@@ -257,7 +250,7 @@ class ProfileAndSpotRepositoryTest {
                 // The fake backend restarted: it knows no tokens and hands out the same ids again.
                 current = scope.fakeServer(clock)
 
-                alex.crews.refreshCrews().value()
+                alex.spots.refreshMySpots().value()
 
                 assertEquals(before, alex.account.userId.value)
                 assertEquals(

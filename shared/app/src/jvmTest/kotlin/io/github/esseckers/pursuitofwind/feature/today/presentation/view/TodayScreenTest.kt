@@ -53,14 +53,12 @@ import io.github.esseckers.pursuitofwind.feature.today.presentation.model.SpotCh
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayIntent
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState
 import io.github.esseckers.pursuitofwind.feature.today.presentation.preview.TodayPreviewData
-import io.github.esseckers.pursuitofwind.feature.today.ride
 import kotlinx.datetime.LocalDate
 import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** The Today screen on the desktop runtime: what each state shows, what its buttons send, and how it reads. */
@@ -137,7 +135,7 @@ class TodayScreenTest {
     }
 
     @Test
-    fun `a GO day reads as one card with the spot and window and kite and departure and the ride`() =
+    fun `a GO day reads as one card with the spot and window and kite and departure`() =
         runComposeUiTest {
             show(TodayPreviewData.ready)
             scrollTo("today.day.2026-10-24")
@@ -152,8 +150,6 @@ class TodayScreenTest {
                 .assert(hasText("Kite 9 m²"))
                 .assert(hasText("Leave by 10:30"))
                 .assert(hasText("High confidence"))
-                .assert(hasText("Andrei drives, leaves at 08:30"))
-                .assert(hasText("2 seats free"))
             // The other spots are chips of their own with the name only, so screen readers reach them after the card.
             onNodeWithTag("today.alternative.2026-10-24.lake-weiss").assert(hasText("Lake Weiss")).assert(hasText("14:00").not())
             onNodeWithTag("today.alternative.2026-10-24.salt-lagoon").assert(hasText("Salt Lagoon"))
@@ -195,21 +191,20 @@ class TodayScreenTest {
             assertEquals(listOf<TodayIntent>(TodayIntent.OpenRoute(TodayPreviewData.nordstrandBay)), intents)
             val button = onNodeWithTag("today.route.2026-10-24").getUnclippedBoundsInRoot()
             assertTrue(button.height >= Sizes.touchTarget && button.width >= Sizes.touchTarget, "$button")
-            // The last thing on the card: under the confidence chip, the other spots and the rides.
+            // The last thing on the card: under the confidence chip and the other spots.
             val chip = onNodeWithText("High confidence", useUnmergedTree = true).getUnclippedBoundsInRoot()
             val spot = onNodeWithTag("today.alternative.2026-10-24.salt-lagoon").getUnclippedBoundsInRoot()
-            val ride = onNodeWithTag("today.ride.rid_7f3c", useUnmergedTree = true).getUnclippedBoundsInRoot()
             val divider = onNodeWithTag("today.divider.2026-10-24", useUnmergedTree = true).getUnclippedBoundsInRoot()
             assertTrue(
-                chip.bottom <= spot.top && spot.bottom <= divider.top && divider.bottom <= ride.top && ride.bottom <= button.top,
-                "$chip $spot $divider $ride $button",
+                chip.bottom <= spot.top && spot.bottom <= divider.top && divider.bottom <= button.top,
+                "$chip $spot $divider $button",
             )
         }
 
     @Test
-    fun `without a crew the divider stands between the chips and Route and a card without chips has none`() =
+    fun `the divider stands between the chips and Route and a card without chips has none`() =
         runComposeUiTest {
-            val alone = TodayPreviewData.saturdayOn.copy(rides = emptyList(), hasCrew = false, offer = null)
+            val alone = TodayPreviewData.saturdayOn
             val plain = alone.copy(date = LocalDate(2026, 10, 25), alternatives = emptyList())
             show(TodayState(TodayState.Content.Ready(listOf(alone, plain))))
 
@@ -279,7 +274,7 @@ class TodayScreenTest {
     @Test
     fun `only a GO card has a Route button, and each GO day has its own`() =
         runComposeUiTest {
-            val second = TodayPreviewData.modelsDisagree.copy(date = LocalDate(2026, 10, 25), alternatives = emptyList(), offer = null)
+            val second = TodayPreviewData.modelsDisagree.copy(date = LocalDate(2026, 10, 25), alternatives = emptyList())
             show(TodayState(TodayState.Content.Ready(listOf(TodayPreviewData.gustyToday, TodayPreviewData.saturdayOn, second))))
 
             onNodeWithTag("today.route.2026-10-22").assertDoesNotExist()
@@ -295,20 +290,6 @@ class TodayScreenTest {
                 ),
                 intents,
             )
-        }
-
-    @Test
-    fun `I'm going on a GO card offers the crew a ride for that window`() =
-        runComposeUiTest {
-            show(TodayPreviewData.ready)
-            scrollTo("today.offer.2026-10-24")
-
-            onNodeWithTag("today.offer.2026-10-24")
-                .assert(hasText("I’m going"))
-                .assert(hasContentDescription("I’m going to Nordstrand Bay: offer your crew a ride"))
-                .performClick()
-
-            assertEquals(listOf<TodayIntent>(TodayIntent.OfferRide(assertNotNull(TodayPreviewData.saturdayOn.offer))), intents)
         }
 
     @Test
@@ -473,25 +454,6 @@ class TodayScreenTest {
         }
 
     @Test
-    fun `the notice about the crew's rides keeps its place and loses its button while a refresh runs`() =
-        runComposeUiTest {
-            var state by mutableStateOf(TodayPreviewData.ready.copy(crewFailed = true))
-            setContent { PursuitOfWindTheme(darkTheme = false) { TodayScreen(state = state, onIntent = { intents += it }) } }
-            val notice = onNodeWithTag("today.notice").getUnclippedBoundsInRoot()
-            onNodeWithTag("today.notice").assert(hasText("Couldn’t update your crew’s rides."))
-            onNodeWithTag("today.retry").assert(hasText("Retry")).performClick()
-            assertEquals(listOf<TodayIntent>(TodayIntent.Refresh), intents)
-
-            state = state.copy(isRefreshing = true)
-            waitForIdle()
-
-            onNodeWithTag("today.notice").assert(hasText("Couldn’t update your crew’s rides."))
-            assertEquals(notice, onNodeWithTag("today.notice").getUnclippedBoundsInRoot())
-            onNodeWithTag("today.retry").assertDoesNotExist()
-            onNodeWithText("Retry").assertDoesNotExist()
-        }
-
-    @Test
     fun `an error without cached data offers a retry`() =
         runComposeUiTest {
             show(TodayPreviewData.error)
@@ -616,7 +578,7 @@ class TodayScreenTest {
             val card = onNodeWithTag("today.day.2026-10-22").getUnclippedBoundsInRoot()
             val pill = chip.getUnclippedBoundsInRoot()
             assertTrue(pill.left >= card.left && pill.right <= card.right, "The chip leaves its card: $pill $card")
-            assertNothingCutOff(lastText = "Andrei drives, leaves at 08:30")
+            assertNothingCutOff(lastText = "Route")
         }
 
     @Test
@@ -624,7 +586,7 @@ class TodayScreenTest {
         runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
             show(TodayPreviewData.ready, fontScale = 2f)
 
-            assertNothingCutOff(lastText = "Andrei drives, leaves at 08:30")
+            assertNothingCutOff(lastText = "Route")
         }
 
     @Test
@@ -633,7 +595,7 @@ class TodayScreenTest {
             Locale.setDefault(Locale.forLanguageTag("ru"))
             show(TodayPreviewData.ready, fontScale = 2f)
 
-            assertNothingCutOff(lastText = "Andrei едет, выезд в 08:30")
+            assertNothingCutOff(lastText = "Маршрут")
         }
 
     @Test
@@ -696,7 +658,6 @@ class TodayScreenTest {
                 .assert(hasText("Суббота"))
                 .assert(hasText("18–22 уз"))
                 .assert(hasText("Выезжай до 10:30"))
-                .assert(hasText("2 свободных места"))
             onNodeWithTag(
                 "today.route.2026-10-24",
             ).assert(hasText("Маршрут")).assert(hasContentDescription("Показать маршрут до Nordstrand Bay на карте"))

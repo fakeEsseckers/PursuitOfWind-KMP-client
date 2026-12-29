@@ -1,7 +1,6 @@
 package io.github.esseckers.pursuitofwind.app.navigation
 
 import androidx.navigation3.runtime.NavKey
-import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.link.AppLink
 import io.github.esseckers.pursuitofwind.data.model.Profile
 
@@ -10,11 +9,10 @@ import io.github.esseckers.pursuitofwind.data.model.Profile
  * call this. A destination that is already on top is not opened twice, so a double tap opens one screen.
  *
  * There is one back stack. Today is its root once the rider is set up, and every other tab sits on top of Today, so
- * back from a tab returns to Today and back from Today leaves the app. [features] says which tabs and links exist.
+ * back from a tab returns to Today and back from Today leaves the app.
  */
 internal class Navigator(
     private val backStack: MutableList<NavKey>,
-    private val features: AppFeatures = AppFeatures(),
 ) {
     /**
      * Whether the spot picker is the last step of onboarding, which the rider goes on from, and not a visit from a tab:
@@ -57,35 +55,20 @@ internal class Navigator(
         if (backStack.lastOrNull() == from) back()
     }
 
-    /**
-     * Shows the tab [tab]: Today alone, or [tab] on top of Today. Screens opened on top of the old tab close. A tab that
-     * is switched off is not shown.
-     */
+    /** Shows the tab [tab]: Today alone, or [tab] on top of Today. Screens opened on top of the old tab close. */
     fun selectTab(tab: AppTab) {
-        if (tab !in features.tabs()) return
         show(if (tab == AppTab.TODAY) listOf(Destination.Today) else listOf(Destination.Today, tab.destination))
     }
 
     /**
-     * Opens what [link] asks for, for a rider who is set up: the Crew tab for an invitation, where the join dialog
-     * takes its code, or a spot's forecast on top of Today. Whatever was open on top of Today closes, as with a tab.
-     * While the crew is switched off an invitation opens nothing.
-     *
-     * Returns true when nothing more waits for [link] and it can be marked as opened: a spot, or an invitation that is
-     * dropped. An invitation that opened the Crew tab stays until the tab takes its code.
+     * Opens what [link] asks for, for a rider who is set up: a spot's forecast on top of Today. Whatever was open on top
+     * of Today closes, as with a tab.
      */
-    fun open(link: AppLink): Boolean =
+    fun open(link: AppLink) {
         when (link) {
-            is AppLink.Invite -> {
-                if (features.crew) selectTab(AppTab.CREW)
-                !features.crew
-            }
-
-            is AppLink.Spot -> {
-                show(listOf(Destination.Today, Destination.SpotDetail(link.spotId, link.date)))
-                true
-            }
+            is AppLink.Spot -> show(listOf(Destination.Today, Destination.SpotDetail(link.spotId, link.date)))
         }
+    }
 
     /** Ends onboarding: Today becomes the only screen. */
     fun finishSetup() {

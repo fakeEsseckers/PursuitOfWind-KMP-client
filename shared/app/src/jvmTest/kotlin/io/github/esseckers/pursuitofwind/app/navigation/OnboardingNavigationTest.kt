@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -23,7 +24,6 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.link.AppLink
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
@@ -59,8 +59,7 @@ import kotlin.time.Duration.Companion.minutes
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class OnboardingNavigationTest {
     private val clock = ControllableClock(at(SATURDAY, 8))
-    private var crew = false
-    private val lazyGraph = lazy { testGraph(clock, features = AppFeatures(crew = crew)) }
+    private val lazyGraph = lazy { testGraph(clock) }
     private val graph by lazyGraph
     private val viewModels = ViewModelStore()
     private val owner =
@@ -143,9 +142,8 @@ class OnboardingNavigationTest {
         }
 
     @Test
-    fun `an invitation link opened by a new rider waits through onboarding and then opens the join dialog`() =
+    fun `a link to a spot opened by a new rider waits through onboarding and then opens the forecast`() =
         runComposeUiTest {
-            crew = true
             setContent {
                 KoinIsolatedContext(graph) {
                     CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
@@ -153,8 +151,8 @@ class OnboardingNavigationTest {
             }
             waitFor("welcome")
 
-            assertTrue(graph.koin.get<PendingLinks>().open("pursuitofwind://invite/WIND-4KQ7"))
-            // Nothing moves: a rider without a profile has no crew tab to open.
+            assertTrue(graph.koin.get<PendingLinks>().open("pursuitofwind://spot/nordstrand-bay"))
+            // Nothing moves: there is no forecast to judge for a rider without a profile.
             onNodeWithTag("welcome").assertIsDisplayed()
             onNodeWithTag("welcome.start").performScrollTo().performClick()
             waitFor("profile.form")
@@ -167,15 +165,13 @@ class OnboardingNavigationTest {
             onNodeWithTag("spots.toggle.nordstrand-bay").performClick()
             onNodeWithTag("spots.done").performClick()
 
-            waitFor("crew.joinDialog.field")
-            onNodeWithTag("crew.joinDialog.field").assert(hasText("WIND-4KQ7"))
-            onNodeWithTag("tab.crew").assertIsSelected()
+            waitFor("spot.ready")
+            onNode(isHeading() and hasText("Nordstrand Bay")).assertIsDisplayed()
         }
 
     @Test
-    fun `an invitation that waits through onboarding comes back with the screens after the app's state is restored`() =
+    fun `a link that waits through onboarding comes back with the screens after the app's state is restored`() =
         runComposeUiTest {
-            crew = true
             var registry by mutableStateOf(SaveableStateRegistry(restoredValues = null) { true })
             var shown by mutableStateOf(true)
             setContent {
@@ -189,7 +185,7 @@ class OnboardingNavigationTest {
             }
             waitFor("welcome")
             val links = graph.koin.get<PendingLinks>()
-            assertTrue(links.open("pursuitofwind://invite/WIND-4KQ7"))
+            assertTrue(links.open("pursuitofwind://spot/nordstrand-bay"))
             onNodeWithTag("welcome.start").performScrollTo().performClick()
             waitFor("profile.form")
 
@@ -198,12 +194,12 @@ class OnboardingNavigationTest {
             shown = false
             waitForIdle()
             runOnIdle { viewModels.clear() }
-            links.opened(AppLink.Invite("WIND-4KQ7"))
+            links.opened(AppLink.Spot("nordstrand-bay"))
             registry = SaveableStateRegistry(restoredValues = saved) { true }
             shown = true
 
             waitFor("profile.form")
-            waitUntil(timeoutMillis = TIMEOUT_MS) { links.link.value == AppLink.Invite("WIND-4KQ7") }
+            waitUntil(timeoutMillis = TIMEOUT_MS) { links.link.value == AppLink.Spot("nordstrand-bay") }
         }
 
     @Test

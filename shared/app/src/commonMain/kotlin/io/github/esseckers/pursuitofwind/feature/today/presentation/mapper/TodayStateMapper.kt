@@ -57,7 +57,7 @@ internal object TodayStateMapper {
 
             is SnapshotContent.Complete -> {
                 val evaluated = TodayEvaluationMapper.evaluate(content.profile, content.spots, now, riderZone)
-                val days = DayCardsMapper(content.profile, content.spots, snapshot.crew, now, riderZone).map(evaluated)
+                val days = DayCardsMapper(content.profile, content.spots, now, riderZone).map(evaluated)
                 val age = content.updatedAt?.let { (now - it).coerceAtLeast(Duration.ZERO) }
                 if (days.isEmpty()) {
                     TodayState(content = waiting, isRefreshing = refreshing)
@@ -67,8 +67,6 @@ internal object TodayStateMapper {
                         isRefreshing = refreshing,
                         updatedAgo = age,
                         notice = RefreshNoticeMapper.notice(refresh, age, caughtUp = !snapshot.awaits(inputs)),
-                        // The one notice says the more important thing, also while a refresh keeps it from being said.
-                        crewFailed = RefreshNoticeMapper.notice(refresh.error, age) == null && inputs.crewError != null,
                     )
                 }
             }

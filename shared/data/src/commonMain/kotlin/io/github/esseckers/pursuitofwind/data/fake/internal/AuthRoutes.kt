@@ -16,10 +16,7 @@ internal class AuthRoutes(
         Validation.requireUuid(request.installationId, "installationId")
         val existing = state.installations[request.installationId]
         val userId =
-            existing ?: state.nextId("usr").also { id ->
-                state.users[id] = User(id, "Rider ${id.takeLast(SHORT_ID_LENGTH)}")
-                state.installations[request.installationId] = id
-            }
+            existing ?: state.nextId("usr").also { id -> state.installations[request.installationId] = id }
         val status = if (existing == null) HttpStatusCode.Created else HttpStatusCode.OK
         return json(AuthTokensDto.serializer(), issueTokens(userId, call.now), status)
     }
@@ -50,6 +47,5 @@ internal class AuthRoutes(
 
     private companion object {
         val ACCESS_TOKEN_LIFETIME = 1.hours
-        const val SHORT_ID_LENGTH = 4
     }
 }

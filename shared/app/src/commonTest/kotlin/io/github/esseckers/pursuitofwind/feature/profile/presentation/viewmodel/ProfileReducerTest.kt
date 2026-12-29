@@ -268,21 +268,17 @@ class ProfileReducerTest {
     }
 
     @Test
-    fun `asking opens the dialog and says whether the crew goes with the account`() {
+    fun `asking opens the dialog`() {
         val loaded = reduce(ProfileResult.Loaded(savedAlex()))
 
         assertNull(loaded.deletion)
-        assertEquals(
-            AccountDeletionUi(mentionsCrew = false),
-            reduce(ProfileResult.DeleteAsked(mentionsCrew = false), from = loaded).deletion,
-        )
-        assertEquals(AccountDeletionUi(mentionsCrew = true), reduce(ProfileResult.DeleteAsked(mentionsCrew = true), from = loaded).deletion)
+        assertEquals(AccountDeletionUi(), reduce(ProfileResult.DeleteAsked, from = loaded).deletion)
     }
 
     @Test
     fun `cancelling closes the dialog and leaves the form as it was`() {
         val edited = reduce(ProfileResult.Loaded(savedAlex()), ProfileResult.Edited(ProfileEdit.Weight("78")))
-        val closed = reduce(ProfileResult.DeleteAsked(false), ProfileResult.DeleteDismissed, from = edited)
+        val closed = reduce(ProfileResult.DeleteAsked, ProfileResult.DeleteDismissed, from = edited)
 
         assertNull(closed.deletion)
         assertEquals(edited, closed)
@@ -290,20 +286,20 @@ class ProfileReducerTest {
 
     @Test
     fun `a dialog that is deleting cannot be dismissed`() {
-        val deleting = reduce(ProfileResult.DeleteAsked(false), ProfileResult.DeleteStarted)
+        val deleting = reduce(ProfileResult.DeleteAsked, ProfileResult.DeleteStarted)
 
-        assertEquals(AccountDeletionUi(mentionsCrew = false, deleting = true), deleting.deletion)
+        assertEquals(AccountDeletionUi(deleting = true), deleting.deletion)
         assertEquals(deleting, reduce(ProfileResult.DeleteDismissed, from = deleting))
     }
 
     @Test
     fun `a failed deletion keeps the dialog with the buttons back and a retry clears the failure`() {
-        val failed = reduce(ProfileResult.DeleteAsked(true), ProfileResult.DeleteStarted, ProfileResult.DeleteFinished(AppError.Network))
+        val failed = reduce(ProfileResult.DeleteAsked, ProfileResult.DeleteStarted, ProfileResult.DeleteFinished(AppError.Network))
         val again = reduce(ProfileResult.DeleteStarted, from = failed)
 
-        assertEquals(AccountDeletionUi(mentionsCrew = true, deleting = false, failed = true), failed.deletion)
+        assertEquals(AccountDeletionUi(deleting = false, failed = true), failed.deletion)
         assertFalse(failed.inputs.deleted)
-        assertEquals(AccountDeletionUi(mentionsCrew = true, deleting = true, failed = false), again.deletion)
+        assertEquals(AccountDeletionUi(deleting = true, failed = false), again.deletion)
         assertNull(reduce(ProfileResult.DeleteDismissed, from = failed).deletion)
     }
 
@@ -311,13 +307,13 @@ class ProfileReducerTest {
     fun `a deletion that went through keeps the dialog deleting and ignores what the data says after it`() {
         val loaded = reduce(ProfileResult.Loaded(savedAlex()), ProfileResult.AlertsChosen(true))
         val deleted =
-            reduce(ProfileResult.DeleteAsked(false), ProfileResult.DeleteStarted, ProfileResult.DeleteFinished(null), from = loaded)
+            reduce(ProfileResult.DeleteAsked, ProfileResult.DeleteStarted, ProfileResult.DeleteFinished(null), from = loaded)
         // The account is gone, so the profile and the alerts read as nothing: the form must not follow.
         val afterwards =
             reduce(ProfileResult.Loaded(null), ProfileResult.AlertsChosen(false), ProfileResult.DeleteDismissed, from = deleted)
 
         assertTrue(deleted.inputs.deleted)
-        assertEquals(AccountDeletionUi(mentionsCrew = false, deleting = true), deleted.deletion)
+        assertEquals(AccountDeletionUi(deleting = true), deleted.deletion)
         assertEquals(deleted, afterwards)
         assertEquals("Alex", afterwards.form.name)
         assertEquals(AlertsUi(on = true), afterwards.alerts)

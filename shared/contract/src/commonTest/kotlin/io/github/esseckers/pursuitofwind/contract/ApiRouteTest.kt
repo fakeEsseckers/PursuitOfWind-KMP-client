@@ -15,12 +15,12 @@ class ApiRouteTest {
 
     @Test
     fun `path parameters are filled in order`() {
-        assertEquals(listOf("rideId"), ApiRoute.TAKE_SEAT.pathParameters)
-        assertEquals("/v1/rides/rid_7f3c/seats", ApiRoute.TAKE_SEAT.pathWith("rid_7f3c"))
+        assertEquals(listOf("spotId"), ApiRoute.GET_SPOT_FORECAST.pathParameters)
+        assertEquals("/v1/spots/spt_0001/forecast", ApiRoute.GET_SPOT_FORECAST.pathWith("spt_0001"))
         assertEquals("/v1/me/profile", ApiRoute.GET_PROFILE.pathWith())
         assertEquals("/v1/me", ApiRoute.DELETE_ACCOUNT.pathWith())
         assertEquals("deleteAccount", ApiRoute.DELETE_ACCOUNT.operationId)
-        assertFailsWith<IllegalArgumentException> { ApiRoute.TAKE_SEAT.pathWith() }
+        assertFailsWith<IllegalArgumentException> { ApiRoute.GET_SPOT_FORECAST.pathWith() }
     }
 
     @Test
@@ -29,8 +29,7 @@ class ApiRouteTest {
             assertEquals(route.path.count { it == '{' }, route.pathParameters.size, route.name)
             assertEquals(route.path.count { it == '}' }, route.pathParameters.size, route.name)
         }
-        assertEquals(listOf("crewId"), ApiRoute.LIST_CREW_RIDES.pathParameters)
-        assertEquals("/v1/rides/rid_1/seats/me", ApiRoute.RELEASE_SEAT.pathWith("rid_1"))
+        assertEquals("/v1/spots/spt_1", ApiRoute.UPDATE_SPOT.pathWith("spt_1"))
     }
 
     @Test

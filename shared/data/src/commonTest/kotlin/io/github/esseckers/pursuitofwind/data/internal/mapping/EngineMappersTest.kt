@@ -33,7 +33,7 @@ class EngineMappersTest {
 
     @Test
     fun `every seeded spot reads the same straight from the API and through the cache`() {
-        Seed.default(THURSDAY_MORNING).spots.forEach { seeded ->
+        Seed.default().spots.forEach { seeded ->
             assertEquals(seeded.spot.toSpot(), seeded.spot.toEntity().toSpot(), seeded.spot.id)
         }
     }

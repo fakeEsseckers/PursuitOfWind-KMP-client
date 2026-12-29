@@ -37,7 +37,7 @@ class ForecastTest {
     fun `without run drift an hour looks the same whatever the request window`() =
         runTest {
             val clock = ControllableClock(THURSDAY_MORNING)
-            val driver = fakeDriver(clock, seed = steadyRuns(Seed.default(clock.now())))
+            val driver = fakeDriver(clock, seed = steadyRuns(Seed.default()))
             val token = driver.signIn()
 
             val wide = driver.forecast(token, mapOf("hours" to "48"))

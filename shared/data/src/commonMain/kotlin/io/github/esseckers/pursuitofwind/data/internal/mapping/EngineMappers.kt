@@ -15,8 +15,7 @@ import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.engine.model.WindSpeed
 import kotlinx.datetime.TimeZone
 
-// API → domain and engine types, in one place: the cache's rows go through these after they are decoded, and the
-// fake server's crew members use them directly to judge the wind.
+// API → domain and engine types, in one place: the cache's rows go through these after they are decoded.
 
 internal fun SectorDto.toSector(): Sector = Sector.of(fromDeg, toDeg)
 

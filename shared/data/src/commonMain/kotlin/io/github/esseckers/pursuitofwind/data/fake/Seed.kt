@@ -1,95 +1,31 @@
 package io.github.esseckers.pursuitofwind.data.fake
 
-import io.github.esseckers.pursuitofwind.contract.ApiLimits
 import io.github.esseckers.pursuitofwind.contract.GeoPointDto
-import io.github.esseckers.pursuitofwind.contract.MemberRoleDto
 import io.github.esseckers.pursuitofwind.contract.SectorDto
 import io.github.esseckers.pursuitofwind.contract.SpotDto
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
- * Initial state of the fake server. Everything the fake generates later (ids, invite codes, flaky failures, what the
- * crew members do) comes from [randomSeed], so the same seed, clock and requests always give the same responses.
+ * Initial state of the fake server. Everything the fake generates later (ids, tokens, flaky failures) comes
+ * from [randomSeed], so the same seed, clock and requests always give the same responses.
  *
  * A seed is checked when it is built, so a broken seed fails at once instead of serving invalid responses.
- *
- * @property memberActivity how the members of [crews] act on their own; null keeps them still.
  */
 public data class Seed(
     val spots: List<SeedSpot>,
-    val crews: List<SeedCrew> = emptyList(),
-    val rides: List<SeedRide> = emptyList(),
     val randomSeed: Long = 1,
-    val memberActivity: MemberActivity? = null,
 ) {
     init {
         requireUnique("spot id", spots.map { it.spot.id })
-        requireUnique("crew id", crews.map { it.id })
-        requireUnique("invite code", crews.map { it.inviteCode.uppercase() })
-        requireUnique("ride id", rides.map { it.id })
-        val spotIds = spots.map { it.spot.id }.toSet()
-        val crewsById = crews.associateBy { it.id }
-        rides.forEach { ride ->
-            require(ride.spotId in spotIds) { "Ride ${ride.id} goes to unknown spot ${ride.spotId}" }
-            val crew = requireNotNull(crewsById[ride.crewId]) { "Ride ${ride.id} belongs to unknown crew ${ride.crewId}" }
-            val members = crew.members.map { it.userId }.toSet()
-            require(ride.driverId in members && members.containsAll(ride.passengerIds)) {
-                "Driver and passengers of ride ${ride.id} must be members of ${crew.id}"
-            }
-        }
     }
 
     public companion object {
-        private const val SECONDS_PER_DAY = 86_400L
-
         /**
-         * Five fictional spots on the German coast and inland, added by the crew's members, and Andrei's "Weekend Crew"
-         * (invite code `WIND-4KQ7`) with one ride two days after [now]. Its members act on their own ([MemberActivity]
-         * defaults). A new user starts with no profile and no crew. The seeded spots keep sectors drawn by hand; spots
-         * riders add get theirs from the direction of their water.
+         * Five fictional spots on the German coast and inland, added by other riders. A new user starts with no profile
+         * and no followed spot. The seeded spots keep sectors drawn by hand; spots riders add get theirs from the
+         * direction of their water.
          */
-        public fun default(now: Instant): Seed {
-            val dayAfterTomorrow = Instant.fromEpochSeconds((now.epochSeconds / SECONDS_PER_DAY + 2) * SECONDS_PER_DAY)
-            val andrei = SeedMember("usr_andrei", "Andrei", MemberRoleDto.OWNER)
-            return Seed(
-                spots = DEFAULT_SPOTS,
-                crews =
-                    listOf(
-                        SeedCrew(
-                            id = "crw_weekend",
-                            name = "Weekend Crew",
-                            inviteCode = "WIND-4KQ7",
-                            createdAt = now - 30.days,
-                            members =
-                                listOf(
-                                    andrei,
-                                    SeedMember("usr_mira", "Mira", MemberRoleDto.MEMBER),
-                                    SeedMember("usr_jonas", "Jonas", MemberRoleDto.MEMBER),
-                                ),
-                        ),
-                    ),
-                rides =
-                    listOf(
-                        SeedRide(
-                            id = "rid_7f3c",
-                            crewId = "crw_weekend",
-                            spotId = "nordstrand-bay",
-                            driverId = andrei.userId,
-                            windowStart = dayAfterTomorrow + 11.hours,
-                            windowEnd = dayAfterTomorrow + 15.hours,
-                            departAt = dayAfterTomorrow + 8.hours + 30.minutes,
-                            meetingPoint = "Hauptbahnhof, north exit",
-                            seatsTotal = 3,
-                            passengerIds = listOf("usr_mira"),
-                            createdAt = now - 1.days,
-                        ),
-                    ),
-                memberActivity = MemberActivity(),
-            )
-        }
+        public fun default(): Seed = Seed(spots = DEFAULT_SPOTS)
     }
 }
 
@@ -98,52 +34,6 @@ public data class SeedSpot(
     val spot: SpotDto,
     val forecast: ForecastProfile,
 )
-
-public data class SeedMember(
-    val userId: String,
-    val displayName: String,
-    val role: MemberRoleDto,
-)
-
-public data class SeedCrew(
-    val id: String,
-    val name: String,
-    val inviteCode: String,
-    val createdAt: Instant,
-    val members: List<SeedMember>,
-) {
-    init {
-        require(members.count { it.role == MemberRoleDto.OWNER } == 1) { "Crew $id needs exactly one owner" }
-        requireUnique("member of crew $id", members.map { it.userId })
-    }
-}
-
-public data class SeedRide(
-    val id: String,
-    val crewId: String,
-    val spotId: String,
-    val driverId: String,
-    val windowStart: Instant,
-    val windowEnd: Instant,
-    val departAt: Instant,
-    val meetingPoint: String,
-    val seatsTotal: Int,
-    val passengerIds: List<String>,
-    val createdAt: Instant,
-) {
-    init {
-        require(seatsTotal in SEATS) { "Ride $id offers $seatsTotal seats, the spec allows ${SEATS.first} to ${SEATS.last}" }
-        require(passengerIds.size <= seatsTotal) { "Ride $id has more passengers than seats" }
-        requireUnique("passenger of ride $id", passengerIds)
-        require(driverId !in passengerIds) { "The driver of ride $id cannot be a passenger" }
-        require(windowStart < windowEnd && departAt <= windowStart) { "Ride $id: departAt <= windowStart < windowEnd is required" }
-        require(meetingPoint.isNotBlank()) { "Ride $id needs a meeting point" }
-    }
-
-    private companion object {
-        val SEATS = ApiLimits.Ride.SEATS_MIN..ApiLimits.Ride.SEATS_MAX
-    }
-}
 
 private fun requireUnique(
     what: String,
@@ -166,7 +56,7 @@ private fun spot(
     danger: List<SectorDto> = emptyList(),
 ) = SpotDto(id, name, place.location, "Europe/Berlin", rideable, danger, place.waterBearingDeg, place.addedBy, place.addedAt)
 
-/** Where a seeded spot is, where its water lies, and which seeded member added it when. */
+/** Where a seeded spot is, where its water lies, and which rider added it when. */
 private data class Place(
     val location: GeoPointDto,
     val waterBearingDeg: Double,

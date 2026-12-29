@@ -23,18 +23,6 @@ public enum class ApiRoute(
     PUT_MY_SPOT("PUT", "/v1/me/spots/{spotId}"),
     DELETE_MY_SPOT("DELETE", "/v1/me/spots/{spotId}"),
     GET_SPOT_FORECAST("GET", "/v1/spots/{spotId}/forecast"),
-    CREATE_CREW("POST", "/v1/crews"),
-    LIST_MY_CREWS("GET", "/v1/me/crews"),
-    JOIN_CREW("POST", "/v1/crews/join"),
-    LIST_CREW_MEMBERS("GET", "/v1/crews/{crewId}/members"),
-    LIST_CREW_RIDES("GET", "/v1/crews/{crewId}/rides"),
-    CREATE_RIDE("POST", "/v1/crews/{crewId}/rides"),
-    GET_RIDE("GET", "/v1/rides/{rideId}"),
-    CANCEL_RIDE("DELETE", "/v1/rides/{rideId}"),
-    TAKE_SEAT("POST", "/v1/rides/{rideId}/seats"),
-    RELEASE_SEAT("DELETE", "/v1/rides/{rideId}/seats/me"),
-    GET_CREW_FEED("GET", "/v1/crews/{crewId}/feed"),
-    PUT_PUSH_TOKEN("PUT", "/v1/me/push-token"),
     ;
 
     /** The spec's `operationId`: `SIGN_IN_ANONYMOUSLY` is `signInAnonymously`. */
@@ -55,7 +43,8 @@ public enum class ApiRoute(
         get() = this != SIGN_IN_ANONYMOUSLY && this != REFRESH_TOKENS
 
     /**
-     * The path with its parameters filled in order: `TAKE_SEAT.pathWith("rid_7f3c")` is `/v1/rides/rid_7f3c/seats`.
+     * The path with its parameters filled in order: `GET_SPOT_FORECAST.pathWith("spt_0001")` is
+     * `/v1/spots/spt_0001/forecast`.
      * Values are inserted as they are; ids in path parameters are URL-safe by contract.
      */
     public fun pathWith(vararg values: String): String {
@@ -66,7 +55,7 @@ public enum class ApiRoute(
 
     private companion object {
         /**
-         * `rideId` for the segment `{rideId}`, null for a literal segment. Parameters are whole segments. Templates are
+         * `spotId` for the segment `{spotId}`, null for a literal segment. Parameters are whole segments. Templates are
          * parsed by hand: a regular expression for braces compiles on the JVM but not with Android's ICU engine, and
          * host tests run on the JVM, so only a device would notice.
          */

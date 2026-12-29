@@ -41,7 +41,6 @@ internal class TodayViewModel(
             TodayIntent.OpenForecastSource -> postEffect(TodayEffect.OpenForecastSource)
             TodayIntent.SetUpProfile -> postEffect(TodayEffect.OpenProfile)
             TodayIntent.PickSpots -> postEffect(TodayEffect.PickSpots)
-            is TodayIntent.OfferRide -> postEffect(TodayEffect.OfferRide(intent.offer))
         }
     }
 
@@ -66,7 +65,7 @@ internal class TodayViewModel(
         val at = Instant.fromEpochMilliseconds(clock.now().toEpochMilliseconds())
         dispatchResult(TodayResult.RefreshStarted(at = at, favorites = TodayRefreshPolicy.favorites(snapshot)))
         viewModelScope.launchFinishing(
-            unfinished = RefreshResultEntity(forecastError = AppError.Unknown("Refresh did not finish")),
+            unfinished = RefreshResultEntity(AppError.Unknown("Refresh did not finish")),
             work = { repository.refresh() },
         ) { result -> dispatchResult(TodayResult.RefreshFinished(result)) }
     }

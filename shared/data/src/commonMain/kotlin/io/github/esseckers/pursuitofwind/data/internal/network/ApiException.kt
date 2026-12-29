@@ -47,7 +47,6 @@ internal fun Throwable.toAppError(): AppError =
 private fun ApiException.statusError(): AppError =
     when (status) {
         UNAUTHORIZED -> AppError.Unauthorized
-        CONFLICT -> AppError.Conflict(code)
         TOO_MANY_REQUESTS -> AppError.Server(status)
         in CLIENT_ERRORS -> AppError.Rejected(status, code)
         else -> AppError.Server(status)
@@ -70,6 +69,5 @@ internal suspend fun <T> outcome(block: suspend () -> T): Outcome<T> =
     }
 
 private const val UNAUTHORIZED = 401
-private const val CONFLICT = 409
 private const val TOO_MANY_REQUESTS = 429
 private val CLIENT_ERRORS = 400..499

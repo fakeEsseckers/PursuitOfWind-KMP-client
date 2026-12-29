@@ -90,8 +90,8 @@ internal object ProfileReducer : Reducer<ProfileState, ProfileResult> {
 
     private fun ProfileState.with(result: ProfileResult.Deletion): ProfileState =
         when (result) {
-            is ProfileResult.DeleteAsked -> {
-                copy(deletion = AccountDeletionUi(mentionsCrew = result.mentionsCrew))
+            ProfileResult.DeleteAsked -> {
+                copy(deletion = AccountDeletionUi())
             }
 
             // A dialog that is deleting is not left until the request ends.

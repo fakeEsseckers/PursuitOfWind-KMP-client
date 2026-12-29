@@ -10,11 +10,10 @@ import io.github.esseckers.pursuitofwind.data.model.Outcome
 import io.github.esseckers.pursuitofwind.data.network.fakeServer
 import io.github.esseckers.pursuitofwind.data.network.forwardingEngine
 import io.github.esseckers.pursuitofwind.data.repository.AccountRepository
-import io.github.esseckers.pursuitofwind.data.repository.CrewRepository
 import io.github.esseckers.pursuitofwind.data.repository.ForecastRepository
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
-import io.github.esseckers.pursuitofwind.data.repository.RideRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
+import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.http.encodedPath
@@ -27,6 +26,7 @@ import org.koin.test.verify.verify
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.time.Duration.Companion.minutes
 
 class DataModuleTest {
     /**
@@ -90,21 +90,20 @@ class DataModuleTest {
                     ProfileRepository::class,
                     SpotRepository::class,
                     ForecastRepository::class,
-                    RideRepository::class,
                 ).forEach { koin.get<Any>(it) }
-                val crews = koin.get<CrewRepository>()
+                val spots = koin.get<SpotRepository>()
 
                 val user = koin.get<AccountRepository>().signIn()
-                val joined = crews.join("WIND-4KQ7")
+                val followed = spots.follow(SpotId("salt-lagoon"), 60.minutes, favorite = true)
 
                 assertEquals(Outcome.Success("usr_0001"), user)
-                assertIs<Outcome.Success<*>>(joined)
+                assertIs<Outcome.Success<*>>(followed)
                 assertEquals(
-                    listOf("Weekend Crew"),
-                    crews.crews
+                    listOf("Salt Lagoon"),
+                    spots.mySpots
                         .first()
                         .value
-                        .map { it.name },
+                        .map { it.spot.name },
                 )
             } finally {
                 koin.close()

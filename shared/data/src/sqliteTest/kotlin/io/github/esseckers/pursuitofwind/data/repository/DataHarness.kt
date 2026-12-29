@@ -2,13 +2,10 @@ package io.github.esseckers.pursuitofwind.data.repository
 
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import io.github.esseckers.pursuitofwind.contract.PlatformDto
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.internal.local.LocalSettings
 import io.github.esseckers.pursuitofwind.data.internal.local.PursuitOfWindDatabase
 import io.github.esseckers.pursuitofwind.data.internal.local.UserCache
-import io.github.esseckers.pursuitofwind.data.internal.sync.CrewFeedSync
-import io.github.esseckers.pursuitofwind.data.internal.sync.CrewStore
 import io.github.esseckers.pursuitofwind.data.network.NetworkHarness
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineDispatcher
@@ -31,7 +28,6 @@ internal class DataHarness(
     engine: HttpClientEngine,
     val clock: ControllableClock,
     dispatcher: CoroutineDispatcher,
-    feedPageSize: Int,
 ) : AutoCloseable {
     private val scope = CoroutineScope(dispatcher + SupervisorJob())
 
@@ -44,16 +40,12 @@ internal class DataHarness(
     val settings = LocalSettings(disk.settings(settingsFile), scope)
     val userCache = UserCache(database, settings)
     val network = NetworkHarness(engine, onSignedIn = userCache::claimFor)
-    private val store = CrewStore(database)
-    private val feed = CrewFeedSync(network.api, database, store, clock, feedPageSize)
 
-    val account = AccountRepository(network.session, network.api, PlatformDto.ANDROID, userCache, network.clients)
+    val account = AccountRepository(network.session, network.api, userCache, network.clients)
     val profiles = ProfileRepository(network.api, settings, clock)
     val preferences = PreferencesRepository(settings)
     val spots = SpotRepository(network.api, database, clock)
     val forecasts = ForecastRepository(network.api, database, clock)
-    val crews = CrewRepository(network.api, database, feed, clock)
-    val rides = RideRepository(network.api, database, store, feed, network.session, settings)
     val alerts = WindowAlertsRepository(settings)
 
     override fun close() {

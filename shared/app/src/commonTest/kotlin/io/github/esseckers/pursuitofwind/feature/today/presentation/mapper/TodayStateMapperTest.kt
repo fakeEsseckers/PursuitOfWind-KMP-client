@@ -53,9 +53,8 @@ class TodayStateMapperTest {
         snapshot: TodaySnapshotEntity = snapshot(),
         now: Instant = THURSDAY_8AM,
         refresh: RefreshStatus = refreshed,
-        crewError: AppError? = null,
         refreshedFavorites: Set<SpotId> = emptySet(),
-    ) = TodayStateMapper.map(TodayInputs(snapshot, now, refresh, crewError, refreshedFavorites), BERLIN)
+    ) = TodayStateMapper.map(TodayInputs(snapshot, now, refresh, refreshedFavorites), BERLIN)
 
     private fun failed(forecastError: AppError) = RefreshStatus(finished = true, error = forecastError, startedAt = fetched)
 
@@ -149,30 +148,15 @@ class TodayStateMapperTest {
     }
 
     @Test
-    fun `a crew problem only says that the rides could not be updated`() {
-        val crewOnly = state(crewError = AppError.Network)
-        val both = state(refresh = failed(AppError.Network), crewError = AppError.Network)
-
-        assertNull(crewOnly.notice)
-        assertTrue(crewOnly.crewFailed)
-        assertEquals(RefreshNotice.OFFLINE, both.notice)
-        assertFalse(both.crewFailed)
-    }
-
-    @Test
     fun `a forecast older than three hours is marked as getting old`() {
         assertNull(state(now = fetched + 3.hours).notice)
         assertEquals(RefreshNotice.STALE, state(now = fetched + 3.hours + 1.minutes).notice)
-        val staleWithCrew = state(now = fetched + 4.hours, crewError = AppError.Network)
-        assertEquals(RefreshNotice.STALE, staleWithCrew.notice)
-        assertFalse(staleWithCrew.crewFailed)
     }
 
     @Test
     fun `while a refresh runs the cached decisions stay and nothing says they are getting old`() {
         val old = state(now = fetched + 4.hours, refresh = refreshed.started())
         val retried = state(refresh = failed(forecastError = AppError.Network).started())
-        val crew = state(now = fetched + 4.hours, refresh = refreshed.started(), crewError = AppError.Network)
 
         assertIs<Content.Ready>(old.content)
         assertTrue(old.isRefreshing)
@@ -182,10 +166,6 @@ class TodayStateMapperTest {
         assertIs<Content.Ready>(retried.content)
         assertTrue(retried.isRefreshing)
         assertEquals(RefreshNotice.OFFLINE, retried.notice)
-        // The crew's notice does not take the place of "getting old" for the time a refresh keeps that from being said.
-        assertNull(crew.notice)
-        assertFalse(crew.crewFailed)
-        assertTrue(state(refresh = refreshed.started(), crewError = AppError.Network).crewFailed)
     }
 
     @Test

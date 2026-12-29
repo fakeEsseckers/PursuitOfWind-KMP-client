@@ -63,7 +63,6 @@ class FormattingTest {
         assertEquals(Res.string.error_unauthorized, AppError.Unauthorized.message())
         assertEquals(Res.string.error_server, AppError.Server(503).message())
         assertEquals(Res.string.error_storage, AppError.Storage.message())
-        assertEquals(Res.string.error_unknown, AppError.Conflict("SEATS_FULL").message())
         assertEquals(Res.string.error_unknown, AppError.Rejected(422, "VALIDATION_FAILED").message())
         assertEquals(Res.string.error_unknown, AppError.Unknown("bad body").message())
     }

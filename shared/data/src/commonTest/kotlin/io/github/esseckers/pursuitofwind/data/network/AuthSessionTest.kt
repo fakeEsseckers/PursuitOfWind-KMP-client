@@ -21,7 +21,7 @@ class AuthSessionTest {
             val signedIn = mutableListOf<String>()
             val device = NetworkHarness(fakeServer().engine, onSignedIn = { userId, _ -> signedIn += userId })
 
-            device.api.myCrews()
+            device.api.mySpots()
             device.api.mySpots()
 
             assertEquals(listOf("/v1/auth/anonymous"), device.authPaths)
@@ -34,10 +34,10 @@ class AuthSessionTest {
         runTest {
             val clock = ControllableClock(THURSDAY_MORNING)
             val device = NetworkHarness(fakeServer(clock).engine)
-            device.api.myCrews()
+            device.api.mySpots()
 
             clock.advanceBy(1.hours + 1.minutes)
-            device.api.myCrews()
+            device.api.mySpots()
 
             assertEquals(listOf("/v1/auth/anonymous", "/v1/auth/refresh"), device.authPaths)
         }
@@ -47,10 +47,10 @@ class AuthSessionTest {
         runTest {
             val clock = ControllableClock(THURSDAY_MORNING)
             val device = NetworkHarness(fakeServer(clock).engine)
-            device.api.myCrews()
+            device.api.mySpots()
 
             clock.advanceBy(2.hours)
-            (1..5).map { async { device.api.myCrews() } }.awaitAll()
+            (1..5).map { async { device.api.mySpots() } }.awaitAll()
 
             assertEquals(1, device.authPaths.count { it == "/v1/auth/refresh" })
         }
@@ -60,13 +60,13 @@ class AuthSessionTest {
         runTest {
             val signedIn = mutableListOf<String>()
             val device = NetworkHarness(fakeServer().engine, onSignedIn = { userId, _ -> signedIn += userId })
-            device.api.myCrews()
+            device.api.mySpots()
             // As after the server forgot the session: neither token is known any more.
             val lost = AuthTokensDto("usr_0001", "at_lost", "rt_lost", THURSDAY_MORNING + 1.hours)
             device.tokens.write("session", ContractJson.encodeToString(AuthTokensDto.serializer(), lost))
             device.clients.forgetTokens()
 
-            device.api.myCrews()
+            device.api.mySpots()
 
             assertEquals(listOf("/v1/auth/anonymous", "/v1/auth/refresh", "/v1/auth/anonymous"), device.authPaths)
             assertEquals(listOf("usr_0001", "usr_0001"), signedIn)
@@ -76,11 +76,11 @@ class AuthSessionTest {
     fun `clearing the session keeps the installation and so the user`() =
         runTest {
             val device = NetworkHarness(fakeServer().engine)
-            device.api.myCrews()
+            device.api.mySpots()
 
             device.session.clear()
             device.clients.forgetTokens()
-            device.api.myCrews()
+            device.api.mySpots()
 
             assertEquals(listOf("/v1/auth/anonymous", "/v1/auth/anonymous"), device.authPaths)
             assertEquals("usr_0001", device.session.userId.value)

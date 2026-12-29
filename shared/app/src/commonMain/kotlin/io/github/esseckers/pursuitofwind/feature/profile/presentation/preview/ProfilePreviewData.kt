@@ -79,20 +79,17 @@ internal object ProfilePreviewData {
     val rental = reduce(ProfileResult.Loaded(alex), ProfileResult.RentalKitesChanged(on = true))
 
     /** Alex was asked whether to delete the account. */
-    val deleteAsked = reduce(ProfileResult.Loaded(alex), ProfileResult.DeleteAsked(mentionsCrew = false))
-
-    /** The same while the crew is switched on: the dialog also says the rider leaves their crews. */
-    val deleteAskedWithCrew = reduce(ProfileResult.Loaded(alex), ProfileResult.DeleteAsked(mentionsCrew = true))
+    val deleteAsked = reduce(ProfileResult.Loaded(alex), ProfileResult.DeleteAsked)
 
     /** The request is on its way. */
     val deleting =
-        reduce(ProfileResult.Loaded(alex), ProfileResult.DeleteAsked(mentionsCrew = false), ProfileResult.DeleteStarted)
+        reduce(ProfileResult.Loaded(alex), ProfileResult.DeleteAsked, ProfileResult.DeleteStarted)
 
     /** The device is offline: the dialog says so and the buttons are back. */
     val deleteFailed =
         reduce(
             ProfileResult.Loaded(alex),
-            ProfileResult.DeleteAsked(mentionsCrew = false),
+            ProfileResult.DeleteAsked,
             ProfileResult.DeleteStarted,
             ProfileResult.DeleteFinished(AppError.Network),
         )

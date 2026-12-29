@@ -13,12 +13,7 @@ public sealed interface AppError {
     /** The session could not be restored, not even by signing in again. */
     public data object Unauthorized : AppError
 
-    /** `409`: the request lost a race, for example [io.github.esseckers.pursuitofwind.contract.ProblemCode.SEATS_FULL]. */
-    public data class Conflict(
-        val code: String,
-    ) : AppError
-
-    /** Any other `4xx` (`403`, `404`, `410`, `422`): the request cannot succeed as sent. [code] is the problem code. */
+    /** Any other `4xx` (`403`, `404`, `422`): the request cannot succeed as sent. [code] is the problem code. */
     public data class Rejected(
         val status: Int,
         val code: String,

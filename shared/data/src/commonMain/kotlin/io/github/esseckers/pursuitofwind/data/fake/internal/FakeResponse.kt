@@ -57,8 +57,6 @@ internal fun invalid(
     cause: Throwable? = null,
 ): ProblemException = problem(HttpStatusCode.UnprocessableEntity, ProblemCode.VALIDATION_FAILED, "Request is not valid", detail, cause)
 
-internal fun notAMember(): ProblemException = problem(HttpStatusCode.Forbidden, ProblemCode.NOT_A_MEMBER, "Not a member of this crew")
-
 internal fun unauthorized(tokenSent: Boolean): FakeResponse =
     problem(HttpStatusCode.Unauthorized, ProblemCode.UNAUTHORIZED, "Unauthorized")
         .response

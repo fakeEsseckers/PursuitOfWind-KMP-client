@@ -2,8 +2,6 @@ package io.github.esseckers.pursuitofwind.data.fake
 
 import io.github.esseckers.pursuitofwind.contract.ApiRoute
 import io.github.esseckers.pursuitofwind.contract.GeoPointDto
-import io.github.esseckers.pursuitofwind.contract.JoinCrewRequestDto
-import io.github.esseckers.pursuitofwind.contract.RideListDto
 import io.github.esseckers.pursuitofwind.contract.SectorDto
 import io.github.esseckers.pursuitofwind.contract.SpotDto
 import io.github.esseckers.pursuitofwind.contract.SpotForecastDto
@@ -62,31 +60,19 @@ class RiderSpotsTest {
         }
 
     @Test
-    fun `crew members never ride to a spot a rider added`() =
+    fun `a name is stored as sent and needs a character that is not a space`() =
         runTest {
-            val clock = ControllableClock(THURSDAY_MORNING)
-            val seed = Seed.default(clock.now()).let { it.copy(spots = it.spots.map { spot -> spot.copy(forecast = CALM) }) }
-            val driver = fakeDriver(clock, seed)
-            var token = driver.signIn()
-            driver.send(ApiRoute.JOIN_CREW, token = token, value = JoinCrewRequestDto("WIND-4KQ7"))
-            // Its water where its wind comes from, so it blows onshore there: the only spot with rideable wind.
-            val onshore = PlaceForecasts.profile(SANDBANK.location, seed.randomSeed).bearingDeg
-            val added =
-                driver
-                    .send(
-                        ApiRoute.CREATE_SPOT,
-                        token = token,
-                        value = SANDBANK.copy(waterBearingDeg = onshore),
-                    ).decode(SpotDto.serializer())
+            val driver = fakeDriver()
+            val alex = driver.signIn()
 
-            repeat(LIVE_HOURS) {
-                clock.advanceBy(1.hours)
-                token = driver.signIn()
-                driver.call(ApiRoute.LIST_MY_SPOTS, token = token)
-            }
-            val rides = driver.call(ApiRoute.LIST_CREW_RIDES, "crw_weekend", token = token).decode(RideListDto.serializer()).items
+            suspend fun add(name: String) = driver.send(ApiRoute.CREATE_SPOT, token = alex, value = SANDBANK.copy(name = name))
 
-            assertTrue(rides.none { it.spotId == added.id }, rides.toString())
+            assertEquals("  Dunes ", add("  Dunes ").decode(SpotDto.serializer()).name)
+            assertEquals(201, add("🪁".repeat(40)).status)
+            assertEquals(422, add("🪁".repeat(41)).status)
+            assertEquals(422, add(" ").status)
+            // A no-break space is a space for the spec's pattern too.
+            assertEquals(422, add("\u00A0").status)
         }
 
     @Test
@@ -114,22 +100,5 @@ class RiderSpotsTest {
     private companion object {
         val MEDITERRANEAN = GeoPointDto(43.3, 5.4)
         const val EAST = 70.0
-        const val LIVE_HOURS = 12
-
-        /** No wind at all: nobody rides to a seeded spot. */
-        val CALM =
-            ForecastProfile(
-                meanKn = 0.0,
-                swingKn = 0.0,
-                swingPeriodHours = 24,
-                seaBreezeKn = 0.0,
-                bearingDeg = 240.0,
-                bearingSwingDeg = 0.0,
-                gustFactor = 0.0,
-                modelSpreadKn = 0.0,
-                noiseKn = 0.0,
-                rainyShare = 0.0,
-                temperatureC = 18.0,
-            )
     }
 }

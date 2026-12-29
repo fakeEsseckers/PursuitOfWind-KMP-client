@@ -47,21 +47,6 @@ class ApiLimitsContractTest {
     }
 
     @Test
-    fun `a crew's name`() {
-        assertEquals(ApiLimits.Crew.NAME_MAX_LENGTH.toDouble(), field("CreateCrewRequest", "name", "maxLength"))
-    }
-
-    @Test
-    fun `a ride's meeting point and seats`() {
-        assertEquals(ApiLimits.Ride.MEETING_POINT_MAX_LENGTH.toDouble(), field("CreateRideRequest", "meetingPoint", "maxLength"))
-        listOf("CreateRideRequest", "Ride").forEach { schema ->
-            assertEquals(ApiLimits.Ride.SEATS_MIN.toDouble(), field(schema, "seatsTotal", "minimum"), schema)
-            assertEquals(ApiLimits.Ride.SEATS_MAX.toDouble(), field(schema, "seatsTotal", "maximum"), schema)
-        }
-        assertEquals(ApiLimits.Ride.SEATS_MAX.toDouble(), field("Ride", "seatsFree", "maximum"))
-    }
-
-    @Test
     fun `pages and forecast hours`() {
         val limit =
             OpenApiSpec.root

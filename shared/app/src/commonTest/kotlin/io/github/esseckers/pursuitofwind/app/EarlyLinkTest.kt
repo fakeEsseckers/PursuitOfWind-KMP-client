@@ -10,15 +10,15 @@ import kotlin.test.assertTrue
 class EarlyLinkTest {
     @Test
     fun `a link the app knows is kept and handed on once`() {
-        assertTrue(EarlyLink.keep("pursuitofwind://invite/WIND-4KQ7"))
+        assertTrue(EarlyLink.keep("pursuitofwind://spot/nordstrand-bay"))
 
-        assertEquals("pursuitofwind://invite/WIND-4KQ7", EarlyLink.take())
+        assertEquals("pursuitofwind://spot/nordstrand-bay", EarlyLink.take())
         assertNull(EarlyLink.take())
     }
 
     @Test
     fun `anything else is not kept`() {
-        assertFalse(EarlyLink.keep("https://example.com/invite/WIND-4KQ7"))
+        assertFalse(EarlyLink.keep("https://example.com/spot/nordstrand-bay"))
 
         assertNull(EarlyLink.take())
     }

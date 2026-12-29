@@ -505,7 +505,7 @@ class ProfileScreenTest {
                     onIntent = { intent ->
                         intents += intent
                         when (intent) {
-                            ProfileIntent.AskToDeleteAccount -> state = ProfileReducer.reduce(state, ProfileResult.DeleteAsked(false))
+                            ProfileIntent.AskToDeleteAccount -> state = ProfileReducer.reduce(state, ProfileResult.DeleteAsked)
                             ProfileIntent.DismissDeleteDialog -> state = ProfileReducer.reduce(state, ProfileResult.DeleteDismissed)
                             else -> Unit
                         }
@@ -571,7 +571,6 @@ class ProfileScreenTest {
                             "Spots you added to the catalog stay for other riders, and you won’t be able to edit them.",
                     ),
                 )
-            onNodeWithTag("profile.deleteDialog.crew").assertDoesNotExist()
             onNodeWithTag("profile.deleteDialog.error").assertDoesNotExist()
             onNodeWithTag("profile.deleteDialog.confirm").assert(hasText("Delete")).assertIsEnabled()
 
@@ -589,16 +588,6 @@ class ProfileScreenTest {
                 ),
                 intents,
             )
-        }
-
-    @Test
-    fun `the dialog adds the crew sentence only when the state says so`() =
-        runComposeUiTest {
-            show(ProfilePreviewData.deleteAskedWithCrew)
-
-            onNodeWithTag("profile.deleteDialog.crew")
-                .assertIsDisplayed()
-                .assert(hasText("You will leave your crews, and the rides you offer will be cancelled."))
         }
 
     @Test
@@ -669,10 +658,10 @@ class ProfileScreenTest {
     @Test
     fun `the dialog with every line fits at twice the font size on a phone`() =
         runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
-            show(ProfilePreviewData.deleteAskedWithCrew, fontScale = 2f)
+            show(ProfilePreviewData.deleteAsked, fontScale = 2f)
 
             // The dialog is a root of its own, which checkTexts does not take; its texts are looked at one by one.
-            listOf("body", "crew", "confirm", "cancel").forEach { part ->
+            listOf("body", "confirm", "cancel").forEach { part ->
                 val node = onNodeWithTag("profile.deleteDialog.$part", useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode()
                 val layouts = mutableListOf<TextLayoutResult>()
                 node.config

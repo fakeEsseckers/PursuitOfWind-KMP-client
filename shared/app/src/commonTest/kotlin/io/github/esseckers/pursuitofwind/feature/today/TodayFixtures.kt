@@ -3,10 +3,7 @@ package io.github.esseckers.pursuitofwind.feature.today
 import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.model.MySpot
-import io.github.esseckers.pursuitofwind.data.model.Person
 import io.github.esseckers.pursuitofwind.data.model.Profile
-import io.github.esseckers.pursuitofwind.data.model.Ride
-import io.github.esseckers.pursuitofwind.data.model.RideStatus
 import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
 import io.github.esseckers.pursuitofwind.engine.model.Bearing
@@ -19,7 +16,6 @@ import io.github.esseckers.pursuitofwind.engine.model.SkillLevel
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.engine.model.ThunderRisk
 import io.github.esseckers.pursuitofwind.engine.model.WindSpeed
-import io.github.esseckers.pursuitofwind.feature.today.domain.entity.CrewRidesEntity
 import io.github.esseckers.pursuitofwind.feature.today.domain.entity.TodaySnapshotEntity
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -119,35 +115,10 @@ fun saturdayOn(): List<ForecastHour> =
             }
         }
 
-/** Andrei's ride to Nordstrand Bay for the 13:00–17:00 window on [date], with three free seats. */
-fun ride(
-    id: String,
-    date: LocalDate = SATURDAY,
-    departHour: Int = 9,
-): Ride =
-    Ride(
-        id = id,
-        version = 1,
-        crewId = "crw_weekend",
-        spotId = SpotId("nordstrand-bay"),
-        driver = Person("usr_andrei", "Andrei"),
-        windowStart = at(date, 13),
-        windowEnd = at(date, 17),
-        departAt = at(date, departHour),
-        meetingPoint = "Hauptbahnhof",
-        seatsTotal = 3,
-        seatsFree = 3,
-        passengers = emptyList(),
-        status = RideStatus.SCHEDULED,
-        createdAt = at(THURSDAY, 7),
-    )
-
-fun Ride.withPassengers(vararg people: Person): Ride = copy(passengers = people.toList(), seatsFree = seatsTotal - people.size)
-
-/** Alex with Nordstrand Bay as the only favorite and [saturdayOn] cached, all fetched at [fetched]; no crew. */
+/** Alex with Nordstrand Bay as the only favorite and [saturdayOn] cached, all fetched at [fetched]. */
 internal fun todaySnapshot(
     fetched: Instant = THURSDAY_8AM - 20.minutes,
     profile: Cached<Profile?> = Cached(alex(), fetched),
     spots: Cached<List<MySpot>> = Cached(listOf(mySpot("nordstrand-bay")), fetched),
     forecasts: Map<SpotId, Cached<List<ForecastHour>>> = mapOf(SpotId("nordstrand-bay") to Cached(saturdayOn(), fetched)),
-): TodaySnapshotEntity = TodaySnapshotEntity(profile, spots, forecasts, CrewRidesEntity(emptyList(), hasCrew = false, userId = null))
+): TodaySnapshotEntity = TodaySnapshotEntity(profile, spots, forecasts)

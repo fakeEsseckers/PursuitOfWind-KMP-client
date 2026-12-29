@@ -26,7 +26,6 @@ import io.github.esseckers.pursuitofwind.core.resources.action_cancel
 import io.github.esseckers.pursuitofwind.core.resources.action_delete
 import io.github.esseckers.pursuitofwind.core.resources.profile_delete_account
 import io.github.esseckers.pursuitofwind.core.resources.profile_delete_body
-import io.github.esseckers.pursuitofwind.core.resources.profile_delete_crew
 import io.github.esseckers.pursuitofwind.core.resources.profile_delete_failed
 import io.github.esseckers.pursuitofwind.core.resources.profile_delete_running
 import io.github.esseckers.pursuitofwind.core.resources.profile_delete_title
@@ -73,9 +72,6 @@ internal fun DeleteAccountDialog(
                 verticalArrangement = Arrangement.spacedBy(Spacing.s),
             ) {
                 Text(text = stringResource(Res.string.profile_delete_body), modifier = Modifier.testTag("profile.deleteDialog.body"))
-                if (deletion.mentionsCrew) {
-                    Text(text = stringResource(Res.string.profile_delete_crew), modifier = Modifier.testTag("profile.deleteDialog.crew"))
-                }
                 if (deletion.failed) {
                     Text(
                         text = stringResource(Res.string.profile_delete_failed),

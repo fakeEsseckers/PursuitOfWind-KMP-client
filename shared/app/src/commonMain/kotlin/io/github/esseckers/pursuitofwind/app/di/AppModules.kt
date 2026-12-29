@@ -2,7 +2,6 @@ package io.github.esseckers.pursuitofwind.app.di
 
 import co.touchlab.kermit.Logger
 import io.github.esseckers.pursuitofwind.app.EarlyLink
-import io.github.esseckers.pursuitofwind.app.PushTokenRegistrar
 import io.github.esseckers.pursuitofwind.app.navigation.PendingLinks
 import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.location.di.myLocationModule
@@ -10,9 +9,7 @@ import io.github.esseckers.pursuitofwind.data.Environment
 import io.github.esseckers.pursuitofwind.data.di.dataModule
 import io.github.esseckers.pursuitofwind.feature.alerts.di.alertsModule
 import io.github.esseckers.pursuitofwind.feature.alerts.presentation.AlertsSchedule
-import io.github.esseckers.pursuitofwind.feature.crew.di.crewModule
 import io.github.esseckers.pursuitofwind.feature.profile.di.profileModule
-import io.github.esseckers.pursuitofwind.feature.rideoffer.di.rideOfferModule
 import io.github.esseckers.pursuitofwind.feature.spotdetail.di.spotDetailModule
 import io.github.esseckers.pursuitofwind.feature.spotmap.di.spotMapModule
 import io.github.esseckers.pursuitofwind.feature.spotpicker.di.spotPickerModule
@@ -46,7 +43,6 @@ internal fun appModules(
             factory<TimeZone> { riderZone() }
             single { features }
             single { PendingLinks() }
-            factory { PushTokenRegistrar(source = get(), account = get()) }
         },
         dataModule(environment, clock),
         myLocationModule,
@@ -56,8 +52,6 @@ internal fun appModules(
         spotPickerModule,
         spotMapModule,
         spotsModule,
-        crewModule,
-        rideOfferModule,
         alertsModule,
     )
 
@@ -65,7 +59,7 @@ internal fun appModules(
  * Starts Koin once per process with [platform] bindings, in [environment]: the real server the build was given the
  * base URL of ([Environment.of]); the in-app fake backend is for tests. From here on the
  * platform's background check follows the rider's choice ([AlertsSchedule]), also when the system started the process
- * without a screen, and the server is told the device's push token, if the device has one.
+ * without a screen.
  */
 internal fun startKoinOnce(
     platform: Module,
@@ -78,5 +72,4 @@ internal fun startKoinOnce(
     val failures = CoroutineExceptionHandler { _, failure -> Logger.withTag("App").e(failure) { "Work started with the app failed" } }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + failures)
     scope.launch { koin.get<AlertsSchedule>().follow() }
-    scope.launch { koin.get<PushTokenRegistrar>().register() }
 }

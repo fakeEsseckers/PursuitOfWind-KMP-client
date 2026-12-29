@@ -20,10 +20,10 @@ class RouterTest {
 
     @Test
     fun `fixed segments must match exactly and unknown paths or methods do not match`() {
-        assertEquals(ApiRoute.JOIN_CREW, Router.match("POST", "/v1/crews/join")?.route)
-        assertNull(Router.match("GET", "/v1/crews/join"))
+        assertEquals(ApiRoute.CREATE_SPOT, Router.match("POST", "/v1/spots")?.route)
+        assertNull(Router.match("PUT", "/v1/spots"))
         assertNull(Router.match("PATCH", "/v1/me/profile"))
-        assertNull(Router.match("GET", "/v1/rides//seats"))
+        assertNull(Router.match("GET", "/v1/spots//forecast"))
         assertNull(Router.match("GET", "/v2/me/profile"))
     }
 }

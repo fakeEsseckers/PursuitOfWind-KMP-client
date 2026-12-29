@@ -1,6 +1,5 @@
 package io.github.esseckers.pursuitofwind.feature.today.presentation.preview
 
-import io.github.esseckers.pursuitofwind.core.domain.entity.RideRoleEntity
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.error_network
@@ -12,8 +11,6 @@ import io.github.esseckers.pursuitofwind.engine.model.Confidence
 import io.github.esseckers.pursuitofwind.engine.model.Reason
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.DayUi
-import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideOfferUi
-import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.SpotChipUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState.Content
@@ -22,11 +19,10 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Instant
 
 /**
  * States of the Today screen for previews and UI tests, modelled on the sample rider (Alex, 80 kg, kites 7 / 9 / 12 m²)
- * on a Thursday: gusty today, a short window tomorrow, Saturday on at Nordstrand Bay with Andrei driving.
+ * on a Thursday: gusty today, a short window tomorrow, Saturday on at Nordstrand Bay.
  */
 internal object TodayPreviewData {
     /** Where Nordstrand Bay is, as in the map previews. */
@@ -72,30 +68,10 @@ internal object TodayPreviewData {
             leaveBy = "10:30",
             leaveNow = false,
             confidence = Confidence.HIGH,
-            rides =
-                listOf(
-                    RideUi(
-                        "rid_7f3c",
-                        "Andrei",
-                        "08:30",
-                        departed = false,
-                        seatsFree = 2,
-                        role = RideRoleEntity.NONE,
-                        pending = false,
-                    ),
-                ),
-            hasCrew = true,
             alternatives =
                 listOf(
                     SpotChipUi(SpotId("lake-weiss"), "Lake Weiss"),
                     SpotChipUi(SpotId("salt-lagoon"), "Salt Lagoon"),
-                ),
-            offer =
-                RideOfferUi(
-                    spotId = SpotId("nordstrand-bay"),
-                    windowStart = Instant.parse("2026-10-24T11:00:00Z"),
-                    windowEnd = Instant.parse("2026-10-24T15:00:00Z"),
-                    departAt = Instant.parse("2026-10-24T08:30:00Z"),
                 ),
         )
 
@@ -107,9 +83,7 @@ internal object TodayPreviewData {
             wind = WindRange(14, 18, WindUnit.KNOTS),
             kiteM2 = 12.0,
             confidence = Confidence.LOW,
-            rides = emptyList(),
             alternatives = emptyList(),
-            offer = null,
         )
 
     val ready = TodayState(Content.Ready(listOf(gustyToday, tooShortTomorrow, saturdayOn)), updatedAgo = 12.minutes)

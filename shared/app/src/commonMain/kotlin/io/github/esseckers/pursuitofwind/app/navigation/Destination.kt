@@ -2,7 +2,6 @@ package io.github.esseckers.pursuitofwind.app.navigation
 
 import androidx.navigation3.runtime.NavKey
 import androidx.savedstate.serialization.SavedStateConfiguration
-import io.github.esseckers.pursuitofwind.core.AppFeatures
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.SerializersModule
@@ -45,26 +44,9 @@ internal sealed interface Destination : NavKey {
     @Serializable
     data object Spots : Destination
 
-    /** Tab: the rider's crews, their rides and seats. */
-    @Serializable
-    data object Crew : Destination
-
     /** Tab: the rider's profile, saved in place. */
     @Serializable
     data object Profile : Destination
-
-    /**
-     * "I'm going": the form that offers the crew a ride to [spotId] for the window from [windowStart] to [windowEnd].
-     * [departAt] is the time to leave, which may have passed; the form decides the departure. Times are epoch seconds,
-     * so the key stays plain.
-     */
-    @Serializable
-    data class OfferRide(
-        val spotId: String,
-        val windowStart: Long,
-        val windowEnd: Long,
-        val departAt: Long,
-    ) : Destination
 
     /**
      * The hourly forecast of the spot [spotId], opened at [date] (local to the spot) if given. [besideList] when it was
@@ -78,21 +60,14 @@ internal sealed interface Destination : NavKey {
     ) : Destination
 }
 
-/**
- * The app's tabs, in the order they show, and the screen each one shows. Every tab's screen carries the tabs; [tabs]
- * leaves out the ones that are switched off.
- */
+/** The app's tabs, in the order they show, and the screen each one shows. Every tab's screen carries the tabs. */
 internal enum class AppTab(
     val destination: Destination,
 ) {
     TODAY(Destination.Today),
     SPOTS(Destination.Spots),
-    CREW(Destination.Crew),
     PROFILE(Destination.Profile),
 }
-
-/** The tabs the rider sees: all of [AppTab], without Crew while the crew is switched off. */
-internal fun AppFeatures.tabs(): List<AppTab> = AppTab.entries.filter { crew || it != AppTab.CREW }
 
 /**
  * How the back stack is saved. On iOS there is no reflection, so every [Destination] is registered here by hand; a new
@@ -109,9 +84,7 @@ internal val navigationConfiguration: SavedStateConfiguration =
                     subclass(Destination.SpotMap::class, Destination.SpotMap.serializer())
                     subclass(Destination.Today::class, Destination.Today.serializer())
                     subclass(Destination.Spots::class, Destination.Spots.serializer())
-                    subclass(Destination.Crew::class, Destination.Crew.serializer())
                     subclass(Destination.Profile::class, Destination.Profile.serializer())
-                    subclass(Destination.OfferRide::class, Destination.OfferRide.serializer())
                     subclass(Destination.SpotDetail::class, Destination.SpotDetail.serializer())
                 }
             }
