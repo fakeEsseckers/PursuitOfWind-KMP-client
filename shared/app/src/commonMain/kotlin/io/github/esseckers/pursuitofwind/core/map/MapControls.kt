@@ -48,7 +48,7 @@ import org.jetbrains.compose.resources.stringResource
  * "My location" under them. The column stands at the middle of the box that holds the map, and a panel or a notice that
  * appears or grows does not move it. Only one that would reach it moves it, and only as far as needed: the column then
  * stands [Sizes.mapOrnamentClearance] clear of the covered part ([covered], what the screen passes to [SpotMap.Show]),
- * so it never sits under a panel, the notices, "Done" or "Add a spot". Where the free part is too short to hold the
+ * so it never sits under a panel, the notices, "Done" or "Create a new spot". Where the free part is too short to hold the
  * column with that clearance at both ends, it is centred in the free part instead ([controlsTop]). The cutouts and
  * system bars at the end are kept clear too. Every control is a 48 dp square on a surface like the map's own controls,
  * and never shrinks, whatever the room. Call it inside the box that holds the map. Tagged `<tagPrefix>.zoomIn`,

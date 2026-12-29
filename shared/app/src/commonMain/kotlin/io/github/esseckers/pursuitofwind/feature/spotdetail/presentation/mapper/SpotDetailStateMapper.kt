@@ -60,11 +60,12 @@ internal object SpotDetailStateMapper {
                     loading.copy(content = waitingContent(snapshot, inputs.refresh), header = header, add = add, route = spot.spot.location)
                 } else {
                     val age = snapshot.forecast.updatedAt?.let { (now - it).coerceAtLeast(Duration.ZERO) }
+                    val caughtUp = !snapshot.awaits(inputs.refresh)
                     loading.copy(
                         content = ready(forecast, spot, inputs),
                         header = header,
                         updatedAgo = age,
-                        notice = RefreshNoticeMapper.notice(inputs.refresh.error, age),
+                        notice = RefreshNoticeMapper.notice(inputs.refresh, age, caughtUp),
                         evaluation = evaluation,
                         add = add,
                         route = spot.spot.location,
@@ -170,6 +171,15 @@ internal object SpotDetailStateMapper {
 
             else -> Content.Error(Res.string.spot_no_forecast)
         }
+    }
+
+    /**
+     * True in the moment after a refresh and before the cache shows the forecast it fetched: what is shown is about to
+     * be replaced. A spot the catalog does not have gets no forecast from a refresh, so nothing is on its way.
+     */
+    private fun SpotDetailSnapshotEntity.awaits(refresh: RefreshStatus): Boolean {
+        val startedAt = refresh.startedAt ?: return false
+        return catalogSpot.value != null && !reflects(startedAt)
     }
 
     /** True when the cached forecast was written by a refresh started at [startedAt] or later. */

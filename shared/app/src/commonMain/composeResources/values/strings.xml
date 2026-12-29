@@ -264,15 +264,15 @@
 
     <!-- Spot picker -->
     <string name="spots_title">Your spots</string>
-    <string name="spots_intro">Pick the spots you ride and how long the drive from home is. Each of them gets an answer every day.</string>
+    <string name="spots_choose">Pick from the existing spots</string>
     <string name="spots_drive">Drive from home</string>
     <string name="spots_drive_shorter">Shorter drive to %1$s</string>
     <string name="spots_drive_longer">Longer drive to %1$s</string>
     <string name="spots_loading">Loading the spots</string>
     <string name="spots_error_title">Couldn’t load the spots</string>
     <string name="spots_empty_title">No spots yet</string>
-    <string name="spots_empty_body">Nobody has added a spot yet. Tap the Add a spot button to add yours on the map.</string>
-    <string name="spots_open_map">Add a spot</string>
+    <string name="spots_empty_body">Nobody has added a spot yet. Tap “Create a new spot” to add yours on the map.</string>
+    <string name="spots_open_map">Create a new spot</string>
     <string name="spots_view_list">List</string>
     <string name="spots_view_map">Map</string>
     <string name="spots_copy_coordinates">Copy the coordinates of %1$s</string>

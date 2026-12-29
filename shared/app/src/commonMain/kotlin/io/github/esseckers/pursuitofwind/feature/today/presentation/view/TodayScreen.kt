@@ -41,6 +41,7 @@ import io.github.esseckers.pursuitofwind.core.designsystem.component.ActionButto
 import io.github.esseckers.pursuitofwind.core.designsystem.component.AppSnackbarHost
 import io.github.esseckers.pursuitofwind.core.designsystem.component.Disclaimer
 import io.github.esseckers.pursuitofwind.core.designsystem.component.MessageState
+import io.github.esseckers.pursuitofwind.core.designsystem.component.RefreshActionButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.RefreshNoticeBanner
 import io.github.esseckers.pursuitofwind.core.designsystem.component.Skeleton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.StatusBanner
@@ -48,7 +49,6 @@ import io.github.esseckers.pursuitofwind.core.designsystem.component.screenInset
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
-import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.action_pick_spots
 import io.github.esseckers.pursuitofwind.core.resources.action_refresh
@@ -105,7 +105,7 @@ internal fun TodayScreen(
                 Content.Loading -> LoadingDays()
                 is Content.Empty -> EmptyContent(content.missing, onIntent)
                 is Content.Error -> ErrorContent(content.message, refresh)
-                is Content.Ready -> ReadyDays(content.days, state.notice, state.crewFailed, onIntent, refreshAction)
+                is Content.Ready -> ReadyDays(content.days, state, onIntent, refreshAction)
             }
         }
     }
@@ -158,12 +158,12 @@ private fun TodayHeader(
 @Composable
 private fun ReadyDays(
     days: List<DayUi>,
-    notice: RefreshNotice?,
-    crewFailed: Boolean,
+    state: TodayState,
     onIntent: (TodayIntent) -> Unit,
     refreshAction: List<CustomAccessibilityAction>,
 ) {
     val onRefresh = { onIntent(TodayIntent.Refresh) }
+    val notice = state.notice
     LazyVerticalGrid(
         columns = DayColumns,
         modifier = Modifier.fillMaxSize().testTag("today.days"),
@@ -180,10 +180,11 @@ private fun ReadyDays(
                     tagPrefix = "today",
                     onRetry = onRefresh,
                     modifier = Modifier.readableWidth(),
+                    refreshing = state.isRefreshing,
                 )
             }
-        } else if (crewFailed) {
-            item(key = "notice", span = FullWidth) { CrewFailedBanner(onRefresh, Modifier.readableWidth()) }
+        } else if (state.crewFailed) {
+            item(key = "notice", span = FullWidth) { CrewFailedBanner(state.isRefreshing, onRefresh, Modifier.readableWidth()) }
         }
         // String keys: Android saves lazy-list keys in a Bundle, which cannot hold a LocalDate.
         items(days, key = { it.date.toString() }) { day ->
@@ -207,6 +208,7 @@ private fun ReadyDays(
 /** The forecast is current, but the crew's rides could not be updated. */
 @Composable
 private fun CrewFailedBanner(
+    refreshing: Boolean,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -215,7 +217,12 @@ private fun CrewFailedBanner(
         text = stringResource(Res.string.banner_crew_failed),
         modifier = modifier.testTag("today.notice"),
         action = {
-            ActionButton(text = stringResource(Res.string.action_retry), onClick = onRetry, modifier = Modifier.testTag("today.retry"))
+            RefreshActionButton(
+                text = stringResource(Res.string.action_retry),
+                refreshing = refreshing,
+                onClick = onRetry,
+                modifier = Modifier.testTag("today.retry"),
+            )
         },
     )
 }

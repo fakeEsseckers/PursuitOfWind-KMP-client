@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -14,10 +15,12 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -502,6 +505,52 @@ class SpotDetailScreenTest {
             onNodeWithTag("spot.retry").performClick()
 
             assertEquals(listOf<SpotDetailIntent>(SpotDetailIntent.Refresh), intents)
+        }
+
+    @Test
+    fun `while the retry runs the notice stays where it is and has no button`() =
+        runComposeUiTest {
+            var state by mutableStateOf(data.offline)
+            setContent {
+                PursuitOfWindTheme(darkTheme = false) {
+                    SpotDetailScreen(
+                        state = state,
+                        map = map,
+                        onIntent = { intents += it },
+                        onBack = {},
+                        onOpenMap = {},
+                        onRoute = {},
+                        onOpenForecastSource = {},
+                    )
+                }
+            }
+            val notice = onNodeWithTag("spot.notice").getUnclippedBoundsInRoot()
+            val button = onNodeWithTag("spot.retry").getUnclippedBoundsInRoot()
+            val press: TouchInjectionScope.() -> Unit = {
+                click(Offset(((button.left + button.right) / 2).toPx(), ((button.top + button.bottom) / 2).toPx()))
+            }
+            onRoot().performTouchInput(press)
+            assertEquals(listOf<SpotDetailIntent>(SpotDetailIntent.Refresh), intents)
+
+            state = data.offline.copy(isRefreshing = true)
+            waitForIdle()
+
+            onNodeWithTag("spot.notice").assert(hasText("No connection. Showing the last saved forecast."))
+            assertEquals(notice, onNodeWithTag("spot.notice").getUnclippedBoundsInRoot())
+            onNodeWithTag("spot.retry").assertDoesNotExist()
+            onNodeWithText("Retry").assertDoesNotExist()
+            // A press where the button was starts nothing more.
+            onRoot().performTouchInput(press)
+            assertEquals(listOf<SpotDetailIntent>(SpotDetailIntent.Refresh), intents)
+
+            // The retry failed too: the same notice, and its button is back where it was.
+            state = data.offline
+            waitForIdle()
+
+            assertEquals(notice, onNodeWithTag("spot.notice").getUnclippedBoundsInRoot())
+            assertEquals(button, onNodeWithTag("spot.retry").getUnclippedBoundsInRoot())
+            onNodeWithTag("spot.retry").performClick()
+            assertEquals(listOf<SpotDetailIntent>(SpotDetailIntent.Refresh, SpotDetailIntent.Refresh), intents)
         }
 
     @Test

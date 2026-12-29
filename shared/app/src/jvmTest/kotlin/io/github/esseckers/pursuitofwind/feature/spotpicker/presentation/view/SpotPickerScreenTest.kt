@@ -11,14 +11,17 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
@@ -160,9 +163,35 @@ class SpotPickerScreenTest {
 
             assertTrue(last.bottom <= button.top, "The last spot $last is under the button $button")
             assertTrue(button.bottom <= list.bottom && button.top > list.top, "The button $button floats inside the list $list")
-            // Floating: centred and not a bar across the whole screen.
-            assertTrue(button.width < list.width, "The button $button spans the list $list")
-            assertEquals(list.center.x, button.center.x, 1f)
+            // Floating: not a bar across the whole screen.
+            assertTrue(button.width < list.width / 2, "The button $button spans the list $list")
+        }
+
+    @Test
+    fun `done is centred where the add button leaves it room and moves aside just enough on a phone`() =
+        runSkikoComposeUiTest(size = Size(WIDE_WIDTH, PHONE_SIZE.height), density = PHONE_DENSITY) {
+            show(SpotPickerPreviewData.chosen)
+            val screen = onRoot().fetchSemanticsNode().boundsInRoot
+            val wideDone = onNodeWithTag("spots.done").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val wideAdd = onNodeWithTag("spots.map").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+
+            assertEquals(screen.center.x, wideDone.center.x, 1f)
+            assertTrue(wideDone.right < wideAdd.left && wideAdd.center.x > screen.center.x, "$wideDone and $wideAdd")
+            assertEquals(wideDone.bottom, wideAdd.bottom, 0.5f)
+        }
+
+    @Test
+    fun `on a phone done moves aside as far as the add button reaches into it`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(SpotPickerPreviewData.chosen)
+            val screen = onRoot().fetchSemanticsNode().boundsInRoot
+            val done = onNodeWithTag("spots.done").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val add = onNodeWithTag("spots.map").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+
+            // The gap between the two is the one the buttons keep: 8 dp.
+            assertEquals(GAP * PHONE_DENSITY.density, add.left - done.right, 1f)
+            assertTrue(done.center.x < screen.center.x && done.left >= 0f, "Done $done did not move towards the start of $screen")
+            assertTrue(add.right <= screen.right, "The add button $add leaves the screen $screen")
         }
 
     @Test
@@ -222,8 +251,8 @@ class SpotPickerScreenTest {
             onNodeWithTag("spots.empty").assert(hasAnyDescendant(hasText("No spots yet")))
             onNodeWithTag("spots.done").assertDoesNotExist()
             onNodeWithTag("spots.emptyMap").assertDoesNotExist()
-            onNode(hasTestTag("spots.empty") and hasAnyDescendant(hasText("Tap the Add a spot button", substring = true))).assertExists()
-            onNodeWithTag("spots.map").assert(hasContentDescription("Add a spot")).performClick()
+            onNode(hasTestTag("spots.empty") and hasAnyDescendant(hasText("Tap “Create a new spot”", substring = true))).assertExists()
+            onNodeWithTag("spots.map").assert(hasText("Create a new spot")).performClick()
 
             assertEquals(1, maps)
         }
@@ -233,19 +262,41 @@ class SpotPickerScreenTest {
         runComposeUiTest {
             show(SpotPickerPreviewData.chosen)
 
-            onNodeWithTag("spots.map").assert(hasContentDescription("Add a spot")).performClick()
+            onNodeWithTag("spots.map").assert(hasText("Create a new spot")).performClick()
 
             assertEquals(1, maps)
             assertEquals(emptyList(), intents)
         }
 
     @Test
-    fun `the add button is one button in every view and not a line of text`() =
+    fun `the add button says what it does in every view and is the only thing that does`() =
+        runComposeUiTest {
+            for (state in listOf(SpotPickerPreviewData.chosen, SpotPickerPreviewData.onMap, SpotPickerPreviewData.fresh)) {
+                show(state)
+                onNodeWithTag("spots.map").assert(hasText("Create a new spot")).assert(hasClickAction())
+                onAllNodes(hasText("Create a new spot")).assertCountEquals(1)
+                onNode(hasText("Your spot is not here?", substring = true)).assertDoesNotExist()
+            }
+        }
+
+    @Test
+    fun `a line under the switch says to pick from the spots there are in the list and on the map`() =
         runComposeUiTest {
             show(SpotPickerPreviewData.chosen)
-            onNodeWithTag("spots.map").assertExists()
-            onNode(hasText("Your spot is not here?", substring = true)).assertDoesNotExist()
-            onNode(hasText("Add a spot")).assertDoesNotExist()
+            val listSwitch = onNodeWithTag("spots.view").fetchSemanticsNode().boundsInRoot
+            val listLine = onNodeWithTag("spots.choose").assertIsDisplayed().assert(hasText("Pick from the existing spots"))
+            assertTrue(listSwitch.bottom <= listLine.fetchSemanticsNode().boundsInRoot.top, "The line is not under the switch")
+            // The line took the place of the list's longer introduction.
+            onNode(hasText("Pick the spots you ride", substring = true)).assertDoesNotExist()
+
+            show(SpotPickerPreviewData.onMap)
+            onNodeWithTag("spots.choose").assertIsDisplayed().assert(hasText("Pick from the existing spots"))
+
+            // Nothing to pick from: no line.
+            for (state in listOf(SpotPickerPreviewData.empty, SpotPickerPreviewData.loading, SpotPickerPreviewData.error)) {
+                show(state)
+                onNodeWithTag("spots.choose").assertDoesNotExist()
+            }
         }
 
     @Test
@@ -260,20 +311,22 @@ class SpotPickerScreenTest {
             assertEquals(done.bottom, add.bottom, 0.5f)
             assertEquals(done.top, add.top, 0.5f)
             assertEquals(FAB_HEIGHT * PHONE_DENSITY.density, add.height, 0.5f)
+            assertTrue(done.right <= add.left, "The buttons $done and $add are not side by side")
         }
 
     @Test
-    fun `at twice the font size the two are still the same height and on one line`() =
+    fun `at twice the font size on a phone the add button sits above done and both keep their words whole`() =
         runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
             show(SpotPickerPreviewData.chosen, fontScale = 2f)
 
+            val screen = onRoot().fetchSemanticsNode().boundsInRoot
             val add = onNodeWithTag("spots.map").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             val done = onNodeWithTag("spots.done").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 
-            assertEquals(done.height, add.height, 0.5f)
-            assertEquals(done.bottom, add.bottom, 0.5f)
-            // One row: one ends before the other starts.
-            assertTrue(done.right <= add.left || add.right <= done.left, "The buttons $done and $add are not side by side")
+            assertTrue(add.bottom <= done.top, "The add button $add is not above done $done")
+            assertEquals(screen.center.x, done.center.x, 1f)
+            assertTrue(add.left >= 0f && add.right <= screen.right, "The add button $add leaves the screen $screen")
+            assertEquals(emptySet(), checkTexts().cutOff)
         }
 
     @Test
@@ -308,7 +361,7 @@ class SpotPickerScreenTest {
         }
 
     @Test
-    fun `in a right to left language the add button is at the left and done stays centred`() =
+    fun `in a right to left language the add button is at the left and done beside it`() =
         runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
             show(SpotPickerPreviewData.chosen, layoutDirection = LayoutDirection.Rtl)
 
@@ -318,8 +371,9 @@ class SpotPickerScreenTest {
 
             // The end of the screen is its left side.
             assertTrue(add.center.x < list.center.x, "The add button $add is not at the end (left) of $list")
-            assertTrue(!add.overlaps(done), "The add button $add overlaps done $done")
-            assertEquals(list.center.x, done.center.x, 1f)
+            assertTrue(add.right <= done.left, "The add button $add is not before done $done")
+            assertEquals(GAP * PHONE_DENSITY.density, done.left - add.right, 1f)
+            assertEquals(done.bottom, add.bottom, 0.5f)
         }
 
     @Test
@@ -348,7 +402,7 @@ class SpotPickerScreenTest {
             val done = onNodeWithTag("spots.done").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 
             assertTrue(add.bottom <= done.top, "The add button $add is not above done $done")
-            // Scrolled to the very end: the intro and the four spots are the list's five items.
+            // Scrolled to the very end: the four spots are the list's items.
             onNodeWithTag("spots.list").performScrollToIndex(LAST_ITEM)
             waitForIdle()
             val last = onNodeWithTag("spots.spot.salt-lagoon").fetchSemanticsNode().boundsInRoot
@@ -361,7 +415,8 @@ class SpotPickerScreenTest {
             Locale.setDefault(Locale.forLanguageTag("ru"))
             show(SpotPickerPreviewData.empty)
 
-            onNodeWithTag("spots.map").assert(hasContentDescription("Добавить спот"))
+            onNodeWithTag("spots.map").assert(hasText("Создать новый спот"))
+            onNode(hasTestTag("spots.empty") and hasAnyDescendant(hasText("Нажми «Создать новый спот»", substring = true))).assertExists()
         }
 
     @Test
@@ -387,6 +442,7 @@ class SpotPickerScreenTest {
             show(SpotPickerPreviewData.chosen)
 
             onNode(isHeading() and hasText("Твои споты")).assertIsDisplayed()
+            onNodeWithTag("spots.choose").assert(hasText("Выбери споты из существующих"))
             scrollTo("spots.drive.nordstrand-bay")
             onNodeWithTag("spots.drive.nordstrand-bay").assert(hasAnyDescendant(hasText("2 ч")))
             onNodeWithTag("spots.copy.nordstrand-bay").assert(hasContentDescription("Скопировать координаты: Nordstrand Bay"))
@@ -415,7 +471,13 @@ class SpotPickerScreenTest {
     private companion object {
         /** Pixels: narrower than a phone, so that "Done" at twice the font size leaves no room beside it. */
         const val NARROW_WIDTH = 540f
-        const val LAST_ITEM = 4
+
+        /** Pixels: a tablet, where "Done" at the centre and the add button at the end do not meet. */
+        const val WIDE_WIDTH = 2400f
+        const val LAST_ITEM = 3
+
+        /** The room the floating buttons keep between them, in dp. */
+        const val GAP = 8f
 
         /** The height of a regular floating action button, in dp. */
         const val FAB_HEIGHT = 56f

@@ -230,6 +230,37 @@ class SpotDetailStateMapperTest {
     }
 
     @Test
+    fun `while a refresh runs the cached hours stay and nothing says they are getting old`() {
+        val old = state(refresh = done.started(), now = fetched + 4.hours)
+        val retried = state(refresh = RefreshStatus(finished = true, error = AppError.Network).started())
+
+        assertIs<Content.Ready>(old.content)
+        assertTrue(old.isRefreshing)
+        assertNull(old.notice)
+        // How the last refresh failed stays up while the next one runs; the view leaves its button out meanwhile.
+        assertIs<Content.Ready>(retried.content)
+        assertTrue(retried.isRefreshing)
+        assertEquals(RefreshNotice.OFFLINE, retried.notice)
+    }
+
+    @Test
+    fun `after a refresh that worked nothing says getting old until the cache shows what it fetched`() {
+        val later = fetched + 4.hours
+        val ended = RefreshStatus(finished = true, startedAt = later)
+        val notYet = state(refresh = ended, now = later)
+
+        assertIs<Content.Ready>(notYet.content)
+        assertEquals(4.hours, notYet.updatedAgo)
+        assertNull(notYet.notice)
+        assertNull(state(snapshot(later), ended, now = later).notice)
+        assertEquals(RefreshNotice.OFFLINE, state(refresh = ended.copy(error = AppError.Network), now = later).notice)
+        // Left alone for hours after that refresh, the same cache is getting old.
+        assertEquals(RefreshNotice.STALE, state(refresh = done, now = later).notice)
+        // A followed spot the catalog no longer has gets no forecast from a refresh: nothing newer is on its way.
+        assertEquals(RefreshNotice.STALE, state(snapshot(fetched, catalogSpot = null), ended, now = later).notice)
+    }
+
+    @Test
     fun `the selection picks the hour whose details are shown`() {
         val content = assertIs<Content.Ready>(state { it.copy(selection = Selection.Hour(at(SATURDAY, 10))) }.content)
 

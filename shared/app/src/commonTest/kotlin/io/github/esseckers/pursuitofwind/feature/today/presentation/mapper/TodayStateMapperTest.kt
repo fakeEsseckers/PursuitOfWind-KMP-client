@@ -54,7 +54,8 @@ class TodayStateMapperTest {
         now: Instant = THURSDAY_8AM,
         refresh: RefreshStatus = refreshed,
         crewError: AppError? = null,
-    ) = TodayStateMapper.map(TodayInputs(snapshot, now, refresh, crewError = crewError), BERLIN)
+        refreshedFavorites: Set<SpotId> = emptySet(),
+    ) = TodayStateMapper.map(TodayInputs(snapshot, now, refresh, crewError, refreshedFavorites), BERLIN)
 
     private fun failed(forecastError: AppError) = RefreshStatus(finished = true, error = forecastError, startedAt = fetched)
 
@@ -165,5 +166,53 @@ class TodayStateMapperTest {
         val staleWithCrew = state(now = fetched + 4.hours, crewError = AppError.Network)
         assertEquals(RefreshNotice.STALE, staleWithCrew.notice)
         assertFalse(staleWithCrew.crewFailed)
+    }
+
+    @Test
+    fun `while a refresh runs the cached decisions stay and nothing says they are getting old`() {
+        val old = state(now = fetched + 4.hours, refresh = refreshed.started())
+        val retried = state(refresh = failed(forecastError = AppError.Network).started())
+        val crew = state(now = fetched + 4.hours, refresh = refreshed.started(), crewError = AppError.Network)
+
+        assertIs<Content.Ready>(old.content)
+        assertTrue(old.isRefreshing)
+        assertEquals(4.hours, old.updatedAgo)
+        assertNull(old.notice)
+        // How the last refresh failed stays up while the next one runs; the view leaves its button out meanwhile.
+        assertIs<Content.Ready>(retried.content)
+        assertTrue(retried.isRefreshing)
+        assertEquals(RefreshNotice.OFFLINE, retried.notice)
+        // The crew's notice does not take the place of "getting old" for the time a refresh keeps that from being said.
+        assertNull(crew.notice)
+        assertFalse(crew.crewFailed)
+        assertTrue(state(refresh = refreshed.started(), crewError = AppError.Network).crewFailed)
+    }
+
+    @Test
+    fun `after a refresh that worked nothing says getting old until the cache shows what it fetched`() {
+        val later = fetched + 4.hours
+        val ended = RefreshStatus(finished = true, startedAt = later)
+        val its = setOf(nordstrand.spot.id)
+        val notYet = state(now = later, refresh = ended, refreshedFavorites = its)
+        val caughtUp = state(todaySnapshot(later), now = later, refresh = ended, refreshedFavorites = its)
+        val failedAgain = state(now = later, refresh = ended.copy(error = AppError.Network), refreshedFavorites = its)
+
+        assertIs<Content.Ready>(notYet.content)
+        assertEquals(4.hours, notYet.updatedAgo)
+        assertNull(notYet.notice)
+        assertFalse(notYet.isRefreshing)
+        assertNull(caughtUp.notice)
+        assertEquals(RefreshNotice.OFFLINE, failedAgain.notice)
+        // Left alone for hours after that refresh, the same cache is getting old.
+        assertEquals(RefreshNotice.STALE, state(now = later, refresh = refreshed, refreshedFavorites = its).notice)
+    }
+
+    @Test
+    fun `a favorite chosen since the refresh whose forecast was cached long ago is still called old`() {
+        val later = fetched + 4.hours
+        val ended = RefreshStatus(finished = true, startedAt = later)
+
+        // The refresh was for no spot of today's: nothing newer is on its way for this one.
+        assertEquals(RefreshNotice.STALE, state(now = later, refresh = ended, refreshedFavorites = emptySet()).notice)
     }
 }

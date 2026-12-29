@@ -190,7 +190,7 @@ private fun ReadyContent(
     ) {
         val inset = Modifier.padding(horizontal = Spacing.m)
         val chart = content.chart
-        Banner(state.notice, onRetry = { onIntent(SpotDetailIntent.Refresh) }, modifier = inset)
+        Banner(state.notice, state.isRefreshing, onRetry = { onIntent(SpotDetailIntent.Refresh) }, modifier = inset)
         SpotMapPreview(
             name = state.header?.name.orEmpty(),
             preview = content.map,
@@ -228,6 +228,7 @@ private fun ReadyContent(
 @Composable
 private fun Banner(
     notice: RefreshNotice?,
+    refreshing: Boolean,
     onRetry: () -> Unit,
     modifier: Modifier,
 ) {
@@ -239,6 +240,7 @@ private fun Banner(
             tagPrefix = "spot",
             onRetry = onRetry,
             modifier = modifier,
+            refreshing = refreshing,
         )
     }
 }
