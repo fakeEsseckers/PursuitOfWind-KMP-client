@@ -81,7 +81,7 @@ A rider without their own kites, at a resort for example, turns on "I rent kites
 
 The app speaks English and Russian. It follows the phone, and the profile has a language choice (each language by its own name) that applies at once and stays on the device. Strings come from Compose Multiplatform resources, which read the platform's locale, so a new language composes the screens again; the back stack and every screen's ViewModel live above that, and the rider stays where they were, with what they typed.
 
-After that the app opens on Today, with Today, Spots and Profile as tabs (the Crew tab is hidden for now, see [Crew](#crew)). The Profile tab is the same form, saved in place: "Save" is on only when something changed, and a failed save says why and keeps what was typed. Today's empty states lead to the profile or the spot picker.
+After that the app opens on Today, with Today, Spots and Profile as tabs (the Crew tab is hidden for now, see [Crew](#crew)). The Profile tab is the same form, saved in place: "Save" appears once something changed, and a failed save says why and keeps what was typed. The form's button ("Continue" in onboarding, "Save" in the tab) stands under the form and over the keyboard, so it is in reach wherever the form is scrolled to; only a window too short for that (a phone on its side with the keyboard up) keeps it at the end of the form. Today's empty states lead to the profile or the spot picker.
 
 The profile also has the switch for [notifications](#notifications), off until the rider turns it on. There is no separate Settings screen: units, language and the alerts switch are in the profile.
 

@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -26,6 +28,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -54,6 +57,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The profile form on the desktop runtime: what each state shows, what its fields and buttons send, and how it reads. */
@@ -107,7 +111,7 @@ class ProfileScreenTest {
             onNodeWithTag("profile.level.ADVANCED").performScrollTo().performClick()
             onNodeWithTag("profile.kite.9").performScrollTo().performClick()
             onNodeWithTag("profile.unit.METERS_PER_SECOND").performScrollTo().performClick()
-            onNodeWithTag("profile.save").performScrollTo().assert(hasText("Continue")).performClick()
+            onNodeWithTag("profile.save").assert(hasText("Continue")).performClick()
             onNodeWithContentDescription("Back").performClick()
 
             assertEquals(
@@ -165,8 +169,8 @@ class ProfileScreenTest {
             onNodeWithText("Enter your name").assertExists()
             onNodeWithText("Between 30 and 200 kg").assertExists()
             onNodeWithText("Must be above your lowest wind").performScrollTo().assertIsDisplayed()
-            // Next to the button too, which may be far from the first field with an error.
-            onNodeWithTag("profile.fixFields").performScrollTo().assert(hasText("Check the fields marked above."))
+            // Over the button too, which may be far from the first field with an error.
+            onNodeWithTag("profile.fixFields").assertIsDisplayed().assert(hasText("Check the fields marked above."))
         }
 
     @Test
@@ -194,17 +198,69 @@ class ProfileScreenTest {
         }
 
     @Test
+    fun `the button is in reach wherever the form is scrolled to and no field is ever behind it`() =
+        runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
+            show(ProfilePreviewData.invalid, mode = ProfileMode.SET_UP)
+
+            // At the top of a form longer than the screen, with nothing scrolled.
+            val atTop = onNodeWithTag("profile.save").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            onNodeWithTag("profile.name").assertIsDisplayed()
+            onNodeWithTag("profile.maxWind").performScrollTo().assertIsDisplayed()
+            val atEnd = onNodeWithTag("profile.save").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val form = onNodeWithTag("profile.form").fetchSemanticsNode().boundsInRoot
+            val said = onNodeWithTag("profile.fixFields").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+
+            assertEquals(atTop, atEnd)
+            assertTrue(form.bottom <= said.top, "The form $form reaches under what the button says $said")
+            assertTrue(said.bottom <= atEnd.top, "What the button says $said is under the button $atEnd")
+            onNodeWithTag("profile.save").performClick()
+            assertEquals(listOf<ProfileIntent>(ProfileIntent.Save), intents)
+        }
+
+    @Test
+    fun `a window too short for a button of its own keeps the button at the end of the form`() =
+        // A phone on its side with the keyboard up: under the title there is less room than the button's share.
+        runSkikoComposeUiTest(size = Size(PHONE_SIZE.height, 600f), density = PHONE_DENSITY) {
+            show(ProfilePreviewData.edited)
+
+            val window = onRoot().fetchSemanticsNode().boundsInRoot
+            val form = onNodeWithTag("profile.form").fetchSemanticsNode().boundsInRoot
+            assertEquals(window.bottom, form.bottom, 0.5f)
+            onNodeWithTag("profile.save").assertIsNotDisplayed()
+            onNodeWithTag("profile.save").performScrollTo().assertIsDisplayed().performClick()
+
+            assertEquals(listOf<ProfileIntent>(ProfileIntent.Save), intents)
+        }
+
+    @Test
+    fun `while a save runs the button stays and says it is not available and ignores taps`() =
+        runComposeUiTest {
+            // The old weight typed back while the save runs: nothing differs any more, and the save still has its button.
+            val saving = ProfileReducer.reduce(ProfilePreviewData.saving, ProfileResult.Edited(ProfileEdit.Weight("80")))
+            assertFalse(saving.hasChanges)
+            show(saving)
+
+            onNodeWithTag("profile.save").assertIsDisplayed().assertIsNotEnabled().performClick()
+
+            assertEquals(emptyList(), intents)
+        }
+
+    @Test
     fun `the tab saves only after a change and says why a save failed`() =
         runComposeUiTest {
             var state by mutableStateOf(ProfilePreviewData.saved)
             setContent { PursuitOfWindTheme(darkTheme = false) { ProfileScreen(state = state, mode = ProfileMode.TAB, onIntent = {}) } }
 
             onNode(isHeading() and hasText("Profile")).assertIsDisplayed()
-            onNodeWithTag("profile.save").performScrollTo().assert(hasText("Save")).assertIsNotEnabled()
+            // Nothing to save: no button.
+            onNodeWithTag("profile.save").assertDoesNotExist()
             state = ProfilePreviewData.edited
-            onNodeWithTag("profile.save").assertIsEnabled()
+            onNodeWithTag("profile.save").assertIsDisplayed().assert(hasText("Save")).assertIsEnabled()
             state = ProfilePreviewData.saveFailed
-            onNodeWithTag("profile.saveError").performScrollTo().assert(hasText("No connection. Check your internet and try again."))
+            onNodeWithTag("profile.saveError").assertIsDisplayed().assert(hasText("No connection. Check your internet and try again."))
+            onNodeWithTag("profile.save").assertIsDisplayed()
+            state = ProfilePreviewData.saved
+            onNodeWithTag("profile.save").assertDoesNotExist()
         }
 
     @Test
@@ -285,7 +341,7 @@ class ProfileScreenTest {
             onNode(isHeading() and hasText("О тебе")).assertIsDisplayed()
             onNodeWithTag("profile.level.INTERMEDIATE").performScrollTo().assert(hasText("Средний"))
             onNodeWithTag("profile.kite.9").performScrollTo().assert(hasText("9 м²"))
-            onNodeWithTag("profile.save").performScrollTo().assert(hasText("Продолжить"))
+            onNodeWithTag("profile.save").assert(hasText("Продолжить"))
         }
 
     @Test
@@ -481,7 +537,7 @@ class ProfileScreenTest {
         runComposeUiTest {
             show(ProfilePreviewData.empty, mode = ProfileMode.SET_UP)
 
-            onNodeWithTag("profile.save").performScrollTo()
+            onNodeWithTag("profile.save").assertIsDisplayed()
             onNodeWithTag("profile.delete").assertDoesNotExist()
             onNodeWithText("Delete account").assertDoesNotExist()
         }
@@ -494,7 +550,7 @@ class ProfileScreenTest {
                 PursuitOfWindTheme(darkTheme = false) { ProfileScreen(ProfilePreviewData.deleteAsked, ProfileMode.TAB, onIntent = {}) }
             }
 
-            onNodeWithTag("profile.save").performScrollTo().assertIsDisplayed()
+            onNodeWithTag("profile.form").assertIsDisplayed()
             onNodeWithTag("profile.delete").assertDoesNotExist()
             onNodeWithText("Delete account").assertDoesNotExist()
             onNodeWithTag("profile.deleteDialog").assertDoesNotExist()

@@ -104,7 +104,7 @@ class OnboardingNavigationTest {
             waitFor("profile.form")
             onNodeWithTag("profile.name").performTextInput("Mira")
             onNodeWithTag("profile.weight").performTextInput("70")
-            onNodeWithTag("profile.save").performScrollTo().performClick()
+            onNodeWithTag("profile.save").performClick()
 
             showList("spots")
 
@@ -160,7 +160,7 @@ class OnboardingNavigationTest {
             waitFor("profile.form")
             onNodeWithTag("profile.name").performTextInput("Mira")
             onNodeWithTag("profile.weight").performTextInput("70")
-            onNodeWithTag("profile.save").performScrollTo().performClick()
+            onNodeWithTag("profile.save").performClick()
             showList("spots")
             waitFor("spots.toggle.nordstrand-bay")
             onNodeWithTag("spots.list").performScrollToNode(hasTestTag("spots.toggle.nordstrand-bay"))
@@ -227,7 +227,7 @@ class OnboardingNavigationTest {
             waitFor("profile.form")
             onNodeWithTag("profile.name").performTextInput("Mira")
             onNodeWithTag("profile.weight").performTextInput("70")
-            onNodeWithTag("profile.save").performScrollTo().performClick()
+            onNodeWithTag("profile.save").performClick()
             showList("spots")
             waitFor("spots.toggle.nordstrand-bay")
 
@@ -289,7 +289,7 @@ class OnboardingNavigationTest {
             waitFor("profile.form")
             onNodeWithTag("profile.name").performTextInput("Mira")
             onNodeWithTag("profile.weight").performTextInput("70")
-            onNodeWithTag("profile.save").performScrollTo().performClick()
+            onNodeWithTag("profile.save").performClick()
             showList("spots")
             // Nothing is chosen: there is no way on, only back.
             onNodeWithTag("spots.done").assertDoesNotExist()

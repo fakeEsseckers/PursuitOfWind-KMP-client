@@ -37,7 +37,8 @@ internal object ProfileReducer : Reducer<ProfileState, ProfileResult> {
                     val form = ProfileFormMapper.edit(state.form, result.edit)
                     // A new unit rewrites the wind limits; text fields must take the converted values.
                     val rewritten = result.edit is ProfileEdit.Units && form.windLimits() != state.form.windLimits()
-                    state.copy(form = form, formVersion = if (rewritten) state.formVersion + 1 else state.formVersion)
+                    // What the last save failed on is not said of a form that is no longer the one it tried to save.
+                    state.copy(form = form, formVersion = if (rewritten) state.formVersion + 1 else state.formVersion, saveError = null)
                 }
 
                 ProfileResult.Submitted -> {

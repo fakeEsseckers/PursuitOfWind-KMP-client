@@ -16,6 +16,7 @@ import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.Prof
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.ProfileForm
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.ProfileLimits
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.ProfileState
+import io.github.esseckers.pursuitofwind.feature.profile.presentation.preview.ProfilePreviewData
 import io.github.esseckers.pursuitofwind.feature.profile.savedAlex
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -124,6 +125,21 @@ class ProfileReducerTest {
         assertEquals(Res.string.error_network, failed.saveError)
         assertTrue(again.saving)
         assertNull(again.saveError)
+    }
+
+    @Test
+    fun `an edit takes away what the last save failed on`() {
+        val failed = ProfilePreviewData.saveFailed
+        // The old weight typed back: nothing is left to save, and nothing is said about a save that is not offered.
+        val takenBack = reduce(ProfileResult.Edited(ProfileEdit.Weight("80")), from = failed)
+        val another = reduce(ProfileResult.Edited(ProfileEdit.Weight("79")), from = failed)
+
+        assertEquals(Res.string.error_network, failed.saveError)
+        assertTrue(failed.hasChanges)
+        assertFalse(takenBack.hasChanges)
+        assertNull(takenBack.saveError)
+        assertTrue(another.hasChanges)
+        assertNull(another.saveError)
     }
 
     @Test

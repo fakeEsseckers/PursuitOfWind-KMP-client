@@ -4,25 +4,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,16 +29,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ActionButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.AppSnackbarHost
 import io.github.esseckers.pursuitofwind.core.designsystem.component.BarIconButton
+import io.github.esseckers.pursuitofwind.core.designsystem.component.FloatingError
+import io.github.esseckers.pursuitofwind.core.designsystem.component.FloatingPrimaryButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.MessageState
 import io.github.esseckers.pursuitofwind.core.designsystem.component.NavigationBarScrim
 import io.github.esseckers.pursuitofwind.core.designsystem.component.RefreshNoticeBanner
@@ -266,33 +260,14 @@ private fun DoneButton(
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        state.saveError?.let {
-            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) {
-                Text(
-                    text = stringResource(it),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.padding(Spacing.m).semantics { liveRegion = LiveRegionMode.Polite }.testTag("spots.saveError"),
-                )
-            }
-        }
+        state.saveError?.let { FloatingError(text = stringResource(it), tag = "spots.saveError") }
         if (state.showDone) {
-            ExtendedFloatingActionButton(
-                onClick = { if (!state.saving) onDone() },
-                // Saving: it says it is not available, as the busy primary button did, and ignores taps.
-                modifier = Modifier.semantics { if (state.saving) disabled() }.testTag("spots.done"),
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
-                    if (state.saving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(Sizes.iconSmall),
-                            color = LocalContentColor.current,
-                            strokeWidth = Sizes.progressStroke,
-                        )
-                    }
-                    Text(text = stringResource(Res.string.action_done), style = MaterialTheme.typography.labelLarge)
-                }
-            }
+            FloatingPrimaryButton(
+                text = stringResource(Res.string.action_done),
+                onClick = onDone,
+                busy = state.saving,
+                modifier = Modifier.testTag("spots.done"),
+            )
         }
     }
 }

@@ -2,6 +2,7 @@ package io.github.esseckers.pursuitofwind.feature.profile.presentation.view
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,12 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import io.github.esseckers.pursuitofwind.core.designsystem.component.AppSnackbarHost
+import io.github.esseckers.pursuitofwind.core.designsystem.component.FloatingError
+import io.github.esseckers.pursuitofwind.core.designsystem.component.FloatingPrimaryButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.NavigationBarScrim
-import io.github.esseckers.pursuitofwind.core.designsystem.component.PrimaryButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ScreenTopBar
 import io.github.esseckers.pursuitofwind.core.designsystem.component.TabTitle
 import io.github.esseckers.pursuitofwind.core.designsystem.component.contentEndInsets
@@ -49,7 +49,9 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The rider's profile as a form: onboarding's "About you" ([ProfileMode.SET_UP], with back and "Continue") or the
  * Profile tab ([ProfileMode.TAB], saved in place, with "Delete account" at its end and the dialog that confirms it).
- * Stateless; `ProfileRoute` connects it to its ViewModel.
+ * Stateless; `ProfileRoute` connects it to its ViewModel. The form's button stands under the form and over the
+ * keyboard, in reach wherever the form is scrolled to: "Continue" all through onboarding, "Save" in the tab once
+ * there is something to save ([saveOffered]).
  * [snackbarHostState] shows the tab's "Profile saved". With [alertsOffered] false the form leaves out the alerts about
  * new session windows: this device cannot check for them while the app is closed. Only with [deletionOffered] does
  * the tab have "Delete account" and show its dialog; a caller that says nothing offers neither.
@@ -117,98 +119,129 @@ private fun ProfileForm(
     onIntent: (ProfileIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val onEdit: (ProfileEdit) -> Unit = { onIntent(ProfileIntent.Edit(it)) }
-    Box(modifier = modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            modifier =
+    val save: (@Composable (Modifier) -> Unit)? =
+        if (saveOffered(state, mode)) ({ SaveArea(state, mode, onSave = { onIntent(ProfileIntent.Save) }, modifier = it) }) else null
+    BoxWithConstraints(modifier = modifier.fillMaxSize().imePadding()) {
+        // A window too short to give the button room of its own (a phone on its side with the keyboard up) keeps the
+        // button where it was, at the end of the form, and all of its height for the form.
+        val underForm = save.takeIf { maxHeight >= MIN_HEIGHT_FOR_BUTTON_UNDER_FORM }
+        Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .widthIn(max = Sizes.contentMaxWidth)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        // The button under the form keeps clear of the bottom of the window itself.
+                        .then(if (underForm != null) Modifier else Modifier.windowInsetsPadding(contentEndInsets()))
+                        .padding(Spacing.m)
+                        .testTag("profile.form"),
+                verticalArrangement = Arrangement.spacedBy(Spacing.l),
+            ) {
+                if (mode == ProfileMode.SET_UP) {
+                    Text(
+                        text = stringResource(Res.string.profile_setup_intro),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                ProfileFields(state, alertsOffered, onIntent)
+                if (underForm == null) save?.invoke(Modifier)
+                // The last thing in the tab, and not part of onboarding.
+                if (canDelete) {
+                    DeleteAccountButton(
+                        onClick = { onIntent(ProfileIntent.AskToDeleteAccount) },
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    )
+                }
+            }
+            underForm?.invoke(
                 Modifier
-                    .widthIn(max = Sizes.contentMaxWidth)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
                     .windowInsetsPadding(contentEndInsets())
-                    .padding(Spacing.m)
-                    .testTag("profile.form"),
-            verticalArrangement = Arrangement.spacedBy(Spacing.l),
-        ) {
-            if (mode == ProfileMode.SET_UP) {
-                Text(
-                    text = stringResource(Res.string.profile_setup_intro),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            AboutYouFields(form = state.form, version = state.formVersion, errors = state.errors, onEdit = onEdit)
-            LevelChoice(level = state.form.level, onEdit = onEdit)
-            KiteChoices(
-                kites = state.kites,
-                rentalKites = state.rentalKites,
-                onEdit = onEdit,
-                onSetRentalKites = { onIntent(ProfileIntent.SetRentalKites(it)) },
+                    .padding(start = Spacing.m, top = Spacing.s, end = Spacing.m, bottom = Spacing.m),
             )
-            UnitChoice(unit = state.form.unit, onEdit = onEdit)
-            LanguageChoice(language = state.language, onChoose = { onIntent(ProfileIntent.ChooseLanguage(it)) })
-            if (alertsOffered) {
-                AlertsChoice(
-                    alerts = state.alerts,
-                    onSet = { onIntent(ProfileIntent.SetAlerts(it)) },
-                    onOpenSettings = { onIntent(ProfileIntent.OpenNotificationSettings) },
-                )
-            }
-            MoreSettings(
-                form = state.form,
-                ridingFrom = state.ridingFrom,
-                ridingTo = state.ridingTo,
-                minSession = state.minSession,
-                maxDrive = state.maxDrive,
-                version = state.formVersion,
-                errors = state.errors,
-                onEdit = onEdit,
-            )
-            SaveArea(state = state, mode = mode, onSave = { onIntent(ProfileIntent.Save) })
-            // The last thing in the tab, below the save button, and not part of onboarding.
-            if (canDelete) {
-                DeleteAccountButton(
-                    onClick = { onIntent(ProfileIntent.AskToDeleteAccount) },
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
-            }
         }
     }
 }
 
+/** What the rider fills in, one section under the other. */
+@Composable
+private fun ProfileFields(
+    state: ProfileState,
+    alertsOffered: Boolean,
+    onIntent: (ProfileIntent) -> Unit,
+) {
+    val onEdit: (ProfileEdit) -> Unit = { onIntent(ProfileIntent.Edit(it)) }
+    AboutYouFields(form = state.form, version = state.formVersion, errors = state.errors, onEdit = onEdit)
+    LevelChoice(level = state.form.level, onEdit = onEdit)
+    KiteChoices(
+        kites = state.kites,
+        rentalKites = state.rentalKites,
+        onEdit = onEdit,
+        onSetRentalKites = { onIntent(ProfileIntent.SetRentalKites(it)) },
+    )
+    UnitChoice(unit = state.form.unit, onEdit = onEdit)
+    LanguageChoice(language = state.language, onChoose = { onIntent(ProfileIntent.ChooseLanguage(it)) })
+    if (alertsOffered) {
+        AlertsChoice(
+            alerts = state.alerts,
+            onSet = { onIntent(ProfileIntent.SetAlerts(it)) },
+            onOpenSettings = { onIntent(ProfileIntent.OpenNotificationSettings) },
+        )
+    }
+    MoreSettings(
+        form = state.form,
+        ridingFrom = state.ridingFrom,
+        ridingTo = state.ridingTo,
+        minSession = state.minSession,
+        maxDrive = state.maxDrive,
+        version = state.formVersion,
+        errors = state.errors,
+        onEdit = onEdit,
+    )
+}
+
+/**
+ * Whether the form's button is there. Onboarding always moves on. In the tab there is nothing to save until something
+ * changed, and a save that is running keeps its button to the end.
+ */
+private fun saveOffered(
+    state: ProfileState,
+    mode: ProfileMode,
+): Boolean = mode == ProfileMode.SET_UP || state.hasChanges || state.saving
+
+/**
+ * The form's button. Where the window has the room it stands under the form and not in it: the form ends above it, so
+ * no field is ever behind it, and the keyboard lifts the two together. What stopped the last try is said right above
+ * the button.
+ */
 @Composable
 private fun SaveArea(
     state: ProfileState,
     mode: ProfileMode,
     onSave: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         // The errors sit under their fields, which may be scrolled away from this button.
-        if (state.errors.isNotEmpty()) ErrorLine(text = stringResource(Res.string.profile_fix_fields), tag = "profile.fixFields")
-        state.saveError?.let {
-            ErrorLine(text = stringResource(it), tag = "profile.saveError")
-        }
-        PrimaryButton(
+        if (state.errors.isNotEmpty()) FloatingError(text = stringResource(Res.string.profile_fix_fields), tag = "profile.fixFields")
+        state.saveError?.let { FloatingError(text = stringResource(it), tag = "profile.saveError") }
+        FloatingPrimaryButton(
             text = stringResource(if (mode == ProfileMode.SET_UP) Res.string.action_continue else Res.string.action_save),
             onClick = onSave,
-            // In the tab, there is nothing to save until something changed; onboarding always moves on.
-            enabled = mode == ProfileMode.SET_UP || state.hasChanges,
             busy = state.saving,
             modifier = Modifier.testTag("profile.save"),
         )
     }
 }
 
-/** Why the button did not go through, announced when it appears. */
-@Composable
-private fun ErrorLine(
-    text: String,
-    tag: String,
-) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(tag),
-    )
-}
+/**
+ * The least height of the form's part of the window at which the button gets room of its own under the form: the
+ * button's block and a field or two above it. A small phone held upright with the keyboard up still has more.
+ */
+private val MIN_HEIGHT_FOR_BUTTON_UNDER_FORM = 200.dp

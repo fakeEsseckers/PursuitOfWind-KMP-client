@@ -169,7 +169,7 @@ class AccountDeletionNavigationTest {
             onNodeWithTag("profile.name").assert(hasText(""))
             onNodeWithTag("profile.name").performTextInput("Mira")
             onNodeWithTag("profile.weight").performTextInput("70")
-            onNodeWithTag("profile.save").performScrollTo().performClick()
+            onNodeWithTag("profile.save").performClick()
 
             showList("spots")
             waitFor("spots.toggle.nordstrand-bay")
@@ -234,7 +234,7 @@ class AccountDeletionNavigationTest {
             onNodeWithTag("tab.profile").performClick()
             waitFor("profile.form")
 
-            onNodeWithTag("profile.save").performScrollTo().assertIsDisplayed()
+            onNodeWithTag("profile.form").assertIsDisplayed()
             onNodeWithTag("profile.delete").assertDoesNotExist()
         }
 
