@@ -13,21 +13,21 @@ class ProblemDtoTest {
         val body =
             """
             {
-              "type": "/problems/seats-full",
-              "title": "No seats left",
-              "status": 409,
-              "code": "SEATS_FULL",
-              "detail": "Ride 7f3c has no free seats.",
-              "instance": "/v1/rides/7f3c/seats"
+              "type": "/problems/validation-failed",
+              "title": "Request is not valid",
+              "status": 422,
+              "code": "VALIDATION_FAILED",
+              "detail": "weightKg must be between 30 and 200.",
+              "instance": "/v1/me/profile"
             }
             """.trimIndent()
 
         val problem = json.decodeFromString<ProblemDto>(body)
 
-        assertEquals(409, problem.status)
-        assertEquals("SEATS_FULL", problem.code)
-        assertEquals("Ride 7f3c has no free seats.", problem.detail)
-        assertEquals("/v1/rides/7f3c/seats", problem.instance)
+        assertEquals(422, problem.status)
+        assertEquals("VALIDATION_FAILED", problem.code)
+        assertEquals("weightKg must be between 30 and 200.", problem.detail)
+        assertEquals("/v1/me/profile", problem.instance)
     }
 
     @Test

@@ -25,9 +25,6 @@ internal interface ProfileEditRepository {
     /** Whether the rider rents kites where they are; a choice of this device that applies at once. */
     val rentalKites: Flow<Boolean>
 
-    /** Whether the crew is switched on, which decides what deleting the account takes with it. */
-    val crewOn: Boolean
-
     /** Saves [profile] on the server and in the cache. Never throws, apart from cancellation. */
     suspend fun save(profile: Profile): Outcome<Profile>
 

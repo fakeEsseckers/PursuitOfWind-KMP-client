@@ -40,16 +40,13 @@ Allowed dependency direction: `contract` and `windengine` are independent leaves
    - `NotificationPermission` — whether notifications show, the system's dialog, the system's settings (`AndroidNotificationPermission` asks through `VisibleActivity`)
    - `BackgroundRefreshScheduler` — schedules the hourly check for new windows and says whether the device runs it (`available`). `WorkManagerRefreshScheduler` and `WindowAlertsWorker` in `:shared:app` `androidMain`; on iOS `IosBackgroundRefreshScheduler` on `BGTaskScheduler` (an app refresh task, best effort), with `IosLocalNotifier` and `IosNotificationPermission` on `UNUserNotificationCenter`, bound in `startPursuitOfWindIos` (`iosMain` `app/IosStart.kt`). Tests bind `RecordingLocalNotifier`, `RecordingNotificationPermission` and `RecordingBackgroundRefreshScheduler` (`RecordingNotifications.kt`)
    - `SecureTokenStore` — Keystore AES-GCM + DataStore on Android, Keychain on iOS
-   - `ShareLauncher` — the system share sheet for an invitation (`:shared:app` `core/platform`, bound in `startPursuitOfWind` and `startPursuitOfWindIos`)
+   - `ShareLauncher` — the system share sheet, not used by a screen yet (`:shared:app` `core/platform`, bound in `startPursuitOfWind` and `startPursuitOfWindIos`)
    - `LinkLauncher` — opens a web link outside the app, such as the route to a spot in Google Maps (`:shared:app` `core/platform`, bound in the same places; says whether anything opened it, which iOS cannot tell; `RecordingLinkLauncher` in tests)
    - `AppLocale` — the app's language for resources (`:shared:app` `app/language`, bound in the same places; `RecordingAppLocale` in tests)
-   - `TextClipboard` — copies text such as a spot's coordinates (`:shared:app` `core/platform`, bound in the same places; says whether the system showed what was copied, as Android 13+ does, so the app shows a snackbar only where it did not; `RecordingTextClipboard` in tests)
    - `SpotMap` — the map of spots (`:shared:app` `core/map`). `MapLibreSpotMap` draws it from common code and is bound in the same places; MapLibre's JVM artifact cannot run in JVM tests, so `testGraph` binds a `ScriptedSpotMap`
-
-   - `PushTokenSource` — the device's push token for the server (`:shared:app` `core/platform`). No push service is wired yet, so every platform binds `NoPushToken`; `PushTokenRegistrar` (`app`) sends a token to the server at start when there is one
 2. **expect/actual only for small factories**: Room database builder, Ktor engine, DataStore path, platform name. No `expect class` with logic.
 3. Never put Android or iOS types in `commonMain` signatures.
-4. iOS-specific Kotlin lives in `iosMain` and calls platform frameworks directly (today `platform.Security` for the Keychain, `platform.UIKit` for the share sheet and clipboard). Swift code in `iosApp` stays thin: the app entry hosting `MainViewController()`, an app delegate that calls `startPursuitOfWindIos()` at launch (the graph, the notification delegate and the background task's handler are Kotlin), and `.onOpenURL` handing a link to `openLink`.
+4. iOS-specific Kotlin lives in `iosMain` and calls platform frameworks directly (today `platform.Security` for the Keychain, `platform.UIKit` for the share sheet). Swift code in `iosApp` stays thin: the app entry hosting `MainViewController()`, an app delegate that calls `startPursuitOfWindIos()` at launch (the graph, the notification delegate and the background task's handler are Kotlin), and `.onOpenURL` handing a link to `openLink`.
 
 ## Package layout inside a module
 
@@ -70,15 +67,15 @@ io.github.esseckers.pursuitofwind/
   core/
     Extensions.kt           # CollectEffects, launchFinishing, Clock.ticks: helpers every screen uses
     mvi/                    # MviViewModel, Reducer
-    domain/                 # rules several features share (RideRulesMapper) and their *Entity types
+    domain/                 # rules several features share (DayDecisionsMapper, GeoMapper)
     refresh/                # a screen's refresh status and the notice above its content
     designsystem/           # theme/, component/, icon/
-    platform/               # platform UI services: ShareLauncher, TextClipboard, LinkLauncher
+    platform/               # platform UI services: ShareLauncher, LinkLauncher, notifications, location
     link/                   # links the app hands to other apps: routeLink (Google Maps), the forecast source's site, and what opens them
     map/                    # SpotMap and its MapLibre implementation
     ui/                     # formatting and labels shared by screens
     resources/              # generated Res (packageOfResClass)
-  feature/<screen>/         # welcome, today, spotdetail, profile, spots, spotpicker, spotmap, crew, rideoffer, alerts (no screen)
+  feature/<screen>/         # welcome, today, spotdetail, profile, spots, spotmap, alerts (no screen)
     domain/entity/          # the feature's domain types, named *Entity
     domain/mapper/          # pure rules over those types that one layer uses (`RefreshErrorMapper`, `TodayEvaluationMapper`), with tests
     domain/repository/      # the repository interface the feature needs

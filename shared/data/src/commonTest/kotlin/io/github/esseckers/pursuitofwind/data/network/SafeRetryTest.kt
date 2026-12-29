@@ -78,15 +78,16 @@ class SafeRetryTest {
                     },
                 )
 
-            val created = outcome { device.api.createCrew("Retried", key(1)) }
+            val created = outcome { device.api.createSpot(newSpot("Retried"), key(1)) }
 
             assertIs<Outcome.Success<*>>(created)
-            assertEquals(2, device.apiSends.count { it == "POST /v1/crews" })
+            assertEquals(2, device.apiSends.count { it == "POST /v1/spots" })
             assertEquals(
                 1,
                 device.api
-                    .myCrews()
-                    .items.size,
+                    .spots()
+                    .items
+                    .count { it.name == "Retried" },
             )
         }
 
@@ -102,7 +103,7 @@ class SafeRetryTest {
                 )
             device.session.tokens()
 
-            val result = outcome { device.api.myCrews() }
+            val result = outcome { device.api.spots() }
 
             assertEquals(AppError.Server(503), result.errorOrNull())
             assertEquals(1, device.authPaths.count { it == "/v1/auth/refresh" })
@@ -118,10 +119,10 @@ class SafeRetryTest {
             greedy.session.tokens()
 
             val politeStart = testTimeSource.markNow()
-            outcome { polite.api.myCrews() }
+            outcome { polite.api.spots() }
             val politeWait = politeStart.elapsedNow()
             val greedyStart = testTimeSource.markNow()
-            outcome { greedy.api.myCrews() }
+            outcome { greedy.api.spots() }
             val greedyWait = greedyStart.elapsedNow()
 
             assertEquals(9.seconds, politeWait)
@@ -143,7 +144,7 @@ class SafeRetryTest {
                 AppError.Unauthorized,
                 AppError.Rejected(403, "HTTP_403"),
                 AppError.Rejected(404, "HTTP_404"),
-                AppError.Conflict("HTTP_409"),
+                AppError.Rejected(409, "HTTP_409"),
                 AppError.Rejected(410, "HTTP_410"),
                 AppError.Rejected(422, "HTTP_422"),
                 AppError.Server(429),

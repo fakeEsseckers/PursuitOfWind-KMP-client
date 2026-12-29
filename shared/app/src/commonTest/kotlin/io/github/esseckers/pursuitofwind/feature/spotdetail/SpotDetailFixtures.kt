@@ -2,7 +2,6 @@ package io.github.esseckers.pursuitofwind.feature.spotdetail
 
 import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
-import io.github.esseckers.pursuitofwind.data.model.MySpot
 import io.github.esseckers.pursuitofwind.data.model.Profile
 import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
@@ -29,7 +28,9 @@ import kotlin.time.Instant
 
 val BERLIN: TimeZone = TimeZone.of("Europe/Berlin")
 val LONDON: TimeZone = TimeZone.of("Europe/London")
-val NORDSTRAND = SpotId("nordstrand-bay")
+
+/** The id the fake backend gives the first spot a rider adds. */
+val NORDSTRAND = SpotId("spt_0001")
 
 /** Berlin is on summer time (UTC+2) until Sunday 25 October 2026, 03:00, when clocks go back to 02:00. */
 val FRIDAY: LocalDate = LocalDate(2026, 10, 23)
@@ -45,25 +46,19 @@ fun at(
 
 /** The sample rider: 80 kg, intermediate, kites 7 / 9 / 12 m². */
 fun alex(unit: WindUnit = WindUnit.KNOTS): Profile =
-    Profile(displayName = "Alex", own = RiderProfile(80.0, SkillLevel.INTERMEDIATE, listOf(7.0, 9.0, 12.0)), windUnit = unit)
+    Profile(own = RiderProfile(80.0, SkillLevel.INTERMEDIATE, listOf(7.0, 9.0, 12.0)), windUnit = unit)
 
 /** Nordstrand Bay, two hours' drive away, rideable with wind from 180° to 300°. */
-fun nordstrand(): MySpot =
-    MySpot(
-        spot =
-            Spot(
-                NORDSTRAND,
-                "Nordstrand Bay",
-                GeoPoint(54.5, 8.8),
-                BERLIN,
-                listOf(Sector.of(180.0, 300.0)),
-                emptyList(),
-                Bearing(240.0),
-                "usr_andrei",
-                Instant.parse("2026-04-11T09:20:00Z"),
-            ),
+fun nordstrand(): Spot =
+    Spot(
+        id = NORDSTRAND,
+        name = "Nordstrand Bay",
+        location = GeoPoint(54.5, 8.8),
+        timeZone = BERLIN,
+        rideableSectors = listOf(Sector.of(180.0, 300.0)),
+        dangerSectors = emptyList(),
+        water = Bearing(240.0),
         drive = 2.hours,
-        favorite = true,
     )
 
 /** Saturday 00:00 to Tuesday 00:00 in Berlin: three days, one of them 25 hours long. */
@@ -107,15 +102,10 @@ fun saturdayOn(withGfs: Boolean = false): List<ForecastHour> =
         }
     }
 
-/**
- * Alex, Nordstrand Bay (followed, or only in the catalog when [spot] is null and [catalogSpot] is given) and [hours], all
- * fetched at [fetched].
- */
+/** Alex, [spot] (Nordstrand Bay; null when it is not one of the rider's) and [hours], all fetched at [fetched]. */
 internal fun snapshot(
     fetched: Instant = at(SATURDAY, 8) - 5.minutes,
     hours: List<ForecastHour> = saturdayOn(),
-    spot: MySpot? = nordstrand(),
+    spot: Spot? = nordstrand(),
     profile: Profile? = alex(),
-    catalogSpot: Spot? = spot?.spot,
-): SpotDetailSnapshotEntity =
-    SpotDetailSnapshotEntity(Cached(profile, fetched), Cached(spot, fetched), Cached(hours, fetched), Cached(catalogSpot, fetched))
+): SpotDetailSnapshotEntity = SpotDetailSnapshotEntity(Cached(profile, fetched), Cached(spot, fetched), Cached(hours, fetched))

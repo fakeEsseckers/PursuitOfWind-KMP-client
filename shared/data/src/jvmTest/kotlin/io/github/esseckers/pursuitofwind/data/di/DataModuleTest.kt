@@ -6,20 +6,21 @@ import io.github.esseckers.pursuitofwind.data.Environment
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.fake.THURSDAY_MORNING
 import io.github.esseckers.pursuitofwind.data.internal.network.RetryPolicy
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.model.Outcome
 import io.github.esseckers.pursuitofwind.data.network.fakeServer
 import io.github.esseckers.pursuitofwind.data.network.forwardingEngine
 import io.github.esseckers.pursuitofwind.data.repository.AccountRepository
-import io.github.esseckers.pursuitofwind.data.repository.CrewRepository
 import io.github.esseckers.pursuitofwind.data.repository.ForecastRepository
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
-import io.github.esseckers.pursuitofwind.data.repository.RideRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
+import io.github.esseckers.pursuitofwind.engine.model.Bearing
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.http.encodedPath
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.TimeZone
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -27,6 +28,7 @@ import org.koin.test.verify.verify
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.time.Duration.Companion.minutes
 
 class DataModuleTest {
     /**
@@ -69,11 +71,11 @@ class DataModuleTest {
             try {
                 val signedIn = koin.get<AccountRepository>().signIn()
                 assertIs<Outcome.Success<*>>(signedIn, signedIn.toString())
-                val catalog = koin.get<SpotRepository>().refreshCatalog()
-                assertIs<Outcome.Success<*>>(catalog, catalog.toString())
+                val spots = koin.get<SpotRepository>().refresh()
+                assertIs<Outcome.Success<*>>(spots, spots.toString())
 
                 assertEquals(
-                    listOf("https://api.example.test/v1/auth/anonymous", "https://api.example.test/v1/spots/catalog"),
+                    listOf("https://api.example.test/v1/auth/anonymous", "https://api.example.test/v1/spots"),
                     asked.distinct(),
                 )
             } finally {
@@ -90,18 +92,17 @@ class DataModuleTest {
                     ProfileRepository::class,
                     SpotRepository::class,
                     ForecastRepository::class,
-                    RideRepository::class,
                 ).forEach { koin.get<Any>(it) }
-                val crews = koin.get<CrewRepository>()
+                val spots = koin.get<SpotRepository>()
 
                 val user = koin.get<AccountRepository>().signIn()
-                val joined = crews.join("WIND-4KQ7")
+                val added = spots.add("Salt Lagoon", GeoPoint(53.0712, 8.2156), Bearing(270.0), 60.minutes, TimeZone.of("Europe/Berlin"))
 
                 assertEquals(Outcome.Success("usr_0001"), user)
-                assertIs<Outcome.Success<*>>(joined)
+                assertIs<Outcome.Success<*>>(added)
                 assertEquals(
-                    listOf("Weekend Crew"),
-                    crews.crews
+                    listOf("Salt Lagoon"),
+                    spots.spots
                         .first()
                         .value
                         .map { it.name },

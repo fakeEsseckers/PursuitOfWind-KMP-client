@@ -1,7 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spotmap.presentation.view
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -96,8 +95,8 @@ class SpotMapScreenTest {
         runComposeUiTest {
             show(SpotMapPreviewData.browsing)
 
-            onNode(isHeading() and hasText("Spots on the map")).assertIsDisplayed()
-            val hint = "Long-press the beach where you launch to add a spot, or tap a spot to add it to yours."
+            onNode(isHeading() and hasText("Add a spot")).assertIsDisplayed()
+            val hint = "Long-press the beach where you launch to add a spot."
             onNodeWithTag("spotmap.hint").assert(hasAnyDescendant(hasText(hint)))
             assertEquals(SpotMapPreviewData.browsing.map, map.shown)
         }
@@ -197,25 +196,13 @@ class SpotMapScreenTest {
         }
 
     @Test
-    fun `someone else's spot can be followed but not changed`() =
+    fun `a map opened on a spot says what it shows and a spot on it can be changed`() =
         runComposeUiTest {
-            show(SpotMapPreviewData.selected)
+            show(SpotMapPreviewData.showing)
 
-            onNode(isHeading() and hasText("Salt Lagoon")).assertIsDisplayed()
-            onNodeWithTag("spotmap.edit").assertDoesNotExist()
-            onNodeWithTag("spotmap.follow").performScrollTo().assert(hasText("Add to my spots")).performClick()
-
-            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.Follow), intents)
-        }
-
-    @Test
-    fun `the rider's own spot, already followed, can be changed`() =
-        runComposeUiTest {
-            show(SpotMapPreviewData.selectedMine)
-
-            onNodeWithTag("spotmap.panel").assert(hasAnyDescendant(hasText("In your spots")))
-            onNodeWithTag("spotmap.follow").assertDoesNotExist()
-            onNodeWithTag("spotmap.edit").performClick()
+            onNode(isHeading() and hasText("Spots on the map")).assertIsDisplayed()
+            onNodeWithTag("spotmap.panel").assert(hasAnyDescendant(isHeading() and hasText("Salt Lagoon")))
+            onNodeWithTag("spotmap.edit").assert(hasText("Change")).performClick()
 
             assertEquals(listOf<SpotMapIntent>(SpotMapIntent.EditSelected), intents)
         }
@@ -291,7 +278,7 @@ class SpotMapScreenTest {
             Locale.setDefault(Locale.forLanguageTag("ru"))
             show(SpotMapPreviewData.placed)
 
-            onNode(isHeading() and hasText("Споты на карте")).assertIsDisplayed()
+            onNode(isHeading() and hasText("Добавить спот")).assertIsDisplayed()
             onNodeWithTag("spotmap.water").assert(hasAnyDescendant(hasText("Вода на западе")))
         }
 

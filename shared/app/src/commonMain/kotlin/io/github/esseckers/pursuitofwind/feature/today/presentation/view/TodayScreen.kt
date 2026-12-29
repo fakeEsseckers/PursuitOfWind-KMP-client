@@ -41,20 +41,17 @@ import io.github.esseckers.pursuitofwind.core.designsystem.component.ActionButto
 import io.github.esseckers.pursuitofwind.core.designsystem.component.AppSnackbarHost
 import io.github.esseckers.pursuitofwind.core.designsystem.component.Disclaimer
 import io.github.esseckers.pursuitofwind.core.designsystem.component.MessageState
-import io.github.esseckers.pursuitofwind.core.designsystem.component.RefreshActionButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.RefreshNoticeBanner
 import io.github.esseckers.pursuitofwind.core.designsystem.component.Skeleton
-import io.github.esseckers.pursuitofwind.core.designsystem.component.StatusBanner
 import io.github.esseckers.pursuitofwind.core.designsystem.component.screenInsets
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
 import io.github.esseckers.pursuitofwind.core.resources.Res
-import io.github.esseckers.pursuitofwind.core.resources.action_pick_spots
+import io.github.esseckers.pursuitofwind.core.resources.action_add_spot
 import io.github.esseckers.pursuitofwind.core.resources.action_refresh
 import io.github.esseckers.pursuitofwind.core.resources.action_retry
 import io.github.esseckers.pursuitofwind.core.resources.action_set_up_profile
-import io.github.esseckers.pursuitofwind.core.resources.banner_crew_failed
 import io.github.esseckers.pursuitofwind.core.resources.banner_offline
 import io.github.esseckers.pursuitofwind.core.resources.banner_refresh_failed
 import io.github.esseckers.pursuitofwind.core.resources.empty_profile_body
@@ -183,15 +180,12 @@ private fun ReadyDays(
                     refreshing = state.isRefreshing,
                 )
             }
-        } else if (state.crewFailed) {
-            item(key = "notice", span = FullWidth) { CrewFailedBanner(state.isRefreshing, onRefresh, Modifier.readableWidth()) }
         }
         // String keys: Android saves lazy-list keys in a Bundle, which cannot hold a LocalDate.
         items(days, key = { it.date.toString() }) { day ->
             DayCard(
                 day = day,
                 onOpenSpot = { spotId -> onIntent(TodayIntent.OpenSpot(spotId, day.date)) },
-                onOfferRide = { offer -> onIntent(TodayIntent.OfferRide(offer)) },
                 onOpenRoute = { destination -> onIntent(TodayIntent.OpenRoute(destination)) },
                 modifier = Modifier.semantics { customActions = refreshAction },
             )
@@ -203,28 +197,6 @@ private fun ReadyDays(
             )
         }
     }
-}
-
-/** The forecast is current, but the crew's rides could not be updated. */
-@Composable
-private fun CrewFailedBanner(
-    refreshing: Boolean,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    StatusBanner(
-        icon = AppIcons.CloudOff,
-        text = stringResource(Res.string.banner_crew_failed),
-        modifier = modifier.testTag("today.notice"),
-        action = {
-            RefreshActionButton(
-                text = stringResource(Res.string.action_retry),
-                refreshing = refreshing,
-                onClick = onRetry,
-                modifier = Modifier.testTag("today.retry"),
-            )
-        },
-    )
 }
 
 @Composable
@@ -264,16 +236,16 @@ private fun EmptyContent(
                 )
             }
 
-            Missing.FAVORITE_SPOTS -> {
+            Missing.SPOTS -> {
                 MessageState(
                     icon = AppIcons.Pin,
                     title = stringResource(Res.string.empty_spots_title),
                     body = stringResource(Res.string.empty_spots_body),
                     action = {
                         ActionButton(
-                            text = stringResource(Res.string.action_pick_spots),
-                            onClick = { onIntent(TodayIntent.PickSpots) },
-                            modifier = Modifier.testTag("today.pickSpots"),
+                            text = stringResource(Res.string.action_add_spot),
+                            onClick = { onIntent(TodayIntent.AddSpot) },
+                            modifier = Modifier.testTag("today.addSpot"),
                         )
                     },
                 )

@@ -2,7 +2,6 @@ package io.github.esseckers.pursuitofwind.data.repository
 
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import io.github.esseckers.pursuitofwind.data.model.RideStatus
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
 import io.github.esseckers.pursuitofwind.engine.model.RidingHours
 import io.github.esseckers.pursuitofwind.engine.model.SkillLevel
@@ -14,27 +13,6 @@ import kotlin.test.assertNotNull
 
 /** A cache written by another version of the app still reads: a newer one after a downgrade, an older one after an update. */
 class UnknownCachedValueTest {
-    @Test
-    fun `a cached ride with a status this version does not know shows as cancelled`() =
-        runTest {
-            world {
-                val alex = device()
-                alex.crews.join("WIND-4KQ7").value()
-                alex.crews.sync("crw_weekend").value()
-                val cached = alex.database.rides().ride("rid_7f3c")!!
-                alex.database.rides().upsert(listOf(cached.copy(status = "POSTPONED")))
-
-                val ride =
-                    alex.rides
-                        .rides("crw_weekend")
-                        .first()
-                        .value
-                        .single { it.id == "rid_7f3c" }
-
-                assertEquals(RideStatus.CANCELLED, ride.status)
-            }
-        }
-
     @Test
     fun `a cached profile with a level and a wind unit this version does not know reads as a beginner in knots`() =
         runTest {
@@ -65,7 +43,7 @@ class UnknownCachedValueTest {
             world {
                 val alex = device()
                 alex.profiles.save(ALEX).value()
-                alex.settingsFile.edit { it[PROFILE] = "{\"displayName\":" }
+                alex.settingsFile.edit { it[PROFILE] = "{\"weightKg\":" }
 
                 assertEquals(
                     null,
@@ -76,11 +54,12 @@ class UnknownCachedValueTest {
 
                 alex.profiles.refresh().value()
                 assertEquals(
-                    ALEX.displayName,
+                    ALEX.own.weightKg,
                     alex.profiles.profile
                         .first()
                         .value
-                        ?.displayName,
+                        ?.own
+                        ?.weightKg,
                 )
             }
         }
@@ -99,6 +78,23 @@ class UnknownCachedValueTest {
 
                 assertNotNull(profile.updatedAt)
                 assertEquals(RidingHours.DEFAULT, profile.value?.rider?.ridingHours)
+            }
+        }
+
+    @Test
+    fun `a profile cached with the name that earlier versions kept still reads`() =
+        runTest {
+            world {
+                val alex = device()
+                alex.profiles.save(ALEX).value()
+                alex.settingsFile.edit { stored ->
+                    stored[PROFILE] = stored[PROFILE]!!.replaceFirst("{", "{\"displayName\":\"Alex\",")
+                }
+
+                val profile = alex.profiles.profile.first()
+
+                assertNotNull(profile.updatedAt)
+                assertEquals(ALEX, profile.value)
             }
         }
 
@@ -122,7 +118,7 @@ class UnknownCachedValueTest {
 
                 assertNotNull(profile.updatedAt)
                 assertEquals(RidingHours.DEFAULT, profile.value?.rider?.ridingHours)
-                assertEquals(ALEX.displayName, profile.value?.displayName)
+                assertEquals(ALEX.own.weightKg, profile.value?.own?.weightKg)
             }
         }
 

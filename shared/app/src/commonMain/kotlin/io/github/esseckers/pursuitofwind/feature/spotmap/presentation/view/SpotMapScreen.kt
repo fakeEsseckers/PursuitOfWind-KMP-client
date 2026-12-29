@@ -44,6 +44,7 @@ import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
 import io.github.esseckers.pursuitofwind.core.map.rememberMapZoom
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.resources.Res
+import io.github.esseckers.pursuitofwind.core.resources.action_add_spot
 import io.github.esseckers.pursuitofwind.core.resources.action_back
 import io.github.esseckers.pursuitofwind.core.resources.banner_spots_failed
 import io.github.esseckers.pursuitofwind.core.resources.banner_spots_offline
@@ -72,12 +73,17 @@ internal fun SpotMapScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val editing = state.inputs.editing != null
+    val title =
+        when {
+            state.inputs.editing != null -> Res.string.spot_map_title_edit
+            state.inputs.showing != null -> Res.string.spot_map_title
+            else -> Res.string.action_add_spot
+        }
     Scaffold(
         modifier = modifier,
         topBar = {
             ScreenTopBar(
-                title = stringResource(if (editing) Res.string.spot_map_title_edit else Res.string.spot_map_title),
+                title = stringResource(title),
                 backLabel = stringResource(Res.string.action_back),
                 onBack = onBack,
             )

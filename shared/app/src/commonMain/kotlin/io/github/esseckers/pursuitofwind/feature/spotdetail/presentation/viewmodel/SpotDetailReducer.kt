@@ -1,8 +1,9 @@
 package io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.viewmodel
 
 import io.github.esseckers.pursuitofwind.core.mvi.Reducer
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
+import io.github.esseckers.pursuitofwind.feature.spotdetail.domain.entity.SpotDetailSnapshotEntity
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.mapper.SpotDetailStateMapper
-import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailInputs
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState.Content
 
@@ -15,6 +16,8 @@ import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.S
  * that answer up to date with the data and the time.
  */
 internal class SpotDetailReducer : Reducer<SpotDetailState, SpotDetailResult> {
+    private val SpotDetailSnapshotEntity.place: GeoPoint? get() = spot.value?.location
+
     override fun reduce(
         state: SpotDetailState,
         result: SpotDetailResult,
@@ -23,31 +26,25 @@ internal class SpotDetailReducer : Reducer<SpotDetailState, SpotDetailResult> {
         val computed =
             when (result) {
                 is SpotDetailResult.DataChanged -> {
-                    map(inputs.copy(snapshot = result.snapshot))
+                    SpotDetailStateMapper.map(inputs.copy(snapshot = result.snapshot, place = inputs.place ?: result.snapshot.place))
                 }
 
                 is SpotDetailResult.ClockTicked -> {
-                    map(inputs.copy(now = result.now))
+                    SpotDetailStateMapper.map(inputs.copy(now = result.now))
                 }
 
                 is SpotDetailResult.RefreshStarted -> {
-                    map(inputs.copy(refresh = inputs.refresh.started(at = result.at)))
+                    SpotDetailStateMapper.map(
+                        inputs.copy(refresh = inputs.refresh.started(at = result.at), place = result.place ?: inputs.place),
+                    )
                 }
 
                 is SpotDetailResult.RefreshFinished -> {
-                    map(inputs.copy(refresh = inputs.refresh.finished(result.error)))
+                    SpotDetailStateMapper.map(inputs.copy(refresh = inputs.refresh.finished(result.error)))
                 }
 
                 is SpotDetailResult.BaseMapLoaded -> {
-                    map(inputs.copy(baseMapFailed = !result.loaded))
-                }
-
-                SpotDetailResult.AddStarted -> {
-                    map(inputs.copy(adding = true, addError = null))
-                }
-
-                is SpotDetailResult.AddFinished -> {
-                    map(inputs.copy(adding = false, added = result.error == null, addError = result.error))
+                    SpotDetailStateMapper.map(inputs.copy(baseMapFailed = !result.loaded))
                 }
 
                 // A tap on an hour: the forecast is the same, so only the hour shown is worked out.
@@ -56,12 +53,6 @@ internal class SpotDetailReducer : Reducer<SpotDetailState, SpotDetailResult> {
                 }
             }
         return computed.copy(content = keepUnchanged(state.content, computed.content))
-    }
-
-    /** Once the cache shows the spot as followed, "added" has done its job: unfollowing it later offers the button again. */
-    private fun map(inputs: SpotDetailInputs): SpotDetailState {
-        val caughtUp = inputs.added && inputs.snapshot?.spot?.value != null
-        return SpotDetailStateMapper.map(if (caughtUp) inputs.copy(added = false) else inputs)
     }
 
     private fun keepUnchanged(

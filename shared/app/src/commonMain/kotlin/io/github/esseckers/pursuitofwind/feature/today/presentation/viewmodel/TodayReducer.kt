@@ -28,11 +28,11 @@ internal class TodayReducer(
                 }
 
                 is TodayResult.RefreshStarted -> {
-                    inputs.copy(refresh = inputs.refresh.started(at = result.at), refreshedFavorites = result.favorites)
+                    inputs.copy(refresh = inputs.refresh.started(at = result.at), refreshedSpots = result.spots)
                 }
 
                 is TodayResult.RefreshFinished -> {
-                    inputs.copy(refresh = inputs.refresh.finished(result.result.forecastError), crewError = result.result.crewError)
+                    inputs.copy(refresh = inputs.refresh.finished(result.result.error))
                 }
             }
         val computed = TodayStateMapper.map(next, riderZone)

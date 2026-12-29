@@ -4,7 +4,6 @@ import io.github.esseckers.pursuitofwind.contract.ForecastHourDto
 import io.github.esseckers.pursuitofwind.contract.ModelWindDto
 import io.github.esseckers.pursuitofwind.contract.ThunderRiskDto
 import io.github.esseckers.pursuitofwind.data.fake.ForecastProfile
-import io.github.esseckers.pursuitofwind.data.fake.SeedSpot
 import io.github.esseckers.pursuitofwind.engine.model.WindSpeed
 import kotlin.math.PI
 import kotlin.math.abs
@@ -65,7 +64,7 @@ internal object ForecastGenerator {
     private const val HASH_MULTIPLIER = 31L
 
     fun hours(
-        spot: SeedSpot,
+        spot: RiderSpot,
         from: Instant,
         count: Int,
         seed: Long,
@@ -77,12 +76,12 @@ internal object ForecastGenerator {
     }
 
     private fun hour(
-        spot: SeedSpot,
+        spot: RiderSpot,
         hourIndex: Long,
         noise: Noise,
         run: ModelRun,
     ): ForecastHourDto {
-        val profile = spot.forecast
+        val profile = spot.weather
         val start = Instant.fromEpochSeconds(hourIndex * SECONDS_PER_HOUR)
         val phase = noise.phase(profile.swingPeriodHours)
         val swing = sin(2 * PI * (hourIndex + phase) / profile.swingPeriodHours)

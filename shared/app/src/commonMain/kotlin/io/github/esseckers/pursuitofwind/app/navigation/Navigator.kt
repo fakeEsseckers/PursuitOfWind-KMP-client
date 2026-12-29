@@ -1,21 +1,31 @@
 package io.github.esseckers.pursuitofwind.app.navigation
 
 import androidx.navigation3.runtime.NavKey
-import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.link.AppLink
+import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.Profile
+import io.github.esseckers.pursuitofwind.data.model.Spot
 
 /**
  * Moves through the [backStack]. Screens never touch it: each one gets lambdas such as `onOpenSpot` and `onBack`, which
  * call this. A destination that is already on top is not opened twice, so a double tap opens one screen.
  *
  * There is one back stack. Today is its root once the rider is set up, and every other tab sits on top of Today, so
- * back from a tab returns to Today and back from Today leaves the app. [features] says which tabs and links exist.
+ * back from a tab returns to Today and back from Today leaves the app.
  */
 internal class Navigator(
     private val backStack: MutableList<NavKey>,
-    private val features: AppFeatures = AppFeatures(),
 ) {
+    /**
+     * Whether the map to add a spot is the last step of onboarding, which the rider goes on from, and not a visit from a
+     * tab: nothing is under it, or what onboarding puts there.
+     */
+    val mapEndsSetup: Boolean
+        get() {
+            val below = backStack.getOrNull(backStack.indexOfLast { it is Destination.SpotMap } - 1)
+            return below == null || below == Destination.Welcome || below == Destination.SetUpProfile
+        }
+
     fun open(destination: Destination) {
         if (backStack.lastOrNull() != destination) backStack.add(destination)
     }
@@ -41,41 +51,27 @@ internal class Navigator(
 
     /**
      * Leaves [from] if it is still the top screen. A screen's own back button calls this: a second tap while the screen
-     * animates out would otherwise close the screen below as well.
+     * animates out would otherwise close the screen below as well. So does the Spots list for the forecast beside it of a
+     * spot the rider removed.
      */
     fun back(from: NavKey) {
         if (backStack.lastOrNull() == from) back()
     }
 
-    /**
-     * Shows the tab [tab]: Today alone, or [tab] on top of Today. Screens opened on top of the old tab close. A tab that
-     * is switched off is not shown.
-     */
+    /** Shows the tab [tab]: Today alone, or [tab] on top of Today. Screens opened on top of the old tab close. */
     fun selectTab(tab: AppTab) {
-        if (tab !in features.tabs()) return
         show(if (tab == AppTab.TODAY) listOf(Destination.Today) else listOf(Destination.Today, tab.destination))
     }
 
     /**
-     * Opens what [link] asks for, for a rider who is set up: the Crew tab for an invitation, where the join dialog
-     * takes its code, or a spot's forecast on top of Today. Whatever was open on top of Today closes, as with a tab.
-     * While the crew is switched off an invitation opens nothing.
-     *
-     * Returns true when nothing more waits for [link] and it can be marked as opened: a spot, or an invitation that is
-     * dropped. An invitation that opened the Crew tab stays until the tab takes its code.
+     * Opens what [link] asks for, for a rider who is set up: a spot's forecast on top of Today. Whatever was open on top
+     * of Today closes, as with a tab.
      */
-    fun open(link: AppLink): Boolean =
+    fun open(link: AppLink) {
         when (link) {
-            is AppLink.Invite -> {
-                if (features.crew) selectTab(AppTab.CREW)
-                !features.crew
-            }
-
-            is AppLink.Spot -> {
-                show(listOf(Destination.Today, Destination.SpotDetail(link.spotId, link.date)))
-                true
-            }
+            is AppLink.Spot -> show(listOf(Destination.Today, Destination.SpotDetail(link.spotId, link.date)))
         }
+    }
 
     /** Ends onboarding: Today becomes the only screen. */
     fun finishSetup() {
@@ -91,13 +87,12 @@ internal class Navigator(
     }
 
     /**
-     * Leaves the spot picker: back to where it was opened, or on to Today at the end of onboarding. Does nothing once the
-     * picker is gone, so a second "Done" during the exit animation cannot also close the screen below.
+     * Leaves [map] once its work is done: back to where it was opened, or on to Today at the end of onboarding. Does
+     * nothing when it is no longer on top, so finishing twice cannot also close the screen below.
      */
-    fun finishPicking() {
-        if (backStack.lastOrNull() != Destination.PickSpots) return
-        val below = backStack.getOrNull(backStack.lastIndex - 1)
-        if (below == null || below == Destination.Welcome || below == Destination.SetUpProfile) finishSetup() else back()
+    fun finishMap(map: Destination.SpotMap) {
+        if (backStack.lastOrNull() != map) return
+        if (mapEndsSetup) finishSetup() else back()
     }
 
     /**
@@ -113,16 +108,16 @@ internal class Navigator(
 }
 
 /**
- * Where the app starts on a fresh launch: Welcome for a rider without a profile; the spot picker, as the last step of
- * onboarding, for a rider with a profile who follows no spot yet (there is no way on without a spot); Today for everyone
- * else. [followsSpots] is whether the cached list of followed spots is not empty.
+ * Where the app starts on a fresh launch: Welcome for a rider without a profile; the map, to add the first spot as the
+ * last step of onboarding, for a rider with a profile and no spot; Today for everyone else. [spots] is the cached list: one
+ * that was never fetched says nothing about the rider's spots, so Today fetches it and asks for a spot if there is none.
  */
 internal fun startDestination(
     profile: Profile?,
-    followsSpots: Boolean,
+    spots: Cached<List<Spot>>,
 ): Destination =
     when {
         profile == null -> Destination.Welcome
-        !followsSpots -> Destination.PickSpots
+        spots.value.isEmpty() && spots.updatedAt != null -> Destination.SpotMap()
         else -> Destination.Today
     }

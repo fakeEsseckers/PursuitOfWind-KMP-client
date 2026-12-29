@@ -23,11 +23,6 @@ internal sealed interface TodayEffect {
     /** Navigate to the profile. */
     data object OpenProfile : TodayEffect
 
-    /** Navigate to the spot picker. */
-    data object PickSpots : TodayEffect
-
-    /** Navigate to the form that offers [offer] to the crew. */
-    data class OfferRide(
-        val offer: RideOfferUi,
-    ) : TodayEffect
+    /** Navigate to the map to add a spot. */
+    data object AddSpot : TodayEffect
 }

@@ -1,6 +1,6 @@
 # 0019. Deleting an account
 
-- Status: Accepted for the client and the contract; the crew rules (see Decision) are a draft made during the work. The owner put that decision off while the crew is hidden: they are thought through again when the crew feature returns
+- Status: Accepted; the rules about crews and about catalog spots that stay are superseded by [0022](0022-own-spots-only.md)
 - Date: 2026-12-13
 
 ## Context
@@ -47,3 +47,7 @@ The operation touches three places that must agree: the contract (`api/openapi.y
 - Known limit: a request of another screen that is in flight while the account is deleted gets `401`, and the session signs in again, which makes a new, empty user on the server a moment before the device forgets; a change in flight is repeated for that user. The window is narrow. Not signing in again while a deletion runs would close it; not built.
 - Not verified here: `./scripts/check.sh` passed on Linux, and the Kotlin/Native compile of the iOS sources passed. Nothing ran on a phone, an emulator or a simulator, and nothing iOS was linked or run. The Google Play web link for deleting an account is a matter for the store release.
 - Revisit when: the crew feature returns or the server implements the operation, whichever is first (decide the crew rules), a moderation path for catalog spots exists, or the app gets a sign-in that carries an account between phones.
+
+## Update: everything goes (2026-12-29)
+
+Crews and the shared catalog are gone ([ADR 0022](0022-own-spots-only.md)), and with them the two hard parts of this record: there is no crew to leave, and the spots a rider added are erased with the rest, because nobody else has them. `DELETE /v1/me` removes the profile, the spots, the sessions, the stored idempotency records and the link to the installation. `MEMBER_LEFT` never reached a released contract. What the server has to do shrinks to that list in one transaction. The order in which the device forgets, the behaviour of a repeated call, the screen and the switch (`AppFeatures.accountDeletion`, off until the server has its half) stay as they are.

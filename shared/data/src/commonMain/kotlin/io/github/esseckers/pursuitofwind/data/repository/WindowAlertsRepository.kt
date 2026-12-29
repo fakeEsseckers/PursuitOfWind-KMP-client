@@ -4,6 +4,7 @@ import io.github.esseckers.pursuitofwind.data.internal.local.LocalSettings
 import io.github.esseckers.pursuitofwind.data.internal.network.outcome
 import io.github.esseckers.pursuitofwind.data.model.NotifiedWindow
 import io.github.esseckers.pursuitofwind.data.model.Outcome
+import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -24,4 +25,10 @@ public class WindowAlertsRepository internal constructor(
 
     /** Replaces the announced windows with [windows]; the caller drops the ones that are over. */
     public suspend fun saveNotified(windows: List<NotifiedWindow>): Outcome<Unit> = outcome { settings.saveNotifiedWindows(windows) }
+
+    /** The windows announced at the spot [from] count as announced at [to]: the same spot, added again under a new id. */
+    public suspend fun moveNotified(
+        from: SpotId,
+        to: SpotId,
+    ): Outcome<Unit> = outcome { settings.moveNotifiedWindows(from, to) }
 }

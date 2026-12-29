@@ -51,7 +51,7 @@ internal suspend fun centerOnRider(
 
 /**
  * The thin shell over [centerOnRider] for a [MapState]: while [centering], the camera goes to the rider's position,
- * no further out than it was ([MapCameraUi.MY_POSITION_ZOOM]), and [onCentered] hears the outcome once. The screen
+ * no further out than it was ([MapCameraUi.atRider]), and [onCentered] hears the outcome once. The screen
  * clears [centering] when it hears back, so a request is answered once however often the map is composed again.
  */
 @Composable
@@ -94,8 +94,7 @@ internal fun CenterOnRider(
             byRider = byRider,
             moveTo = { position ->
                 state.awaitViewport()
-                val zoom = maxOf(state.cameraPosition.zoom, MapCameraUi.MY_POSITION_ZOOM)
-                state.animateCamera(CameraUpdate(center = position, zoom = zoom))
+                state.animateCamera(CameraUpdate(center = position, zoom = MapCameraUi.atRider(state.cameraPosition.zoom)))
             },
             report = { found -> report(found) },
         )

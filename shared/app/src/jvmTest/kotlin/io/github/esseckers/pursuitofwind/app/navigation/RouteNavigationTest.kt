@@ -21,26 +21,24 @@ import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTh
 import io.github.esseckers.pursuitofwind.core.platform.LinkLauncher
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
-import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
-import io.github.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.alex
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
 import io.github.esseckers.pursuitofwind.testing.RecordingLinkLauncher
+import io.github.esseckers.pursuitofwind.testing.addSpot
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.testGraph
+import io.github.esseckers.pursuitofwind.testing.useMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.value
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.setMain
 import org.koin.compose.KoinIsolatedContext
 import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Duration.Companion.hours
 
 /**
  * The links the app hands to other apps, with the app's real screens on the real data layer. "Route": a press on a GO day
@@ -59,11 +57,8 @@ class RouteNavigationTest {
                     .get<ProfileRepository>()
                     .save(alex())
                     .value()
-                graph.koin
-                    .get<SpotRepository>()
-                    .follow(NORDSTRAND, 2.hours, favorite = true)
-                    .value()
             }
+            graph.addSpot()
         }
     private val viewModels = ViewModelStore()
     private val owner =
@@ -75,7 +70,7 @@ class RouteNavigationTest {
 
     @BeforeTest
     fun english() {
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        useMainDispatcher(Dispatchers.Unconfined)
         Locale.setDefault(Locale.ENGLISH)
     }
 
@@ -172,7 +167,7 @@ class RouteNavigationTest {
         /** Room, DataStore and the HTTP engine run on real threads here; leave room for a cold JVM on CI. */
         const val TIMEOUT_MS = 10_000L
 
-        /** The route to Nordstrand Bay, as the fake backend places it: its coordinates and nothing else. */
+        /** The route to Nordstrand Bay: its coordinates and nothing else. */
         const val NORDSTRAND_ROUTE = "https://www.google.com/maps/dir/?api=1&destination=54.4936%2C8.8131"
 
         /** Where the credit under a forecast leads. */

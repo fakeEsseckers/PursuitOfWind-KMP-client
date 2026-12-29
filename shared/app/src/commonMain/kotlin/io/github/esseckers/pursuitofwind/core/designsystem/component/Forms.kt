@@ -5,16 +5,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,8 +26,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
@@ -168,5 +173,50 @@ internal fun PrimaryButton(
             }
             Text(text = text, style = MaterialTheme.typography.labelLarge)
         }
+    }
+}
+
+/**
+ * The main action of a screen where it has to be in reach wherever the content is scrolled to: it floats over the
+ * content, or stands under it. While [busy] it shows progress, says it is not available and ignores taps.
+ */
+@Composable
+internal fun FloatingPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    busy: Boolean = false,
+) {
+    ExtendedFloatingActionButton(
+        onClick = { if (!busy) onClick() },
+        modifier = modifier.semantics { if (busy) disabled() },
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+            if (busy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(Sizes.iconSmall),
+                    color = LocalContentColor.current,
+                    strokeWidth = Sizes.progressStroke,
+                )
+            }
+            Text(text = text, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** Why the [FloatingPrimaryButton] under it did not go through, announced when it appears. [tag] is the test tag of its text. */
+@Composable
+internal fun FloatingError(
+    text: String,
+    tag: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(modifier = modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            modifier = Modifier.padding(Spacing.m).semantics { liveRegion = LiveRegionMode.Polite }.testTag(tag),
+        )
     }
 }

@@ -17,7 +17,7 @@ import org.jetbrains.compose.resources.StringResource
  * @property errors what to fix, shown once the rider has tried to save.
  * @property validProfile the form as a profile, ready to save; null while a field needs fixing.
  * @property hasChanges whether the form differs from the saved profile (always true before there is one).
- * @property saveError why the last save failed; cleared when the next one starts.
+ * @property saveError why the last save failed; cleared when the rider edits the form or the next save starts.
  * @property language the app's language; it is not part of the draft and applies as soon as it is picked.
  * @property alerts whether the app tells the rider about new session windows; not part of the draft either.
  * @property rentalKites the rider rents kites where they are: the size chips give way to a line, and the rider's own
@@ -61,14 +61,11 @@ internal data class AlertsUi(
 /**
  * The dialog "Delete account?".
  *
- * @property mentionsCrew the dialog also says the rider leaves their crews and the rides offered are cancelled; true
- *   while the crew is switched on.
  * @property deleting the request is on its way: the buttons give way to progress and the dialog cannot be dismissed.
  *   It stays so once the server confirmed, until the app leaves the screen.
  * @property failed the last attempt failed; the dialog says so and offers the buttons again.
  */
 internal data class AccountDeletionUi(
-    val mentionsCrew: Boolean,
     val deleting: Boolean = false,
     val failed: Boolean = false,
 )

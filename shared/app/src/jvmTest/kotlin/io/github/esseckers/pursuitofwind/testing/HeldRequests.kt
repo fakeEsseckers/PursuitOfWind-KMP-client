@@ -11,7 +11,9 @@ import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,8 +25,9 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Sits between the app and the fake server and passes every request on. It counts the requests [matching], and a test
  * can [hold] the next one until it calls [release], to act while that request is in flight, or have them [refused]
- * with a status of its choice, as a server would that no longer has what is asked for. Bind [engine] in the test graph
- * in place of the server's own engine; to watch two kinds of request, put one in front of the other's engine.
+ * with a status of its choice, as a server would that no longer has what is asked for, or [answered] by the test. Bind
+ * [engine] in the test graph in place of the server's own engine; to watch two kinds of request, put one in front of the
+ * other's engine.
  */
 internal class HeldRequests(
     private val matching: (HttpRequestData) -> Boolean,
@@ -40,6 +43,10 @@ internal class HeldRequests(
     /** While set, requests [matching] get this status and an empty body, and never reach the server. */
     @Volatile
     var refused: HttpStatusCode? = null
+
+    /** While set, requests [matching] get this JSON as the answer, and never reach the server. */
+    @Volatile
+    var answered: String? = null
 
     /** Holds the next request [matching]; [awaitHeld] returns once it arrived. */
     fun hold() {
@@ -70,6 +77,8 @@ internal class HeldRequests(
             }
             val refusal = refused.takeIf { matching(request) }
             if (refusal != null) return@MockEngine respond("", refusal)
+            val canned = answered.takeIf { matching(request) }
+            if (canned != null) return@MockEngine respond(canned, headers = headersOf(HttpHeaders.ContentType, "application/json"))
             val answer =
                 upstream.request(request.url.toString()) {
                     method = request.method

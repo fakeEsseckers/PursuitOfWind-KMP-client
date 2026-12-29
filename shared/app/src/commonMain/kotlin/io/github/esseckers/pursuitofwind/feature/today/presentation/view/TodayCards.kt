@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.FilledTonalButton
@@ -22,7 +21,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ConfidenceChip
 import io.github.esseckers.pursuitofwind.core.designsystem.component.IconLine
 import io.github.esseckers.pursuitofwind.core.designsystem.component.SpotChip
@@ -32,7 +30,6 @@ import io.github.esseckers.pursuitofwind.core.designsystem.component.verdictPale
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
-import io.github.esseckers.pursuitofwind.core.domain.entity.RideRoleEntity
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.action_route
 import io.github.esseckers.pursuitofwind.core.resources.action_route_description
@@ -40,30 +37,22 @@ import io.github.esseckers.pursuitofwind.core.resources.confidence_low_hint
 import io.github.esseckers.pursuitofwind.core.resources.confidence_unknown_hint
 import io.github.esseckers.pursuitofwind.core.resources.decimal_separator
 import io.github.esseckers.pursuitofwind.core.resources.open_spot
-import io.github.esseckers.pursuitofwind.core.resources.ride_you_ride
-import io.github.esseckers.pursuitofwind.core.resources.today_im_going
-import io.github.esseckers.pursuitofwind.core.resources.today_im_going_description
 import io.github.esseckers.pursuitofwind.core.resources.today_kite
 import io.github.esseckers.pursuitofwind.core.resources.today_leave_by
 import io.github.esseckers.pursuitofwind.core.resources.today_leave_now
 import io.github.esseckers.pursuitofwind.core.resources.today_more_windows
 import io.github.esseckers.pursuitofwind.core.resources.today_next_go
 import io.github.esseckers.pursuitofwind.core.resources.today_no_next_go
-import io.github.esseckers.pursuitofwind.core.resources.today_no_rides
 import io.github.esseckers.pursuitofwind.core.ui.DayLabel
 import io.github.esseckers.pursuitofwind.core.ui.dayLabel
 import io.github.esseckers.pursuitofwind.core.ui.dayReasonLabel
 import io.github.esseckers.pursuitofwind.core.ui.formatKiteSize
-import io.github.esseckers.pursuitofwind.core.ui.rideDriverText
-import io.github.esseckers.pursuitofwind.core.ui.rideSeatsText
 import io.github.esseckers.pursuitofwind.core.ui.windRangeText
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.engine.model.Confidence
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.engine.model.Verdict
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.DayUi
-import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideOfferUi
-import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.SpotChipUi
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -71,14 +60,13 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The answer for one day. Screen readers read the whole card as one item, and can jump between days as headings.
  * [onOpenSpot] opens the hourly forecast of a spot: tapping a GO card opens its spot, the spots listed on a card open
- * their own. A GO card with a crew offers "I'm going" ([onOfferRide]).
+ * their own.
  */
 @Composable
 internal fun DayCard(
     day: DayUi,
     onOpenSpot: (SpotId) -> Unit,
     modifier: Modifier = Modifier,
-    onOfferRide: (RideOfferUi) -> Unit = {},
     onOpenRoute: (GeoPoint) -> Unit = {},
 ) {
     val cardModifier =
@@ -87,7 +75,7 @@ internal fun DayCard(
             .semantics(mergeDescendants = true) { heading() }
             .testTag("today.day.${day.date}")
     when (day) {
-        is DayUi.Go -> GoCard(day, onOpenSpot, onOfferRide, onOpenRoute, cardModifier)
+        is DayUi.Go -> GoCard(day, onOpenSpot, onOpenRoute, cardModifier)
         is DayUi.NoGo -> NoGoCard(day, onOpenSpot, cardModifier)
     }
 }
@@ -96,7 +84,6 @@ internal fun DayCard(
 private fun GoCard(
     day: DayUi.Go,
     onOpenSpot: (SpotId) -> Unit,
-    onOfferRide: (RideOfferUi) -> Unit,
     onOpenRoute: (GeoPoint) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -138,13 +125,10 @@ private fun GoCard(
                 tag = { "today.alternative.${day.date}.${it.value}" },
                 onOpenSpot = onOpenSpot,
             )
-        }
-        if (day.rides.isNotEmpty() || day.hasCrew || day.alternatives.isNotEmpty()) {
             HorizontalDivider(
                 color = LocalContentColor.current.copy(alpha = DIVIDER_ALPHA),
                 modifier = Modifier.testTag("today.divider.${day.date}"),
             )
-            Rides(day, onOfferRide)
         }
         // Last on the card: one press from the answer to the way there.
         RouteButton(day, onOpenRoute)
@@ -180,50 +164,7 @@ private fun confidenceHint(confidence: Confidence): String? =
         Confidence.HIGH, Confidence.MEDIUM -> null
     }
 
-@Composable
-private fun Rides(
-    day: DayUi.Go,
-    onOfferRide: (RideOfferUi) -> Unit,
-) {
-    if (day.rides.isEmpty() && day.hasCrew) {
-        IconLine(icon = AppIcons.Car, text = stringResource(Res.string.today_no_rides), style = MaterialTheme.typography.bodyMedium)
-    }
-    day.rides.forEach { ride -> RideLine(ride) }
-    day.offer?.let { offer ->
-        val description = stringResource(Res.string.today_im_going_description, day.spotName)
-        FilledTonalButton(
-            onClick = { onOfferRide(offer) },
-            modifier = Modifier.semantics { contentDescription = description }.testTag("today.offer.${day.date}"),
-        ) {
-            Text(text = stringResource(Res.string.today_im_going), style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
-
-@Composable
-private fun RideLine(ride: RideUi) {
-    Column(modifier = Modifier.testTag("today.ride.${ride.id}")) {
-        val youDrive = ride.role == RideRoleEntity.DRIVER
-        val driver = rideDriverText(ride.driverName, youDrive, ride.departed, ride.departAt)
-        IconLine(icon = AppIcons.Car, text = driver, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-        // Seats no longer matter once the car has left.
-        val seats =
-            when {
-                ride.departed -> null
-                ride.role == RideRoleEntity.PASSENGER && !ride.pending -> stringResource(Res.string.ride_you_ride)
-                else -> rideSeatsText(ride.seatsFree, ride.pending)
-            }
-        seats?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(start = Sizes.icon + Spacing.s),
-            )
-        }
-    }
-}
-
-/** With one favorite spot the whole card opens it; with several, each spot is a chip that opens that spot. */
+/** With one spot the whole card opens it; with several, each spot is a chip that opens that spot. */
 @Composable
 private fun NoGoCard(
     day: DayUi.NoGo,

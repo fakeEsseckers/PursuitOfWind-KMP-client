@@ -1,7 +1,5 @@
 package io.github.esseckers.pursuitofwind.feature.today.presentation.mapper
 
-import io.github.esseckers.pursuitofwind.core.domain.entity.RideRoleEntity
-import io.github.esseckers.pursuitofwind.core.domain.mapper.RideRulesMapper
 import io.github.esseckers.pursuitofwind.core.ui.DayLabel
 import io.github.esseckers.pursuitofwind.core.ui.TimeRange
 import io.github.esseckers.pursuitofwind.core.ui.clockTime
@@ -9,17 +7,13 @@ import io.github.esseckers.pursuitofwind.core.ui.dayLabelOf
 import io.github.esseckers.pursuitofwind.core.ui.rounded
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.model.Profile
-import io.github.esseckers.pursuitofwind.data.model.RideStatus
 import io.github.esseckers.pursuitofwind.engine.model.DayDecision
 import io.github.esseckers.pursuitofwind.engine.model.SessionWindow
 import io.github.esseckers.pursuitofwind.engine.model.SpotConfig
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
-import io.github.esseckers.pursuitofwind.feature.today.domain.entity.CrewRidesEntity
 import io.github.esseckers.pursuitofwind.feature.today.domain.entity.DayEvaluationEntity
 import io.github.esseckers.pursuitofwind.feature.today.domain.entity.SpotForecastEntity
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.DayUi
-import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideOfferUi
-import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.SpotChipUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.WindRange
 import kotlinx.datetime.LocalDate
@@ -29,19 +23,17 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 /**
- * Formats the engine's days (`TodayEvaluationMapper`) for display, with the crew's rides to each GO day's spot. Session
- * windows are shown in the spot's local time, because that is where they happen; departures and the "today" label use
- * [riderZone], where the rider is.
+ * Formats the engine's days (`TodayEvaluationMapper`) for display. Session windows are shown in the spot's local time,
+ * because that is where they happen; departures and the "today" label use [riderZone], where the rider is.
  */
 internal class DayCardsMapper(
     private val profile: Profile,
     spots: List<SpotForecastEntity>,
-    private val crew: CrewRidesEntity,
     private val now: Instant,
     private val riderZone: TimeZone,
 ) {
-    private val configs: Map<SpotId, SpotConfig> = spots.associate { it.spot.spot.id to it.spot.toSpotConfig() }
-    private val locations: Map<SpotId, GeoPoint> = spots.associate { it.spot.spot.id to it.spot.spot.location }
+    private val configs: Map<SpotId, SpotConfig> = spots.associate { it.spot.id to it.spot.toSpotConfig() }
+    private val locations: Map<SpotId, GeoPoint> = spots.associate { it.spot.id to it.spot.location }
     private val today: LocalDate = now.toLocalDateTime(riderZone).date
 
     fun map(days: List<DayEvaluationEntity>): List<DayUi> =
@@ -52,10 +44,8 @@ internal class DayCardsMapper(
             }
         }
 
-    private fun DayDecision.Go.toUi(day: DayEvaluationEntity): DayUi.Go {
-        val rides = ridesTo(window.spotId, date)
-        val takingPart = rides.any { it.role != RideRoleEntity.NONE }
-        return DayUi.Go(
+    private fun DayDecision.Go.toUi(day: DayEvaluationEntity): DayUi.Go =
+        DayUi.Go(
             date = date,
             label = label(date),
             spotId = window.spotId,
@@ -69,12 +59,8 @@ internal class DayCardsMapper(
             leaveBy = leaveBy.clockTime(riderZone),
             leaveNow = window.mustLeaveNow(now),
             confidence = confidence,
-            rides = rides,
-            hasCrew = crew.hasCrew,
             alternatives = otherSpots(window.spotId, alternatives),
-            offer = if (crew.hasCrew && !takingPart) RideOfferUi(window.spotId, window.usableStart, window.end, leaveBy) else null,
         )
-    }
 
     /**
      * The other spots with a window that day, in the order of their best window. A spot can have several windows in a
@@ -106,28 +92,6 @@ internal class DayCardsMapper(
         val high = day.windHigh
         val unit = profile.windUnit
         return if (low == null || high == null) null else WindRange(low.rounded(unit), high.rounded(unit), unit)
-    }
-
-    /** Scheduled rides of the rider's crews to [spotId] whose window starts on [date] at that spot. */
-    private fun ridesTo(
-        spotId: SpotId,
-        date: LocalDate,
-    ): List<RideUi> {
-        val zone = zoneOf(spotId)
-        return crew.rides
-            .filter { it.spotId == spotId && it.status == RideStatus.SCHEDULED && it.windowStart.toLocalDateTime(zone).date == date }
-            .sortedBy { it.departAt }
-            .map { ride ->
-                RideUi(
-                    id = ride.id,
-                    driverName = ride.driver.displayName,
-                    departAt = ride.departAt.clockTime(riderZone),
-                    departed = RideRulesMapper.hasDeparted(ride, now),
-                    seatsFree = ride.seatsFree,
-                    role = RideRulesMapper.role(ride, crew.userId),
-                    pending = ride.pending,
-                )
-            }
     }
 
     /**

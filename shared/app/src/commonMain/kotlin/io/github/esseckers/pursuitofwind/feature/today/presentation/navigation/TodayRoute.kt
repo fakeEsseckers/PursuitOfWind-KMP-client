@@ -12,7 +12,6 @@ import io.github.esseckers.pursuitofwind.core.CollectEffects
 import io.github.esseckers.pursuitofwind.core.link.rememberForecastSourceOpener
 import io.github.esseckers.pursuitofwind.core.link.rememberRouteOpener
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
-import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideOfferUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayEffect
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayIntent
 import io.github.esseckers.pursuitofwind.feature.today.presentation.view.TodayScreen
@@ -22,15 +21,14 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Connects [TodayScreen] to its [TodayViewModel]. [onOpenSpot] navigates to a spot's forecast, [onOpenProfile] to the
- * profile, [onPickSpots] to the spot picker and [onOfferRide] to the form that offers the crew a ride. "Route" opens a maps
- * app and, when none can, says so in a snackbar. No layout here.
+ * profile and [onAddSpot] to the map to add a spot. "Route" opens a maps app and, when none can, says so in a snackbar. No
+ * layout here.
  */
 @Composable
 internal fun TodayRoute(
     onOpenSpot: (SpotId, LocalDate) -> Unit,
     onOpenProfile: () -> Unit,
-    onPickSpots: () -> Unit,
-    onOfferRide: (RideOfferUi) -> Unit,
+    onAddSpot: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TodayViewModel = koinViewModel(),
 ) {
@@ -44,8 +42,7 @@ internal fun TodayRoute(
             is TodayEffect.OpenRoute -> openRoute(effect.destination)
             TodayEffect.OpenForecastSource -> openForecastSource()
             TodayEffect.OpenProfile -> onOpenProfile()
-            TodayEffect.PickSpots -> onPickSpots()
-            is TodayEffect.OfferRide -> onOfferRide(effect.offer)
+            TodayEffect.AddSpot -> onAddSpot()
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle

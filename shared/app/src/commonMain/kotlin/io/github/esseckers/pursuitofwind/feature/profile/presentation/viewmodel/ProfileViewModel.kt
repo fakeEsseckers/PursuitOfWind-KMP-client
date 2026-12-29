@@ -4,7 +4,6 @@ import androidx.lifecycle.viewModelScope
 import io.github.esseckers.pursuitofwind.core.launchFinishing
 import io.github.esseckers.pursuitofwind.core.mvi.MviViewModel
 import io.github.esseckers.pursuitofwind.data.model.AppError
-import io.github.esseckers.pursuitofwind.data.model.AppLanguage
 import io.github.esseckers.pursuitofwind.data.model.Outcome
 import io.github.esseckers.pursuitofwind.data.model.Profile
 import io.github.esseckers.pursuitofwind.data.model.errorOrNull
@@ -131,7 +130,7 @@ internal class ProfileViewModel(
     /** The dialog opens once; a second tap while it is open does nothing. */
     private fun askToDelete() {
         if (currentState.deletion != null) return
-        dispatchResult(ProfileResult.DeleteAsked(mentionsCrew = repository.crewOn))
+        dispatchResult(ProfileResult.DeleteAsked)
     }
 
     /**

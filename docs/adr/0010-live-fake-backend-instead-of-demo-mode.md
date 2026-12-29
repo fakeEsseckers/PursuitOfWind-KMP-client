@@ -40,3 +40,7 @@ Two things changed. The owner will show the product with onboarding flows and sp
 - **The race.** When a rider asks for the last free seat of a ride, a member who could take it gets it first in `lastSeatRace` of the tries (half by default), and the rider gets `409 SEATS_FULL`. The app shows the seat at once, puts it back and says someone was faster.
 - **Still deterministic.** Gaps, choices and race outcomes come from the seed; the same seed, clock and requests give the same crew life. Tests that need a still crew pass `memberActivity = null`.
 - Considered: a timer inside the fake that acts in the background — truer to a real server, but it would need a running coroutine and real time, and tests would lose exact answers; acting on requests gives the same picture to every client, which only sees the server through requests anyway. A race that always takes the last seat — easier to show, but the rider would never get one.
+
+## Update: no crew, and an empty start (2026-12-29)
+
+The crew's members, their activity and the race for the last seat left with the crew ([ADR 0022](0022-own-spots-only.md)). The fake starts with no spots; a test adds what it needs over the API, as the app does. `Seed` is a random seed and, for tests that need known verdicts, one weather for every spot. A live forecast (every request is a new model run) and determinism stay.

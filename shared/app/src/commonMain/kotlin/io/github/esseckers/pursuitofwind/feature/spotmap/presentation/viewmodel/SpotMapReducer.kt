@@ -17,8 +17,6 @@ import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.Spot
  * - While a save runs, the spot stays where it was sent: presses, taps, picks and cancel are dropped. The name and the
  *   drive still change, as the fields show them, and a retry after a failure sends them.
  * - While a spot is being placed or changed, a tap on a marker does not throw it away.
- * - A new spot that is in the catalog but could not be followed becomes the selected spot, so trying again follows it
- *   instead of adding it twice.
  *
  * An equal map keeps its instance, so typing a name does not draw the map again.
  */
@@ -44,22 +42,19 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
     }
 
     /**
-     * New data; the spot to change becomes the draft once it is known, and the first data brings the drive the rider
-     * already has to the spot the map opened on, as a tap on its marker would.
+     * New data. The spot to change becomes the draft once it is known. The default drive of a new spot is capped at the
+     * longest drive of the profile when that first shows up, which can be later than the first data (a profile not
+     * fetched yet); a drive the rider set stays, and so does a later change of the profile.
      */
     private fun SpotMapInputs.withSnapshot(result: SpotMapResult.DataChanged): SpotMapInputs {
-        // The default drive is capped at the longest drive of the profile when it first shows up, which can be later than
-        // the first data (a profile not fetched yet). The rider's own drive stays, and so does a later change of the profile.
-        val capped = result.snapshot.maxDrive
-        val first =
-            if (snapshot?.maxDrive == null && capped != null && !driveChosen) {
-                copy(snapshot = result.snapshot, driveMinutes = assumedSpotDrive(capped).inWholeMinutes.toInt())
-            } else {
-                copy(snapshot = result.snapshot)
-            }
-        val next = if (snapshot == null && showing != null) select(first, showing) else first
-        val editing = SpotMapStateMapper.spot(next, editing)
-        return if (draft == null && editing != null) next.copy(draft = SpotMapStateMapper.draftOf(editing, version = 1)) else next
+        val longest = result.snapshot.maxDrive.takeIf { snapshot?.maxDrive == null && !driveChosen }
+        val next =
+            copy(
+                snapshot = result.snapshot,
+                driveMinutes = longest?.let { assumedSpotDrive(it).inWholeMinutes.toInt() } ?: driveMinutes,
+            )
+        val edited = next.spot(editing)
+        return if (draft == null && edited != null) next.copy(draft = SpotMapStateMapper.draftOf(edited, version = 1)) else next
     }
 
     /** The name and the drive, which stay editable while a save runs. */
@@ -84,13 +79,10 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
                 inputs.copy(draft = inputs.draft?.copy(name = result.name))
             }
 
-            // From the drive the form shows: for a followed spot being changed that is the stored one until this first step.
+            // From the drive the form shows: for a spot being changed that is the stored one until this first step.
             is SpotMapResult.Placing.DriveChanged -> {
-                inputs.copy(
-                    driveMinutes = SPOT_DRIVE_STEPS.next(inputs.formDrive, result.step),
-                    driveChosen = true,
-                    driveMoved = inputs.editing != null,
-                )
+                val drive = SPOT_DRIVE_STEPS.next(inputs.formDrive, result.step)
+                if (inputs.editing != null) inputs.copy(editedDrive = drive) else inputs.copy(driveMinutes = drive, driveChosen = true)
             }
 
             SpotMapResult.Placing.AddedHere -> {
@@ -122,7 +114,7 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
         val editing = inputs.editing
         return when {
             inputs.editOnly -> inputs
-            editing != null -> select(inputs.copy(editing = null, driveMoved = false), editing)
+            editing != null -> select(inputs.copy(editing = null, editedDrive = null), editing)
             else -> inputs.copy(draft = null, selected = null, nearbyDismissed = false, saveError = null)
         }
     }
@@ -142,37 +134,23 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
             }
 
             SpotMapResult.Choosing.EditStarted -> {
-                val spot = SpotMapStateMapper.spot(inputs, inputs.selected)
-                val mine = spot != null && spot.createdBy == inputs.snapshot?.userId
-                if (spot == null || !mine) {
-                    inputs
-                } else {
+                inputs.spot(inputs.selected)?.let {
                     inputs.copy(
-                        editing = spot.id,
-                        draft = SpotMapStateMapper.draftOf(spot, version = 1),
+                        editing = it.id,
+                        draft = SpotMapStateMapper.draftOf(it, version = 1),
                         selected = null,
                         saveError = null,
-                        driveMoved = false,
+                        editedDrive = null,
                     )
-                }
+                } ?: inputs
             }
         }
 
-    /** Selects [spotId] to follow, with the drive the rider already has to it, if any. */
+    /** Selects [spotId], and lets go of what was being placed. */
     private fun select(
         inputs: SpotMapInputs,
         spotId: SpotId,
-    ): SpotMapInputs {
-        val followed = inputs.snapshot?.mySpots?.firstOrNull { it.spot.id == spotId }
-        return inputs.copy(
-            selected = spotId,
-            draft = null,
-            nearbyDismissed = false,
-            saveError = null,
-            driveMinutes = followed?.drive?.inWholeMinutes?.toInt() ?: inputs.driveMinutes,
-            driveChosen = inputs.driveChosen || followed != null,
-        )
-    }
+    ): SpotMapInputs = inputs.copy(selected = spotId, draft = null, nearbyDismissed = false, saveError = null)
 
     /** Another attempt clears the failure until it fails again, so the message does not stay over a map that loads. */
     private fun baseMap(
@@ -190,7 +168,6 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
     ): SpotMapInputs =
         when (result) {
             SpotMapResult.Saving.Started -> inputs.copy(saving = true, saveError = null)
-            is SpotMapResult.Saving.Added -> select(inputs, result.spotId)
             is SpotMapResult.Saving.Failed -> inputs.copy(saving = false, saveError = result.error)
         }
 }

@@ -1,13 +1,9 @@
 package io.github.esseckers.pursuitofwind.feature.today.presentation.mapper
 
-import io.github.esseckers.pursuitofwind.core.domain.entity.RideRoleEntity
 import io.github.esseckers.pursuitofwind.core.ui.DayLabel
 import io.github.esseckers.pursuitofwind.core.ui.TimeRange
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
-import io.github.esseckers.pursuitofwind.data.model.Person
 import io.github.esseckers.pursuitofwind.data.model.Profile
-import io.github.esseckers.pursuitofwind.data.model.Ride
-import io.github.esseckers.pursuitofwind.data.model.RideStatus
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
 import io.github.esseckers.pursuitofwind.engine.model.Confidence
 import io.github.esseckers.pursuitofwind.engine.model.ForecastHour
@@ -22,19 +18,14 @@ import io.github.esseckers.pursuitofwind.feature.today.THURSDAY_8AM
 import io.github.esseckers.pursuitofwind.feature.today.alex
 import io.github.esseckers.pursuitofwind.feature.today.at
 import io.github.esseckers.pursuitofwind.feature.today.day
-import io.github.esseckers.pursuitofwind.feature.today.domain.entity.CrewRidesEntity
 import io.github.esseckers.pursuitofwind.feature.today.domain.entity.SpotForecastEntity
 import io.github.esseckers.pursuitofwind.feature.today.domain.mapper.TodayEvaluationMapper
 import io.github.esseckers.pursuitofwind.feature.today.hour
-import io.github.esseckers.pursuitofwind.feature.today.mySpot
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.DayUi
-import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideOfferUi
-import io.github.esseckers.pursuitofwind.feature.today.presentation.model.RideUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.SpotChipUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.WindRange
-import io.github.esseckers.pursuitofwind.feature.today.ride
 import io.github.esseckers.pursuitofwind.feature.today.saturdayOn
-import io.github.esseckers.pursuitofwind.feature.today.withPassengers
+import io.github.esseckers.pursuitofwind.feature.today.spot
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
@@ -45,21 +36,18 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 class DayCardsMapperTest {
-    private val me = Person("usr_0001", "Alex")
-
     private fun cards(
         forecasts: Map<String, List<ForecastHour>> = mapOf("nordstrand-bay" to saturdayOn()),
-        rides: CrewRidesEntity = CrewRidesEntity(emptyList(), hasCrew = false, userId = me.userId),
         rider: Profile = alex(),
         now: Instant = THURSDAY_8AM,
         riderZone: TimeZone = BERLIN,
     ): List<DayUi> {
         val spots =
             forecasts.map { (id, hours) ->
-                SpotForecastEntity(mySpot(id, name = NAMES.getValue(id), location = PLACES.getValue(id)), hours)
+                SpotForecastEntity(spot(id, name = NAMES.getValue(id), location = PLACES.getValue(id)), hours)
             }
         val days = TodayEvaluationMapper.evaluate(rider, spots, now, riderZone)
-        return DayCardsMapper(profile = rider, spots = spots, crew = rides, now = now, riderZone = riderZone).map(days)
+        return DayCardsMapper(profile = rider, spots = spots, now = now, riderZone = riderZone).map(days)
     }
 
     @Test
@@ -178,52 +166,6 @@ class DayCardsMapperTest {
     }
 
     @Test
-    fun `a GO day lists the rides of the crew to that spot on that day with the role of the rider`() {
-        val rides =
-            listOf(
-                ride("andrei", departHour = 10).withPassengers(Person("usr_mira", "Mira")),
-                ride("mine", departHour = 9).copy(driver = me),
-                ride("full", departHour = 11).copy(seatsTotal = 1).withPassengers(me),
-                ride("friday", date = FRIDAY),
-                ride("elsewhere").copy(spotId = SpotId("salt-lagoon")),
-                ride("cancelled").copy(status = RideStatus.CANCELLED),
-            )
-        val saturday = assertIs<DayUi.Go>(cards(rides = CrewRidesEntity(rides, hasCrew = true, userId = me.userId))[2])
-
-        assertEquals(
-            listOf(
-                RideUi("mine", "Alex", "09:00", departed = false, seatsFree = 3, role = RideRoleEntity.DRIVER, pending = false),
-                RideUi("andrei", "Andrei", "10:00", departed = false, seatsFree = 2, role = RideRoleEntity.NONE, pending = false),
-                RideUi("full", "Andrei", "11:00", departed = false, seatsFree = 0, role = RideRoleEntity.PASSENGER, pending = false),
-            ),
-            saturday.rides,
-        )
-        assertTrue(saturday.hasCrew)
-    }
-
-    @Test
-    fun `with a crew a GO day offers a ride for its riding time unless the rider already drives or rides`() {
-        fun offer(vararg rides: Ride) =
-            assertIs<DayUi.Go>(cards(rides = CrewRidesEntity(rides.toList(), hasCrew = true, userId = me.userId))[2]).offer
-        val andrei = ride("andrei", departHour = 10)
-
-        assertEquals(RideOfferUi(SpotId("nordstrand-bay"), at(SATURDAY, 13), at(SATURDAY, 17), at(SATURDAY, 10, 30)), offer())
-        assertEquals(offer(), offer(andrei))
-        assertEquals(null, offer(ride("mine").copy(driver = me)))
-        assertEquals(null, offer(andrei.withPassengers(me)))
-        assertEquals(null, assertIs<DayUi.Go>(cards()[2]).offer)
-    }
-
-    @Test
-    fun `an offered ride carries the time to leave even once it has passed for the form to decide`() {
-        val windyToday = day(THURSDAY) { hour -> if (hour < 10) 12.0 else 18.0 }
-        val crew = CrewRidesEntity(emptyList(), hasCrew = true, userId = me.userId)
-        val today = assertIs<DayUi.Go>(cards(forecasts = mapOf("nordstrand-bay" to windyToday), rides = crew).single())
-
-        assertEquals(RideOfferUi(SpotId("nordstrand-bay"), at(THURSDAY, 10, 30), at(THURSDAY, 17), at(THURSDAY, 6, 30)), today.offer)
-    }
-
-    @Test
     fun `wind is shown in the unit of the rider`() {
         fun saturdayWind(unit: WindUnit) = assertIs<DayUi.Go>(cards(rider = alex(unit))[2]).wind
 
@@ -246,20 +188,11 @@ class DayCardsMapperTest {
     }
 
     @Test
-    fun `rides that already left are marked as departed`() {
-        val rides = listOf(ride("early", departHour = 9), ride("later", departHour = 12))
-        val saturday = cards(rides = CrewRidesEntity(rides, hasCrew = true, userId = me.userId), now = at(SATURDAY, 10)).first()
-
-        assertEquals(listOf(true, false), assertIs<DayUi.Go>(saturday).rides.map { it.departed })
-    }
-
-    @Test
     fun `a spot behind the time zone of the rider does not bring back yesterday`() {
         // 00:30 on Friday in Berlin, where the rider is, is still Thursday 23:30 in London, where the spot is.
-        val londonSpot = SpotForecastEntity(mySpot("nordstrand-bay", zone = TimeZone.of("Europe/London")), saturdayOn())
-        val noRides = CrewRidesEntity(emptyList(), hasCrew = false, userId = null)
+        val londonSpot = SpotForecastEntity(spot("nordstrand-bay", zone = TimeZone.of("Europe/London")), saturdayOn())
         val days = TodayEvaluationMapper.evaluate(alex(), listOf(londonSpot), now = at(FRIDAY, 0, 30), riderZone = BERLIN)
-        val cards = DayCardsMapper(alex(), listOf(londonSpot), noRides, now = at(FRIDAY, 0, 30), riderZone = BERLIN).map(days)
+        val cards = DayCardsMapper(alex(), listOf(londonSpot), now = at(FRIDAY, 0, 30), riderZone = BERLIN).map(days)
 
         assertEquals(listOf(DayLabel.Today, DayLabel.Tomorrow), cards.map { it.label })
         assertTrue(cards.none { it.date < FRIDAY })

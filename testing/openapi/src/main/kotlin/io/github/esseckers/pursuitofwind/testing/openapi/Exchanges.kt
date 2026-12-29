@@ -7,7 +7,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * A request as sent, with the path template of the operation it targets, e.g. `/v1/rides/{rideId}/seats`, and its
+ * A request as sent, with the path template of the operation it targets, e.g. `/v1/spots/{spotId}/forecast`, and its
  * path, query and header [parameters] by name.
  */
 data class RecordedRequest(

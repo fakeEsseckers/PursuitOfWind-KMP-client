@@ -8,7 +8,6 @@ package io.github.esseckers.pursuitofwind.contract
 public object ApiLimits {
     /** `RiderProfile`. */
     public object RiderProfile {
-        public const val DISPLAY_NAME_MAX_LENGTH: Int = 40
         public const val WEIGHT_MIN_KG: Double = 30.0
         public const val WEIGHT_MAX_KG: Double = 200.0
         public const val QUIVER_MAX_KITES: Int = 10
@@ -30,28 +29,7 @@ public object ApiLimits {
     /** `CreateSpotRequest` and `SpotUpdate`. */
     public object Spot {
         public const val NAME_MAX_LENGTH: Int = 40
-    }
-
-    /** `MySpot` and `MySpotUpdate`. */
-    public object MySpot {
         public const val DRIVE_MAX_MINUTES: Int = 1440
-    }
-
-    /** `CreateCrewRequest`. */
-    public object Crew {
-        public const val NAME_MAX_LENGTH: Int = 40
-    }
-
-    /** `CreateRideRequest` and `Ride`. */
-    public object Ride {
-        public const val MEETING_POINT_MAX_LENGTH: Int = 120
-        public const val SEATS_MIN: Int = 1
-        public const val SEATS_MAX: Int = 8
-    }
-
-    /** The `limit` query parameter of every paged list. */
-    public object Paging {
-        public const val LIMIT_MAX: Int = 100
     }
 
     /** The `hours` query parameter of a spot's forecast. */

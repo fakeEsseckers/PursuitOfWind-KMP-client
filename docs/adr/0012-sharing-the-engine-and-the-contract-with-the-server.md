@@ -30,3 +30,7 @@ The server lives in a separate repository. It must reach the same verdicts as th
 - Negative: GitHub Packages asks for a token even to read a public package, so the server's build and CI need one with `read:packages`.
 - Negative: a rule change reaches riders in two steps, an app release and a server release, and for a while the two can disagree. The server's verdict is the one riders are told about; the app recomputes from the forecast it fetched.
 - Revisit when: someone outside the project needs the artifacts (move to Maven Central), or the two repositories release so often together that one build serves them better.
+
+## Update: one breaking change without `/v2` (2026-12-29)
+
+Version 2.0.0 of the contract breaks `/v1` in place ([ADR 0022](0022-own-spots-only.md)): no store has the app yet, and every tester can replace their build. The artifacts get a new major version, as this record asks. From the first store release on, a breaking change needs `/v2` again.

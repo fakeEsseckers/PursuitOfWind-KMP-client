@@ -7,12 +7,8 @@ import io.github.esseckers.pursuitofwind.feature.welcome.presentation.view.Welco
 
 @Preview
 @Composable
-private fun WelcomePreview() = PursuitOfWindTheme(darkTheme = false) { WelcomeScreen(onGetStarted = {}, showCrew = false) }
+private fun WelcomePreview() = PursuitOfWindTheme(darkTheme = false) { WelcomeScreen(onGetStarted = {}) }
 
 @Preview
 @Composable
-private fun WelcomeDarkPreview() = PursuitOfWindTheme(darkTheme = true) { WelcomeScreen(onGetStarted = {}, showCrew = false) }
-
-@Preview
-@Composable
-private fun WelcomeWithCrewPreview() = PursuitOfWindTheme(darkTheme = false) { WelcomeScreen(onGetStarted = {}, showCrew = true) }
+private fun WelcomeDarkPreview() = PursuitOfWindTheme(darkTheme = true) { WelcomeScreen(onGetStarted = {}) }

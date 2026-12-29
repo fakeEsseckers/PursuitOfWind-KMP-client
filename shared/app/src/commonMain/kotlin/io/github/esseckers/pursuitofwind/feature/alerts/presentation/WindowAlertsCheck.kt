@@ -17,8 +17,8 @@ import kotlin.time.Clock
 
 /**
  * One check for new session windows, run by the platform's scheduler while the app is closed (ADR 0011): fetch the
- * favorite spots' forecasts, decide the days as Today does, and tell the rider about each GO day that is news. It does
- * nothing unless the rider asked for it and the system lets notifications through. A favorite whose forecast cannot be
+ * spots' forecasts, decide the days as Today does, and tell the rider about each GO day that is news. It does
+ * nothing unless the rider asked for it and the system lets notifications through. A spot whose forecast cannot be
  * fetched is left out of this check; the others are decided on as usual.
  *
  * A window is remembered as announced before its notification shows. If the app is stopped in between, that one

@@ -2,9 +2,7 @@ package io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview
 
 import io.github.esseckers.pursuitofwind.core.location.MyLocationResult
 import io.github.esseckers.pursuitofwind.data.model.AppError
-import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
-import io.github.esseckers.pursuitofwind.data.model.MySpot
 import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.DecisionEngine
 import io.github.esseckers.pursuitofwind.engine.model.Bearing
@@ -15,19 +13,16 @@ import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.Spot
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.viewmodel.SpotMapReducer
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.viewmodel.SpotMapResult
 import kotlinx.datetime.TimeZone
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Instant
 
 /**
- * States of the map of spots for previews and tests: three spots on one coast, Nordstrand Bay followed, Dune Point
- * added by the rider ([RIDER]) and Salt Lagoon by someone else. Built by the real reducer.
+ * States of the map of spots for previews and tests: the rider's three spots on one coast. Built by the real reducer.
  */
 internal object SpotMapPreviewData {
-    const val RIDER = "usr_rider"
-
-    val nordstrand = spot("nordstrand-bay", "Nordstrand Bay", GeoPoint(54.50, 8.80), water = 270.0, createdBy = "usr_andrei")
-    val saltLagoon = spot("salt-lagoon", "Salt Lagoon", GeoPoint(54.45, 8.95), water = 0.0, createdBy = "usr_andrei")
-    val dune = spot("dune-point", "Dune Point", GeoPoint(54.60, 8.70), water = 315.0, createdBy = RIDER)
+    val nordstrand = spot("nordstrand-bay", "Nordstrand Bay", GeoPoint(54.50, 8.80), water = 270.0, drive = 2.hours)
+    val saltLagoon = spot("salt-lagoon", "Salt Lagoon", GeoPoint(54.45, 8.95), water = 0.0, drive = 2.hours)
+    val dune = spot("dune-point", "Dune Point", GeoPoint(54.60, 8.70), water = 315.0, drive = 1.hours)
 
     /** Far from every spot, on the same coast. */
     val beach = GeoPoint(54.40, 8.60)
@@ -38,10 +33,7 @@ internal object SpotMapPreviewData {
     /** About 300 m north of Nordstrand Bay: the same beach. */
     val nearNordstrand = GeoPoint(54.5027, 8.80)
 
-    private val fetchedAt = Instant.parse("2026-10-24T06:00:00Z")
-    private val catalog = listOf(dune, nordstrand, saltLagoon)
-    private val following = listOf(MySpot(nordstrand, 2.hours, favorite = true), MySpot(dune, 1.hours, favorite = true))
-    private val loaded = SpotMapResult.DataChanged(SpotMapSnapshotEntity(Cached(catalog, fetchedAt), following, RIDER))
+    private val loaded = SpotMapResult.DataChanged(SpotMapSnapshotEntity(listOf(dune, nordstrand, saltLagoon)))
 
     val loading = SpotMapState()
 
@@ -79,13 +71,10 @@ internal object SpotMapPreviewData {
     /** The pin landed next to Nordstrand Bay. */
     val nearby = reduce(loaded, refreshed(), SpotMapResult.Placing.LongPressed(nearNordstrand))
 
-    /** Salt Lagoon tapped: someone else's spot, not followed yet. */
-    val selected = reduce(loaded, refreshed(), SpotMapResult.Choosing.Selected(saltLagoon.id))
+    /** Dune Point tapped. */
+    val selected = reduce(loaded, refreshed(), SpotMapResult.Choosing.Selected(dune.id))
 
-    /** Dune Point tapped: the rider's own spot, followed. */
-    val selectedMine = reduce(loaded, refreshed(), SpotMapResult.Choosing.Selected(dune.id))
-
-    /** Dune Point, which the rider follows, opened to be changed: the stepper shows the drive to it (1 h). */
+    /** Dune Point opened to be changed: the stepper shows the drive to it (1 h). */
     val editing = reduceFrom(SpotMapState(inputs = SpotMapInputs(editing = dune.id, editOnly = true)), loaded, refreshed())
 
     /** Salt Lagoon shown from its own screen: the camera on it, and chosen as if its marker had been tapped. */
@@ -125,7 +114,7 @@ internal object SpotMapPreviewData {
         name: String,
         location: GeoPoint,
         water: Double,
-        createdBy: String,
+        drive: Duration,
     ): Spot {
         val sectors = DecisionEngine.sectorsFacing(Bearing(water))
         return Spot(
@@ -136,8 +125,7 @@ internal object SpotMapPreviewData {
             rideableSectors = listOf(sectors.rideable),
             dangerSectors = listOf(sectors.danger),
             water = Bearing(water),
-            createdBy = createdBy,
-            createdAt = Instant.parse("2026-04-11T09:20:00Z"),
+            drive = drive,
         )
     }
 }

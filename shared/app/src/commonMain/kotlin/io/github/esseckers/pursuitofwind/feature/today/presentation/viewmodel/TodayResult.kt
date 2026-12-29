@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.today.presentation.viewmodel
 
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.today.domain.entity.RefreshResultEntity
 import io.github.esseckers.pursuitofwind.feature.today.domain.entity.TodaySnapshotEntity
@@ -15,10 +16,10 @@ internal sealed interface TodayResult {
         val now: Instant,
     ) : TodayResult
 
-    /** A refresh started [at], for the [favorites] cached at that moment. */
+    /** A refresh started [at], for the [spots] cached at that moment. */
     data class RefreshStarted(
         val at: Instant,
-        val favorites: Set<SpotId> = emptySet(),
+        val spots: Map<SpotId, GeoPoint> = emptyMap(),
     ) : TodayResult
 
     data class RefreshFinished(

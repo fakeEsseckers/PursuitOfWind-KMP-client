@@ -8,38 +8,38 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PendingLinksTest {
-    private val invite = AppLink.Invite("WIND-4KQ7")
-    private val spot = AppLink.Spot("nordstrand-bay")
+    private val nordstrand = AppLink.Spot("nordstrand-bay")
+    private val lagoon = AppLink.Spot("salt-lagoon")
 
     @Test
     fun `a link the app knows waits until it is opened`() {
         val links = PendingLinks()
 
-        assertTrue(links.open(invite.uri))
-        assertEquals(invite, links.link.value)
-        links.opened(invite)
+        assertTrue(links.open(nordstrand.uri))
+        assertEquals(nordstrand, links.link.value)
+        links.opened(nordstrand)
         assertNull(links.link.value)
     }
 
     @Test
     fun `anything else is refused and leaves the waiting link alone`() {
         val links = PendingLinks()
-        links.open(invite.uri)
+        links.open(nordstrand.uri)
 
         assertFalse(links.open("pursuitofwind://demo/saturday-on"))
-        assertFalse(links.open("https://example.com/invite/WIND-4KQ7"))
-        assertEquals(invite, links.link.value)
+        assertFalse(links.open("https://example.com/spot/nordstrand-bay"))
+        assertEquals(nordstrand, links.link.value)
     }
 
     @Test
     fun `a newer link takes the place of the one that waits and is not cleared with it`() {
         val links = PendingLinks()
-        links.open(invite.uri)
-        links.open(spot.uri)
+        links.open(nordstrand.uri)
+        links.open(lagoon.uri)
 
-        // The invitation was on its way to the Crew tab when the spot link came in.
-        links.opened(invite)
+        // The first link was being opened when the second one came in.
+        links.opened(nordstrand)
 
-        assertEquals(spot, links.link.value)
+        assertEquals(lagoon, links.link.value)
     }
 }

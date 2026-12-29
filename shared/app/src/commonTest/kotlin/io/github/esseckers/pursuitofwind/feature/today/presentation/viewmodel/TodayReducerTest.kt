@@ -50,7 +50,7 @@ class TodayReducerTest {
                 TodayResult.DataChanged(todaySnapshot()),
                 TodayResult.ClockTicked(THURSDAY_8AM),
                 TodayResult.RefreshStarted(at = THURSDAY_8AM),
-                TodayResult.RefreshFinished(RefreshResultEntity(forecastError = AppError.Network)),
+                TodayResult.RefreshFinished(RefreshResultEntity(AppError.Network)),
             )
 
         assertIs<Content.Ready>(state.content)
@@ -72,7 +72,7 @@ class TodayReducerTest {
             TodayState().after(
                 TodayResult.DataChanged(todaySnapshot()),
                 TodayResult.ClockTicked(THURSDAY_8AM),
-                TodayResult.RefreshFinished(RefreshResultEntity(forecastError = AppError.Network)),
+                TodayResult.RefreshFinished(RefreshResultEntity(AppError.Network)),
             )
         val retrying = offline.after(TodayResult.RefreshStarted(at = THURSDAY_8AM + 1.minutes))
 

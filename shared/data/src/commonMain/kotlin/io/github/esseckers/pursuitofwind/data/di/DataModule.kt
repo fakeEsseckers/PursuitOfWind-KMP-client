@@ -7,14 +7,10 @@ import io.github.esseckers.pursuitofwind.data.internal.network.AuthSession
 import io.github.esseckers.pursuitofwind.data.internal.network.HttpClients
 import io.github.esseckers.pursuitofwind.data.internal.network.PursuitOfWindApi
 import io.github.esseckers.pursuitofwind.data.internal.network.RetryPolicy
-import io.github.esseckers.pursuitofwind.data.internal.sync.CrewFeedSync
-import io.github.esseckers.pursuitofwind.data.internal.sync.CrewStore
 import io.github.esseckers.pursuitofwind.data.repository.AccountRepository
-import io.github.esseckers.pursuitofwind.data.repository.CrewRepository
 import io.github.esseckers.pursuitofwind.data.repository.ForecastRepository
 import io.github.esseckers.pursuitofwind.data.repository.PreferencesRepository
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
-import io.github.esseckers.pursuitofwind.data.repository.RideRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
 import io.github.esseckers.pursuitofwind.data.repository.WindowAlertsRepository
 import io.ktor.client.engine.HttpClientEngine
@@ -68,15 +64,11 @@ fun dataModule(
         }
         single { PursuitOfWindApi(get<HttpClients>().api) }
         singleOf(::UserCache)
-        singleOf(::CrewStore)
-        single { CrewFeedSync(get(), get(), get(), get()) }
-        single { AccountRepository(session = get(), api = get(), platform = currentPlatform, userCache = get(), clients = get()) }
+        single { AccountRepository(session = get(), api = get(), userCache = get(), clients = get()) }
         singleOf(::ProfileRepository)
         singleOf(::PreferencesRepository)
         singleOf(::SpotRepository)
         singleOf(::ForecastRepository)
-        singleOf(::CrewRepository)
-        singleOf(::RideRepository)
         singleOf(::WindowAlertsRepository)
     }
 

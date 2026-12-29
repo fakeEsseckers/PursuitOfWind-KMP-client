@@ -14,8 +14,6 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -24,9 +22,9 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -44,43 +42,32 @@ import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.github.esseckers.pursuitofwind.app.language.AppLocale
-import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
-import io.github.esseckers.pursuitofwind.core.platform.BackgroundRefreshScheduler
-import io.github.esseckers.pursuitofwind.core.platform.NotificationPermission
-import io.github.esseckers.pursuitofwind.core.platform.ShareLauncher
-import io.github.esseckers.pursuitofwind.core.platform.TextClipboard
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
+import io.github.esseckers.pursuitofwind.data.model.AppLanguage
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
-import io.github.esseckers.pursuitofwind.data.repository.CrewRepository
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
-import io.github.esseckers.pursuitofwind.data.repository.WindowAlertsRepository
-import io.github.esseckers.pursuitofwind.engine.model.Bearing
-import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SUNDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.alex
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
 import io.github.esseckers.pursuitofwind.testing.RecordingAppLocale
-import io.github.esseckers.pursuitofwind.testing.RecordingBackgroundRefreshScheduler
-import io.github.esseckers.pursuitofwind.testing.RecordingNotificationPermission
-import io.github.esseckers.pursuitofwind.testing.RecordingShareLauncher
-import io.github.esseckers.pursuitofwind.testing.RecordingTextClipboard
 import io.github.esseckers.pursuitofwind.testing.ScriptedSpotMap
+import io.github.esseckers.pursuitofwind.testing.addSpot
+import io.github.esseckers.pursuitofwind.testing.addSpotOnMap
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
-import io.github.esseckers.pursuitofwind.testing.showList
 import io.github.esseckers.pursuitofwind.testing.testGraph
+import io.github.esseckers.pursuitofwind.testing.useMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.value
+import io.github.esseckers.pursuitofwind.testing.waitForTag
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.setMain
-import kotlinx.datetime.TimeZone
 import org.koin.compose.KoinIsolatedContext
 import java.util.Locale
 import kotlin.test.AfterTest
@@ -98,10 +85,9 @@ import kotlin.time.Duration.Companion.hours
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class AppNavigationTest {
     private val clock = ControllableClock(at(SATURDAY, 8))
-    private var crew = false
     private val lazyGraph =
         lazy {
-            testGraph(clock, features = AppFeatures(crew = crew)).also { graph ->
+            testGraph(clock).also { graph ->
                 // The desktop test runtime has no main dispatcher. Unconfined runs ViewModel work on the thread that
                 // resumes it, and counts every thread as the main one, which is what lifecycle checks when the
                 // navigation moves entries. It gives up the app's one-main-thread guarantee, which is fine for one
@@ -111,11 +97,8 @@ class AppNavigationTest {
                         .get<ProfileRepository>()
                         .save(alex())
                         .value()
-                    graph.koin
-                        .get<SpotRepository>()
-                        .follow(NORDSTRAND, 2.hours, favorite = true)
-                        .value()
                 }
+                graph.addSpot()
             }
         }
     private val graph by lazyGraph
@@ -128,7 +111,7 @@ class AppNavigationTest {
 
     @BeforeTest
     fun english() {
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        useMainDispatcher(Dispatchers.Unconfined)
         Locale.setDefault(Locale.ENGLISH)
     }
 
@@ -225,7 +208,7 @@ class AppNavigationTest {
 
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("profile.form")).fetchSemanticsNodes().isNotEmpty() }
             onNode(isHeading() and hasText("Profile")).assertIsDisplayed()
-            onNodeWithTag("profile.name").assert(hasText("Alex"))
+            onNodeWithTag("profile.weight").assert(hasText("80"))
             onNodeWithTag("tab.profile").assertIsSelected()
 
             onNodeWithTag("tab.today").performClick()
@@ -234,33 +217,29 @@ class AppNavigationTest {
         }
 
     @Test
-    fun `a rider without a favorite picks one from Today and gets an answer`() =
+    fun `a rider without a spot adds one from Today and gets an answer`() =
         runComposeUiTest {
+            // Its last spot went on another device: this one starts at Today with what it cached and finds out there.
             runBlocking {
                 graph.koin
                     .get<SpotRepository>()
-                    .follow(NORDSTRAND, 2.hours, favorite = false)
+                    .remove(NORDSTRAND)
                     .value()
             }
             setContent {
                 KoinIsolatedContext(graph) {
-                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
+                    CompositionLocalProvider(
+                        LocalViewModelStoreOwner provides owner,
+                    ) { PursuitOfWindTheme { AppNavigation(start = Destination.Today, language = AppLanguage.SYSTEM) } }
                 }
             }
 
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.pickSpots")).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("today.pickSpots").performClick()
-
-            showList("spots")
-
-            val nordstrand = "spots.toggle.nordstrand-bay"
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(nordstrand)).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("spots.list").performScrollToNode(hasTestTag(nordstrand))
-            onNodeWithTag(nordstrand).performClick()
-            onNodeWithTag("spots.done").performClick()
+            waitForTag("today.addSpot")
+            onNodeWithTag("today.addSpot").performClick()
+            addSpotOnMap(graph)
 
             val saturday = "today.day.$SATURDAY"
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(saturday)).fetchSemanticsNodes().isNotEmpty() }
+            waitForTag(saturday)
             onNodeWithTag("tab.today").assertIsSelected()
         }
 
@@ -289,146 +268,65 @@ class AppNavigationTest {
         }
 
     @Test
-    fun `on a phone spots added from the Spots tab show there and a spot's forecast returns to the tab`() =
+    fun `on a phone a spot added from the Spots tab shows there and its forecast returns to the tab`() =
         runSkikoComposeUiTest(size = Size(PHONE_WIDTH, PHONE_HEIGHT)) {
-            setContent {
-                KoinIsolatedContext(graph) {
-                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
-                }
-            }
-
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
+            showApp()
+            waitForTag("today.header")
             onNodeWithTag("tab.spots").performClick()
-            showList("myspots")
-            waitUntil(
-                timeoutMillis = TIMEOUT_MS,
-            ) { onAllNodes(hasTestTag("myspots.card.nordstrand-bay")).fetchSemanticsNodes().isNotEmpty() }
+            waitForTag("myspots.card.spt_0001")
             onNodeWithTag("myspots.add").performClick()
+            addSpotOnMap(graph, name = "Sand Spit")
 
-            showList("spots")
-
-            val salt = "spots.toggle.salt-lagoon"
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(salt)).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("spots.list").performScrollToNode(hasTestTag(salt))
-            onNodeWithTag(salt).performClick()
-            onNodeWithTag("spots.done").performClick()
-
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("myspots.card.salt-lagoon")).fetchSemanticsNodes().isNotEmpty() }
+            // Back on the tab once the spot is added.
+            waitForTag("myspots.list")
             onNodeWithTag("tab.spots").assertIsSelected()
-            onNodeWithTag("myspots.list").performScrollToNode(hasTestTag("myspots.open.nordstrand-bay"))
-            onNodeWithTag("myspots.open.nordstrand-bay").performClick()
-
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.ready")).fetchSemanticsNodes().isNotEmpty() }
+            openFromList("spt_0002")
+            waitUntil(timeoutMillis = TIMEOUT_MS) { forecastOf("Sand Spit") }
+            waitForTag("spot.ready")
             onNodeWithContentDescription("Back").performClick()
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("myspots.list")).fetchSemanticsNodes().isNotEmpty() }
+            waitForTag("myspots.list")
             onNodeWithTag("tab.spots").assertIsSelected()
         }
 
     @Test
-    fun `the coordinates of a spot in the picker go to the clipboard and a snackbar says so`() =
-        runComposeUiTest {
-            showApp()
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("tab.spots").performClick()
-            showList("myspots")
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("myspots.add")).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("myspots.add").performClick()
-
-            showList("spots")
-
-            val copy = "spots.copy.salt-lagoon"
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(copy)).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("spots.list").performScrollToNode(hasTestTag(copy))
-            onNodeWithTag(copy).performClick()
-
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasText("Coordinates copied")).fetchSemanticsNodes().isNotEmpty() }
-            val clipboard = graph.koin.get<TextClipboard>() as RecordingTextClipboard
-            assertEquals(listOf("Coordinates" to "53.07120, 8.21560"), clipboard.copied)
-        }
-
-    @Test
-    fun `where the system shows what was copied the picker says nothing more`() =
-        runComposeUiTest {
-            val clipboard = graph.koin.get<TextClipboard>() as RecordingTextClipboard
-            clipboard.systemShows = true
-            showApp()
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("tab.spots").performClick()
-            showList("myspots")
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("myspots.add")).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("myspots.add").performClick()
-
-            showList("spots")
-
-            val copy = "spots.copy.dune-point"
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(copy)).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("spots.list").performScrollToNode(hasTestTag(copy))
-            onNodeWithTag(copy).performClick()
-
-            waitUntil(timeoutMillis = TIMEOUT_MS) { clipboard.copied.isNotEmpty() }
-            waitForIdle()
-            assertEquals(listOf("Coordinates" to "55.01570, 8.43520"), clipboard.copied)
-            onNode(hasText("Coordinates copied")).assertDoesNotExist()
-        }
-
-    @Test
-    fun `on a phone a spot added on the map from the picker comes back chosen and shows on the Spots tab`() =
+    fun `on a phone a removed spot comes back with Undo and stays after a refresh`() =
         runSkikoComposeUiTest(size = Size(PHONE_WIDTH, PHONE_HEIGHT)) {
             showApp()
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
+            waitForTag("today.header")
             onNodeWithTag("tab.spots").performClick()
-            showList("myspots")
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("myspots.add")).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("myspots.add").performClick()
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spots.map")).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("spots.map").performClick()
+            waitForTag("myspots.remove.spt_0001")
+            onNodeWithTag("myspots.list").performScrollToNode(hasTestTag("myspots.remove.spt_0001"))
+            onNodeWithTag("myspots.remove.spt_0001").performClick()
 
-            val map = graph.koin.get<SpotMap>() as ScriptedSpotMap
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("map")).fetchSemanticsNodes().isNotEmpty() }
-            runOnIdle { map.longPress(GeoPoint(54.40, 8.60)) }
-            runOnIdle { map.tap(GeoPoint(54.40, 8.597)) }
-            onNodeWithTag("spotmap.name").performScrollTo().performTextInput("Sand Spit")
-            onNodeWithTag("spotmap.save").performScrollTo().performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasText("Undo")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("myspots.card.spt_0001").assertDoesNotExist()
+            onNodeWithText("Undo").performClick()
 
-            // Back in the picker once the spot is added and followed, with the new spot chosen.
-            waitUntil(timeoutMillis = TIMEOUT_MS) {
-                onAllNodes(hasTestTag("spotmap.name")).fetchSemanticsNodes().isEmpty() &&
-                    onAllNodes(hasTestTag("spots.view")).fetchSemanticsNodes().isNotEmpty()
-            }
-            showList("spots")
-            val added =
+            // The spot added in its place is as it was, under an id of its own.
+            waitForTag("myspots.open.spt_0002")
+            onNodeWithTag("myspots.refresh").performClick()
+            waitForIdle()
+            val left =
                 runBlocking {
                     graph.koin
                         .get<SpotRepository>()
-                        .mySpots
+                        .spots
                         .first()
                         .value
-                        .single { it.spot.name == "Sand Spit" }
+                        .map { it.name to it.drive }
                 }
-            val toggle = "spots.toggle.${added.spot.id.value}"
-            onNodeWithTag("spots.list").performScrollToNode(hasTestTag(toggle))
-            onNodeWithTag(toggle).assertIsOn()
-            onNodeWithTag("spots.done").performClick()
-
-            val card = "myspots.card.${added.spot.id.value}"
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(card)).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("tab.spots").assertIsSelected()
+            assertEquals(listOf("Nordstrand Bay" to 2.hours), left)
+            onNodeWithTag("myspots.card.spt_0001").assertDoesNotExist()
         }
 
     @Test
-    fun `on a phone a spot the rider added is changed on the map from the Spots tab`() =
+    fun `on a phone a spot is changed on the map from the Spots tab`() =
         runSkikoComposeUiTest(size = Size(PHONE_WIDTH, PHONE_HEIGHT)) {
-            val mine =
-                runBlocking {
-                    val spots = graph.koin.get<SpotRepository>()
-                    val added = spots.addSpot("Sand Spit", GeoPoint(54.40, 8.60), Bearing(270.0), TimeZone.of("Europe/Berlin")).value()
-                    spots.follow(added.id, 1.hours, favorite = true).value()
-                    added.id.value
-                }
+            val mine = NORDSTRAND.value
             showApp()
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("tab.spots").performClick()
-            showList("myspots")
+            waitForTag("myspots.list")
             val change = "myspots.change.$mine"
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(change)).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("myspots.list").performScrollToNode(hasTestTag(change))
@@ -444,107 +342,6 @@ class AppNavigationTest {
                 onAllNodes(hasTestTag("myspots.card.$mine") and hasAnyDescendant(hasText("North Spit"))).fetchSemanticsNodes().isNotEmpty()
             }
             onNodeWithTag("tab.spots").assertIsSelected()
-        }
-
-    @Test
-    fun `a rider joins the Weekend Crew from the Crew tab takes a seat and invites a friend`() =
-        runComposeUiTest {
-            crew = true
-            showApp()
-
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("tab.crew").performClick()
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("crew.none")).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("crew.join").performClick()
-            onNodeWithTag("crew.joinDialog.field").performTextInput("wind-4kq7")
-            onNodeWithTag("crew.joinDialog.confirm").performClick()
-
-            val ride = "crew.ride.rid_7f3c"
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(ride)).fetchSemanticsNodes().isNotEmpty() }
-            onNode(isHeading() and hasText("Weekend Crew")).assertIsDisplayed()
-            onNodeWithTag("crew.list").performScrollToNode(hasTestTag(ride))
-            onNodeWithTag("crew.action.rid_7f3c").performClick()
-            waitUntil(timeoutMillis = TIMEOUT_MS) {
-                onAllNodes(hasContentDescription("Leave the ride to Nordstrand Bay")).fetchSemanticsNodes().isNotEmpty()
-            }
-            onNodeWithTag("crew.list").performScrollToNode(hasTestTag("crew.share"))
-            onNodeWithTag("crew.share").performClick()
-
-            waitUntil(timeoutMillis = TIMEOUT_MS) { (graph.koin.get<ShareLauncher>() as RecordingShareLauncher).shared.isNotEmpty() }
-            assertEquals(
-                listOf(
-                    "Join my kite crew “Weekend Crew” in Pursuit Of Wind with the invite code WIND-4KQ7, " +
-                        "or open pursuitofwind://invite/WIND-4KQ7 on a phone that has the app.",
-                ),
-                (graph.koin.get<ShareLauncher>() as RecordingShareLauncher).shared,
-            )
-        }
-
-    @Test
-    fun `Invite friends on the snackbar of a new crew shares that crew even after switching to another`() =
-        runComposeUiTest {
-            crew = true
-            runBlocking {
-                graph.koin
-                    .get<CrewRepository>()
-                    .join("WIND-4KQ7")
-                    .value()
-            }
-            showApp()
-
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("tab.crew").performClick()
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(isHeading() and hasText("Weekend Crew")).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("crew.list").performScrollToNode(hasTestTag("crew.create"))
-            onNodeWithTag("crew.create").performClick()
-            onNodeWithTag("crew.createDialog.field").performTextInput("Night Owls")
-            onNodeWithTag("crew.createDialog.confirm").performClick()
-
-            val snackbarAction = hasText("Invite friends") and !hasTestTag("crew.share")
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(snackbarAction).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("crew.choose.crw_weekend").performClick()
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(isHeading() and hasText("Weekend Crew")).fetchSemanticsNodes().isNotEmpty() }
-            onNode(snackbarAction).performClick()
-
-            val launcher = graph.koin.get<ShareLauncher>() as RecordingShareLauncher
-            waitUntil(timeoutMillis = TIMEOUT_MS) { launcher.shared.isNotEmpty() }
-            val shared = launcher.shared.single()
-            assertTrue("“Night Owls”" in shared, shared)
-            assertFalse("WIND-4KQ7" in shared, shared)
-        }
-
-    @Test
-    fun `I'm going on a GO day offers the crew a ride that Today and the Crew tab then show`() =
-        runComposeUiTest {
-            crew = true
-            runBlocking {
-                graph.koin
-                    .get<CrewRepository>()
-                    .join("WIND-4KQ7")
-                    .value()
-            }
-            showApp()
-
-            val offer = "today.offer.$SATURDAY"
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(offer)).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("today.days").performScrollToNode(hasTestTag(offer))
-            onNodeWithTag(offer).performClick()
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("offer.summary")).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("tab.today").assertDoesNotExist()
-            onNodeWithTag("offer.meeting").performTextInput("Old harbour car park")
-            onNodeWithTag("offer.submit").performClick()
-
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.days")).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("today.days").performScrollToNode(hasTestTag("today.day.$SATURDAY"))
-            // Saturday's time to leave has passed at 08:00, so the ride leaves at the next quarter hour.
-            waitUntil(timeoutMillis = TIMEOUT_MS) {
-                onAllNodes(hasText("You drive, leaving at 08:15", substring = true)).fetchSemanticsNodes().isNotEmpty()
-            }
-            onNodeWithTag(offer).assertDoesNotExist()
-            onNodeWithTag("tab.crew").performClick()
-            waitUntil(timeoutMillis = TIMEOUT_MS) {
-                onAllNodes(hasContentDescription("Cancel the ride to Nordstrand Bay")).fetchSemanticsNodes().isNotEmpty()
-            }
         }
 
     @Test
@@ -598,33 +395,46 @@ class AppNavigationTest {
     @Test
     fun `on a tablet a spot opened from Spots shows beside the list and the next one takes its place`() =
         runSkikoComposeUiTest(size = Size(TABLET_WIDTH, TABLET_HEIGHT)) {
-            runBlocking {
-                graph.koin
-                    .get<SpotRepository>()
-                    .follow(LAKE_WEISS, 1.hours, favorite = false)
-                    .value()
-            }
+            val lakeWeiss = graph.addSpot("Lake Weiss", drive = 1.hours, location = GeoPoint(52.4123, 11.6274))
             showApp()
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("tab.spots").performClick()
-            showList("myspots")
+            waitForTag("myspots.list")
             // Until a spot is opened, the pane beside the list says where its forecast will show.
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("myspots.noSpot")).fetchSemanticsNodes().isNotEmpty() }
 
-            openFromList("nordstrand-bay")
+            openFromList("spt_0001")
             waitUntil(timeoutMillis = TIMEOUT_MS) { forecastOf("Nordstrand Bay") }
             onNodeWithTag("myspots.list").assertIsDisplayed()
             onNodeWithTag("myspots.noSpot").assertDoesNotExist()
             val list = onNodeWithTag("myspots.list").getUnclippedBoundsInRoot()
             assertTrue(list.right <= onNodeWithTag("spot.ready").getUnclippedBoundsInRoot().left)
 
-            openFromList("lake-weiss")
+            openFromList(lakeWeiss.id.value)
             waitUntil(timeoutMillis = TIMEOUT_MS) { forecastOf("Lake Weiss") && !forecastOf("Nordstrand Bay") }
 
             // The second forecast took the first one's place, so back returns to the list.
             onNodeWithContentDescription("Back").performClick()
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("myspots.noSpot")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("spot.ready").assertDoesNotExist()
+            onNodeWithTag("tab.spots").assertIsSelected()
+        }
+
+    @Test
+    fun `on a tablet a spot removed from the list takes its forecast beside the list with it`() =
+        runSkikoComposeUiTest(size = Size(TABLET_WIDTH, TABLET_HEIGHT)) {
+            showApp()
+            waitForTag("today.header")
+            onNodeWithTag("tab.spots").performClick()
+            openFromList("spt_0001")
+            waitUntil(timeoutMillis = TIMEOUT_MS) { forecastOf("Nordstrand Bay") }
+
+            onNodeWithTag("myspots.list").performScrollToNode(hasTestTag("myspots.remove.spt_0001"))
+            onNodeWithTag("myspots.remove.spt_0001").performClick()
+
+            // The pane is as before a spot was opened, not a "Spot not found" that Undo would not mend.
+            waitForTag("myspots.noSpot")
+            assertFalse(forecastOf("Nordstrand Bay"))
             onNodeWithTag("tab.spots").assertIsSelected()
         }
 
@@ -695,8 +505,7 @@ class AppNavigationTest {
 
             onNodeWithTag("myspots.list").assertDoesNotExist()
             onNodeWithContentDescription("Back").performClick()
-            // Restored, the tab opens on the map again.
-            showList("myspots")
+            waitForTag("myspots.list")
             onNodeWithTag("tab.spots").assertIsSelected()
         }
 
@@ -706,7 +515,7 @@ class AppNavigationTest {
             restoreWithNordstrandOpen()
 
             // The key still says it was opened from the list, so it shows beside it again.
-            showList("myspots")
+            waitForTag("myspots.list")
             val list = onNodeWithTag("myspots.list").getUnclippedBoundsInRoot()
             assertTrue(list.right <= onNodeWithTag("spot.ready").getUnclippedBoundsInRoot().left)
         }
@@ -801,8 +610,8 @@ class AppNavigationTest {
     private fun ComposeUiTest.openNordstrandFromSpots() {
         waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("tab.spots").performClick()
-        showList("myspots")
-        val open = "myspots.open.nordstrand-bay"
+        waitForTag("myspots.list")
+        val open = "myspots.open.spt_0001"
         waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(open)).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("myspots.list").performScrollToNode(hasTestTag(open))
         onNodeWithTag(open).performClick()
@@ -816,8 +625,6 @@ class AppNavigationTest {
     }
 
     private companion object {
-        val LAKE_WEISS = SpotId("lake-weiss")
-
         /** Room, DataStore and the HTTP engine run on real threads here; leave room for a cold JVM on CI. */
         const val TIMEOUT_MS = 10_000L
 

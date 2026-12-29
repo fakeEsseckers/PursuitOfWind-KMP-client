@@ -12,6 +12,7 @@ import io.github.esseckers.pursuitofwind.core.ui.DayLabel
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
 import io.github.esseckers.pursuitofwind.data.fake.NetworkMode
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.repository.ForecastRepository
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
@@ -24,24 +25,25 @@ import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SUNDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.alex
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
-import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.AddUi
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailIntent
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState.Content
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState.Missing
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotHeaderUi
 import io.github.esseckers.pursuitofwind.testing.HeldRequests
+import io.github.esseckers.pursuitofwind.testing.addSpot
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.testGraph
+import io.github.esseckers.pursuitofwind.testing.useMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.value
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.http.HttpMethod
-import kotlinx.coroutines.Dispatchers
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toLocalDateTime
 import org.koin.core.Koin
@@ -64,29 +66,27 @@ import kotlin.time.Duration.Companion.seconds
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SpotDetailViewModelTest {
-    private val saltLagoon = SpotId("salt-lagoon")
     private val dispatcher = StandardTestDispatcher()
     private val clock = ControllableClock(at(SATURDAY, 8))
-    private val follows = HeldRequests { it.method == HttpMethod.Put && it.url.encodedPath.startsWith("/v1/me/spots/") }
-    private val catalogReads = HeldRequests { it.method == HttpMethod.Get && it.url.encodedPath == "/v1/spots/catalog" }
+    private val spotReads = HeldRequests { it.method == HttpMethod.Get && it.url.encodedPath == "/v1/spots" }
+    private val nordstrandForecast = HeldRequests { it.url.encodedPath == "/v1/spots/spt_0001/forecast" }
     private val nowhereForecast = HeldRequests { it.url.encodedPath == "/v1/spots/nowhere/forecast" }
-    private val koin: Koin =
+    private val graph =
         testGraph(
             clock,
             module {
                 single<HttpClientEngine> {
-                    follows.engine(
-                        catalogReads.engine(nowhereForecast.engine(get<FakePursuitOfWindServer>())),
-                    )
+                    spotReads.engine(nordstrandForecast.engine(nowhereForecast.engine(get<FakePursuitOfWindServer>())))
                 }
             },
-        ).koin
+        )
+    private val koin: Koin = graph.koin
     private val server get() = koin.get<FakePursuitOfWindServer>()
     private val viewModels = ViewModelStore()
 
     @BeforeTest
     fun setMainDispatcher() {
-        Dispatchers.setMain(dispatcher)
+        useMainDispatcher(dispatcher)
     }
 
     @AfterTest
@@ -114,15 +114,15 @@ class SpotDetailViewModelTest {
             },
         )[SpotDetailViewModel::class]
 
-    private suspend fun riderFollowingNordstrand() {
+    private suspend fun riderWithNordstrand() {
         koin.get<ProfileRepository>().save(alex()).value()
-        koin.get<SpotRepository>().follow(NORDSTRAND, 2.hours, favorite = true).value()
+        graph.addSpot()
     }
 
     @Test
-    fun `a followed spot shows today from the current hour, with its drive in the header`() =
+    fun `a spot shows today from the current hour, with its drive in the header`() =
         runTest(dispatcher) {
-            riderFollowingNordstrand()
+            riderWithNordstrand()
 
             viewModel().state.test(timeout = TURBINE_TIMEOUT) {
                 val ready = awaitReady()
@@ -142,15 +142,14 @@ class SpotDetailViewModelTest {
                         .last()
                         .start,
                 )
-                assertNull(ready.add)
                 cancelAndIgnoreRemainingEvents()
             }
         }
 
     @Test
-    fun `a followed spot shows the day it was opened for`() =
+    fun `a spot shows the day it was opened for`() =
         runTest(dispatcher) {
-            riderFollowingNordstrand()
+            riderWithNordstrand()
 
             viewModel(date = SUNDAY).state.test(timeout = TURBINE_TIMEOUT) {
                 val ready = awaitReady()
@@ -177,7 +176,7 @@ class SpotDetailViewModelTest {
     @Test
     fun `a day in the past shows today`() =
         runTest(dispatcher) {
-            riderFollowingNordstrand()
+            riderWithNordstrand()
 
             viewModel(date = FRIDAY).state.test(timeout = TURBINE_TIMEOUT) {
                 val content = awaitReady().content as Content.Ready
@@ -196,7 +195,7 @@ class SpotDetailViewModelTest {
     @Test
     fun `a tap on an hour shows its details`() =
         runTest(dispatcher) {
-            riderFollowingNordstrand()
+            riderWithNordstrand()
             val viewModel = viewModel()
 
             viewModel.state.test(timeout = TURBINE_TIMEOUT) {
@@ -212,7 +211,7 @@ class SpotDetailViewModelTest {
     @Test
     fun `a forecast fetched minutes ago is not fetched again`() =
         runTest(dispatcher) {
-            riderFollowingNordstrand()
+            riderWithNordstrand()
             koin.get<ForecastRepository>().refresh(NORDSTRAND).value()
 
             viewModel().state.test(timeout = TURBINE_TIMEOUT) {
@@ -233,7 +232,7 @@ class SpotDetailViewModelTest {
     @Test
     fun `offline with nothing cached shows an error and a retry recovers`() =
         runTest(dispatcher) {
-            riderFollowingNordstrand()
+            riderWithNordstrand()
             server.networkMode = NetworkMode.OFFLINE
             val viewModel = viewModel()
 
@@ -247,130 +246,41 @@ class SpotDetailViewModelTest {
         }
 
     @Test
-    fun `a spot of the catalog the rider does not follow shows its forecast and offers Add to mine`() =
+    fun `a spot that is not the rider's is looked up once and then says it is not found, without a forecast request`() =
         runTest(dispatcher) {
-            riderFollowingNordstrand()
-
-            viewModel(spotId = saltLagoon).state.test(timeout = TURBINE_TIMEOUT) {
-                val ready = awaitReady()
-
-                assertEquals(SpotHeaderUi("Salt Lagoon", null), ready.header)
-                assertIs<Content.Ready>(ready.content)
-                assertEquals(AddUi(busy = false, error = null, drive = 60.minutes), ready.add)
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
-
-    @Test
-    fun `adding the spot follows it as a favorite with the usual drive and the header shows the drive`() =
-        runTest(dispatcher) {
-            riderFollowingNordstrand()
-            val viewModel = viewModel(spotId = saltLagoon)
-
-            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
-                awaitReady()
-                viewModel.onIntent(SpotDetailIntent.Add)
-                val added = awaitState { it.header?.drive != null }
-
-                assertEquals(60.minutes, added.header?.drive)
-                assertNull(added.add)
-                cancelAndIgnoreRemainingEvents()
-            }
-            val followed =
-                koin
-                    .get<SpotRepository>()
-                    .mySpots
-                    .first()
-                    .value
-                    .single { it.spot.id == saltLagoon }
-            assertEquals(60.minutes to true, followed.drive to followed.favorite)
-        }
-
-    @Test
-    fun `a rider who drives at most half an hour adds a spot with that drive and sees windows for it`() =
-        runTest(dispatcher) {
-            koin.get<ProfileRepository>().save(alex().let { it.copy(own = it.own.copy(maxDrive = 30.minutes)) }).value()
-            koin.get<SpotRepository>().follow(NORDSTRAND, 20.minutes, favorite = true).value()
-            val viewModel = viewModel(spotId = saltLagoon)
-
-            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
-                val ready = awaitReady()
-
-                assertEquals(30.minutes, ready.add?.drive)
-                viewModel.onIntent(SpotDetailIntent.Add)
-                assertEquals(30.minutes, awaitState { it.header?.drive != null }.header?.drive)
-                cancelAndIgnoreRemainingEvents()
-            }
-            val followed =
-                koin
-                    .get<SpotRepository>()
-                    .mySpots
-                    .first()
-                    .value
-                    .single { it.spot.id == saltLagoon }
-            assertEquals(30.minutes, followed.drive)
-        }
-
-    @Test
-    fun `a failed add says why and keeps the button, and another try works`() =
-        runTest(dispatcher) {
-            riderFollowingNordstrand()
-            val viewModel = viewModel(spotId = saltLagoon)
-
-            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
-                awaitReady()
-                server.networkMode = NetworkMode.OFFLINE
-                viewModel.onIntent(SpotDetailIntent.Add)
-                val failed = awaitState { it.add?.error != null }
-
-                assertEquals(AddUi(busy = false, error = Res.string.error_network, drive = 60.minutes), failed.add)
-                assertNull(failed.header?.drive)
-
-                server.networkMode = NetworkMode.NORMAL
-                viewModel.onIntent(SpotDetailIntent.Add)
-                assertEquals(60.minutes, awaitState { it.header?.drive != null }.header?.drive)
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
-
-    @Test
-    fun `adding twice at once sends one request`() =
-        runTest(dispatcher) {
-            riderFollowingNordstrand()
-            val viewModel = viewModel(spotId = saltLagoon)
-            val before = follows.sent
-
-            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
-                awaitReady()
-                viewModel.onIntent(SpotDetailIntent.Add)
-                viewModel.onIntent(SpotDetailIntent.Add)
-                awaitState { it.header?.drive != null }
-                cancelAndIgnoreRemainingEvents()
-            }
-            assertEquals(1, follows.sent - before)
-        }
-
-    @Test
-    fun `a spot in neither list is looked up once in the catalog and then says it is not found, without a forecast request`() =
-        runTest(dispatcher) {
-            riderFollowingNordstrand()
+            riderWithNordstrand()
 
             viewModel(spotId = SpotId("nowhere")).state.test(timeout = TURBINE_TIMEOUT) {
                 val missing = awaitState { it.content is Content.Missing }
 
                 assertEquals(Content.Missing(Missing.SPOT), missing.content)
                 assertNull(missing.header)
-                assertNull(missing.add)
                 cancelAndIgnoreRemainingEvents()
             }
-            assertEquals(1, catalogReads.sent)
+            assertEquals(1, spotReads.sent)
             assertEquals(0, nowhereForecast.sent)
+        }
+
+    @Test
+    fun `a spot added on another device is found when a link opens it here`() =
+        runTest(dispatcher) {
+            koin.get<ProfileRepository>().save(alex()).value()
+            val added = graph.addSpot()
+            // This device last asked for the spots before that one was there.
+            spotReads.answered = """{"items":[]}"""
+            koin.get<SpotRepository>().refresh().value()
+            spotReads.answered = null
+
+            viewModel(spotId = added.id).state.test(timeout = TURBINE_TIMEOUT) {
+                assertEquals(SpotHeaderUi("Nordstrand Bay", 2.hours), awaitReady().header)
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 
     @Test
     fun `an unknown spot offline shows the error and a retry looks again`() =
         runTest(dispatcher) {
-            riderFollowingNordstrand()
+            riderWithNordstrand()
             server.networkMode = NetworkMode.OFFLINE
             val viewModel = viewModel(spotId = SpotId("nowhere"))
 
@@ -379,6 +289,56 @@ class SpotDetailViewModelTest {
                 server.networkMode = NetworkMode.NORMAL
                 viewModel.onIntent(SpotDetailIntent.Refresh)
                 assertEquals(Content.Missing(Missing.SPOT), awaitState { it.content is Content.Missing }.content)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a spot deleted while its fresh forecast is shown is not found`() =
+        runTest(dispatcher) {
+            riderWithNordstrand()
+            koin.get<ForecastRepository>().refresh(NORDSTRAND).value()
+
+            viewModel().state.test(timeout = TURBINE_TIMEOUT) {
+                assertFalse(awaitReady().inputs.refresh.finished, "A fresh forecast is not fetched again")
+                koin.get<SpotRepository>().remove(NORDSTRAND).value()
+
+                // The spot and its hours are read apart, so the hours can be seen gone a moment before the spot is.
+                assertEquals(Content.Missing(Missing.SPOT), awaitState { it.content is Content.Missing }.content)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a spot moved while its forecast is shown gets the forecast of the new place`() =
+        runTest(dispatcher) {
+            riderWithNordstrand()
+            val there = GeoPoint(54.60, 8.35)
+
+            viewModel().state.test(timeout = TURBINE_TIMEOUT) {
+                awaitReady()
+                koin.get<SpotRepository>().change(NORDSTRAND) { it.copy(location = there) }.value()
+
+                val moved = awaitState { it.inputs.place == there && it.content is Content.Ready && !it.isRefreshing }
+                assertEquals(there, moved.route)
+                assertEquals(2, nordstrandForecast.sent)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a moved spot whose forecast cannot be fetched says so and waits for a pull`() =
+        runTest(dispatcher) {
+            riderWithNordstrand()
+
+            viewModel().state.test(timeout = TURBINE_TIMEOUT) {
+                awaitReady()
+                nordstrandForecast.refused = HttpStatusCode.UnprocessableEntity
+                koin.get<SpotRepository>().change(NORDSTRAND) { it.copy(location = GeoPoint(54.60, 8.35)) }.value()
+
+                awaitState { it.content is Content.Error && it.inputs.refresh.error != null }
+                runCurrent()
+                assertEquals(2, nordstrandForecast.sent)
                 cancelAndIgnoreRemainingEvents()
             }
         }

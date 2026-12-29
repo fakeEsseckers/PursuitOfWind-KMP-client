@@ -186,8 +186,7 @@ private data class MapColors(
     val rideable: Color,
     val danger: Color,
     val pin: Color,
-    val followed: Color,
-    val other: Color,
+    val spot: Color,
     val outline: Color,
     val name: Color,
 ) {
@@ -200,8 +199,7 @@ private data class MapColors(
                 rideable = verdicts.go.accent,
                 danger = verdicts.noGo.accent,
                 pin = scheme.tertiary,
-                followed = scheme.primary,
-                other = scheme.secondary,
+                spot = scheme.primary,
                 outline = Color.White,
                 name = Color.Black,
             )
@@ -210,7 +208,7 @@ private data class MapColors(
 }
 
 /**
- * The pin of the spot being placed under the catalog's markers, so a marker on top of the pin stays tappable, and the
+ * The pin of the spot being placed under the markers, so a marker on top of the pin stays tappable, and the
  * rider's position ([location]) when the screen shows it.
  */
 @Composable
@@ -240,8 +238,8 @@ private fun SpotLayers(
 }
 
 /**
- * The catalog's spots: the rider's favorites stand out, the selected one most, each with its name under it. A tap on
- * one goes to [onSpot]; with none, it goes on to the map.
+ * The rider's spots, each with its name under it; the selected one stands out. A tap on one goes to [onSpot]; with none,
+ * it goes on to the map.
  */
 @Composable
 @MaplibreComposable
@@ -251,23 +249,12 @@ private fun Markers(
     onSpot: ((SpotId) -> Unit)?,
 ) {
     val source = rememberGeoJsonSource(markers.markerPoints())
-    val followed = rememberGeoJsonSource(markers.filter { it.followed }.markerPoints())
     val selected = rememberGeoJsonSource(markers.filter { it.selected }.markerPoints())
     val tapped = markerTaps(onSpot)
     CircleLayer(
         id = "spots",
         source = source,
-        color = const(colors.other),
-        radius = const(7.dp),
-        strokeColor = const(colors.outline),
-        strokeWidth = const(2.dp),
-        onClick = tapped,
-        hitPadding = MARKER_HIT_PADDING,
-    )
-    CircleLayer(
-        id = "spots-mine",
-        source = followed,
-        color = const(colors.followed),
+        color = const(colors.spot),
         radius = const(8.dp),
         strokeColor = const(colors.outline),
         strokeWidth = const(2.dp),
@@ -333,5 +320,5 @@ private const val NAME = "name"
 /** A font OpenFreeMap serves glyphs for; MapLibre's default fonts are not among them. */
 private const val FONT = "Noto Sans Regular"
 
-/** Around a 7 dp marker, a touch target of 48 dp. */
-private val MARKER_HIT_PADDING = 17.dp
+/** Around an 8 dp marker, a touch target of 48 dp. */
+private val MARKER_HIT_PADDING = 16.dp

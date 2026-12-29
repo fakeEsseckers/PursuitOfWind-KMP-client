@@ -1,10 +1,10 @@
 package io.github.esseckers.pursuitofwind.feature.today.domain.entity
 
-import io.github.esseckers.pursuitofwind.data.model.MySpot
+import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.model.ForecastHour
 
-/** A favorite spot with its cached forecast hours. */
+/** A spot with its cached forecast hours. */
 internal data class SpotForecastEntity(
-    val spot: MySpot,
+    val spot: Spot,
     val hours: List<ForecastHour>,
 )

@@ -32,13 +32,12 @@ import io.github.esseckers.pursuitofwind.feature.spotdetail.alex
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.testGraph
+import io.github.esseckers.pursuitofwind.testing.useMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.value
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import org.koin.core.Koin
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -62,7 +61,7 @@ class ProfileViewModelTest {
 
     @BeforeTest
     fun setMainDispatcher() {
-        Dispatchers.setMain(dispatcher)
+        useMainDispatcher(dispatcher)
     }
 
     @AfterTest
@@ -86,7 +85,6 @@ class ProfileViewModelTest {
             viewModel.state.test(timeout = TURBINE_TIMEOUT) {
                 assertEquals(ProfileForm(), awaitState { !it.loading }.form)
                 viewModel.edit(
-                    ProfileEdit.Name("Mira"),
                     ProfileEdit.Weight("62,5"),
                     ProfileEdit.Level(SkillLevel.ADVANCED),
                     ProfileEdit.Kite(8.0, owned = true),
@@ -101,7 +99,6 @@ class ProfileViewModelTest {
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) { assertEquals(ProfileEffect.Saved, awaitItem()) }
 
             val stored = profiles.profile.first().value
-            assertEquals("Mira", stored?.displayName)
             assertEquals(62.5, stored?.rider?.weightKg)
             assertEquals(SkillLevel.ADVANCED, stored?.rider?.level)
             assertEquals(listOf(8.0), stored?.rider?.quiverM2)
@@ -120,7 +117,7 @@ class ProfileViewModelTest {
                 val invalid = awaitState { it.errors.isNotEmpty() }
 
                 assertEquals(
-                    mapOf(ProfileField.NAME to ProfileError.NAME_MISSING, ProfileField.WEIGHT to ProfileError.WEIGHT_OUT_OF_RANGE),
+                    mapOf(ProfileField.WEIGHT to ProfileError.WEIGHT_OUT_OF_RANGE),
                     invalid.errors,
                 )
                 assertFalse(invalid.saving)
@@ -140,7 +137,7 @@ class ProfileViewModelTest {
 
             viewModel.state.test(timeout = TURBINE_TIMEOUT) {
                 val loaded = awaitState { !it.loading }
-                assertEquals("Alex", loaded.form.name)
+                assertEquals("80", loaded.form.weightKg)
                 assertEquals(setOf(7.0, 9.0, 12.0), loaded.form.kitesM2)
                 assertFalse(loaded.hasChanges)
                 viewModel.onIntent(ProfileIntent.Save)
@@ -368,10 +365,15 @@ class ProfileViewModelTest {
 
             viewModel.state.test(timeout = TURBINE_TIMEOUT) {
                 awaitState { !it.loading && it.rentalKites }
-                viewModel.edit(ProfileEdit.Name("Alexander"))
+                viewModel.edit(ProfileEdit.Weight("78"))
                 assertEquals(true, awaitState { it.hasChanges }.hasChanges)
                 viewModel.onIntent(ProfileIntent.Save)
-                val saved = awaitState { !it.saving && !it.hasChanges && it.inputs.saved?.displayName == "Alexander" }
+                val saved =
+                    awaitState {
+                        !it.saving && !it.hasChanges && it.inputs.saved
+                            ?.own
+                            ?.weightKg == 78.0
+                    }
 
                 assertNull(saved.saveError)
                 assertEquals(true, saved.rentalKites)
@@ -380,7 +382,7 @@ class ProfileViewModelTest {
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) { assertEquals(ProfileEffect.Saved, awaitItem()) }
             profiles.refresh().value()
             val stored = profiles.profile.first().value
-            assertEquals("Alexander", stored?.displayName)
+            assertEquals(78.0, stored?.own?.weightKg)
             assertEquals(listOf(7.0, 9.0, 12.0), stored?.own?.quiverM2)
         }
 

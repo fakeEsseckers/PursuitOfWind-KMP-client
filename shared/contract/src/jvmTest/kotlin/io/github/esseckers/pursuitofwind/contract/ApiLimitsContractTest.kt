@@ -14,7 +14,6 @@ import kotlin.test.assertEquals
 class ApiLimitsContractTest {
     @Test
     fun `the rider profile`() {
-        assertEquals(ApiLimits.RiderProfile.DISPLAY_NAME_MAX_LENGTH.toDouble(), field("RiderProfile", "displayName", "maxLength"))
         assertEquals(ApiLimits.RiderProfile.WEIGHT_MIN_KG, field("RiderProfile", "weightKg", "minimum"))
         assertEquals(ApiLimits.RiderProfile.WEIGHT_MAX_KG, field("RiderProfile", "weightKg", "maximum"))
         assertEquals(ApiLimits.RiderProfile.QUIVER_MAX_KITES.toDouble(), field("RiderProfile", "quiverM2", "maxItems"))
@@ -39,36 +38,15 @@ class ApiLimitsContractTest {
     }
 
     @Test
-    fun `the drive to a followed spot`() {
-        listOf("MySpot", "MySpotUpdate").forEach { schema ->
+    fun `the drive to a spot`() {
+        listOf("Spot", "CreateSpotRequest", "SpotUpdate").forEach { schema ->
             assertEquals(0.0, field(schema, "driveMinutes", "minimum"), schema)
-            assertEquals(ApiLimits.MySpot.DRIVE_MAX_MINUTES.toDouble(), field(schema, "driveMinutes", "maximum"), schema)
+            assertEquals(ApiLimits.Spot.DRIVE_MAX_MINUTES.toDouble(), field(schema, "driveMinutes", "maximum"), schema)
         }
     }
 
     @Test
-    fun `a crew's name`() {
-        assertEquals(ApiLimits.Crew.NAME_MAX_LENGTH.toDouble(), field("CreateCrewRequest", "name", "maxLength"))
-    }
-
-    @Test
-    fun `a ride's meeting point and seats`() {
-        assertEquals(ApiLimits.Ride.MEETING_POINT_MAX_LENGTH.toDouble(), field("CreateRideRequest", "meetingPoint", "maxLength"))
-        listOf("CreateRideRequest", "Ride").forEach { schema ->
-            assertEquals(ApiLimits.Ride.SEATS_MIN.toDouble(), field(schema, "seatsTotal", "minimum"), schema)
-            assertEquals(ApiLimits.Ride.SEATS_MAX.toDouble(), field(schema, "seatsTotal", "maximum"), schema)
-        }
-        assertEquals(ApiLimits.Ride.SEATS_MAX.toDouble(), field("Ride", "seatsFree", "maximum"))
-    }
-
-    @Test
-    fun `pages and forecast hours`() {
-        val limit =
-            OpenApiSpec.root
-                .obj("components")
-                .obj("parameters")
-                .obj("Limit")
-                .obj("schema")
+    fun `forecast hours`() {
         val hours =
             OpenApiSpec
                 .operation("GET", "/v1/spots/{spotId}/forecast")
@@ -78,7 +56,6 @@ class ApiLimitsContractTest {
                 .single { it["name"]?.jsonPrimitive?.content == "hours" }
                 .obj("schema")
 
-        assertEquals(ApiLimits.Paging.LIMIT_MAX.toDouble(), limit.limit("maximum"))
         assertEquals(ApiLimits.Forecast.HOURS_MAX.toDouble(), hours.limit("maximum"))
     }
 

@@ -94,3 +94,6 @@ The tests of the crew build their graph with the switch on (`testGraph(features 
 - `Destination.SpotDetail.date` still says the day to show, but the screen shows only that day (or today): there are no day chips, so nothing on it sends the rider to another day, and `SpotDetailIntent.SelectDay` and `Selection.Day` are gone. A date in the past, or one the cached forecast does not cover until midnight, falls back to today.
 - `Destination.SpotMap` has a second optional key next to `editing`: `showing`, the id of a spot to open the map on. The spot's screen opens it from its map preview; back returns to the spot's screen. Both keys are registered in `navigationConfiguration` and survive saving the back stack.
 
+## Update: no Crew tab, no spot picker (2026-12-29)
+
+`Destination.Crew`, `OfferRide` and `PickSpots` are gone with the features behind them ([ADR 0022](0022-own-spots-only.md)), and so is the switch described in "the Crew tab is hidden for now". The tabs are Today, Spots and Profile. Setting up is `Welcome → SetUpProfile → SpotMap`: `Navigator.mapEndsSetup` tells the map that ends it (nothing under it, or what setting up puts there) from one opened from a tab, and `Navigator.finishMap` either replaces the stack with Today or goes back. A fresh launch with a profile and a fetched, empty list of spots starts on that map.

@@ -7,10 +7,9 @@ import kotlinx.coroutines.flow.combine
 import kotlin.time.Instant
 
 /**
- * Keeps the cache tied to one user. The spot catalog and forecasts are the same for everyone and stay; followed spots,
- * crews, rides, feed positions and the profile belong to the user who fetched them (`CacheOwnershipTest` checks that
- * every table is one or the other, and what goes). They are dropped when another user signs in, and when the server
- * created the user just now ([newUser], `201`): then whatever the cache holds was fetched from a server that has
+ * Keeps the cache tied to one user: the spots, their forecasts and the profile belong to the user who fetched them
+ * (`CacheOwnershipTest` checks that every table is emptied). They are dropped when another user signs in, and when the
+ * server created the user just now ([newUser], `201`): then whatever the cache holds was fetched from a server that has
  * forgotten it (the fake backend after a restart hands out the same ids again).
  */
 internal class UserCache(
@@ -28,7 +27,7 @@ internal class UserCache(
 
     /**
      * The account was deleted: the user's settings go first (the alerts, which could still tell the rider about windows
-     * of spots they followed, then the profile and the owner), then everything the user's tables hold. A step this
+     * at their spots, then the profile and the owner), then everything the user's tables hold. A step this
      * device's storage fails at is logged and the next one still runs: the account is gone either way. What such a
      * failure leaves belongs to a user who no longer exists; the next sign-in is a new user (`201`), and [claimFor]
      * with `newUser = true` drops it.
@@ -40,11 +39,9 @@ internal class UserCache(
 
     private suspend fun dropUserData() {
         database.withWriteTransaction {
-            database.spots().deleteMySpots()
-            database.crews().deleteCrews()
-            database.crews().deleteAllMembers()
-            database.rides().deleteAll()
-            database.syncState().deleteUserState()
+            database.spots().deleteAll()
+            database.forecasts().deleteAll()
+            database.syncState().deleteAll()
         }
     }
 }
@@ -53,11 +50,19 @@ internal class UserCache(
 internal fun <T> SyncStateDao.cached(
     key: String,
     values: Flow<T>,
-): Flow<Cached<T>> = combine(values, observe(key)) { value, state -> Cached(value, state?.updatedAt?.let(Instant::fromEpochMilliseconds)) }
+): Flow<Cached<T>> =
+    combine(values, observe(key)) { value, state ->
+        Cached(
+            value,
+            state?.let {
+                Instant.fromEpochMilliseconds(it.updatedAt)
+            },
+        )
+    }
 
 internal suspend fun SyncStateDao.markUpdated(
     key: String,
     at: Instant,
 ) {
-    upsert(SyncStateEntity(key, at.toEpochMilliseconds(), get(key)?.cursor))
+    upsert(SyncStateEntity(key, at.toEpochMilliseconds()))
 }

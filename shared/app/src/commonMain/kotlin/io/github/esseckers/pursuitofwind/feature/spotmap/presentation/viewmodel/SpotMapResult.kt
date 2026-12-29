@@ -56,7 +56,7 @@ internal sealed interface SpotMapResult {
         data object Cancelled : Placing
     }
 
-    /** The rider picks a spot of the catalog: to follow it, or to change it. */
+    /** The rider picks one of their spots, or starts to change it. */
     sealed interface Choosing : SpotMapResult {
         data class Selected(
             val spotId: SpotId,
@@ -67,16 +67,9 @@ internal sealed interface SpotMapResult {
         data object EditStarted : Choosing
     }
 
-    /**
-     * A save or a follow: started, a new spot that is in the catalog but could not be followed ([Added], before its
-     * [Failed]), or failed. Success closes the map.
-     */
+    /** A save: started, or failed. Success closes the map. */
     sealed interface Saving : SpotMapResult {
         data object Started : Saving
-
-        data class Added(
-            val spotId: SpotId,
-        ) : Saving
 
         data class Failed(
             val error: AppError,

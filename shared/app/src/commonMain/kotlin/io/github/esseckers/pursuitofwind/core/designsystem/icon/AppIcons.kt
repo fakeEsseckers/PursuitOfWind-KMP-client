@@ -18,15 +18,6 @@ internal object AppIcons {
     val Go: ImageVector = icon("Go", CIRCLE, "M7.5 12.5l3 3l6-6.5")
     val Marginal: ImageVector = icon("Marginal", "M12 3.5L21.5 20H2.5Z", "M12 10v4", "M12 17v0.01")
     val NoGo: ImageVector = icon("NoGo", CIRCLE, "M9 9l6 6", "M15 9l-6 6")
-    val Car: ImageVector =
-        icon(
-            "Car",
-            "M5 16H3.5v-3.5L5.5 7.5h13l2 5V16H19",
-            "M3.5 12.5h17",
-            "M9 16h6",
-            "M9 16.5a2 2 0 1 1-4 0a2 2 0 1 1 4 0",
-            "M19 16.5a2 2 0 1 1-4 0a2 2 0 1 1 4 0",
-        )
     val Clock: ImageVector = icon("Clock", CIRCLE, "M12 7v5l3 2")
     val Wind: ImageVector = icon("Wind", "M3 8h10a3 3 0 1 0-3-3", "M3 16h13a3 3 0 1 1-3 3", "M3 12h16")
     val Kite: ImageVector = icon("Kite", "M12 2.5l6 6.5l-6 6.5l-6-6.5Z", "M6 9h12", "M12 15.5c-1.5 2 1.5 3.5 0 6")
@@ -39,14 +30,6 @@ internal object AppIcons {
         )
     val Info: ImageVector = icon("Info", CIRCLE, "M12 11v5", "M12 8v0.01")
     val Person: ImageVector = icon("Person", "M16 8a4 4 0 1 1-8 0a4 4 0 1 1 8 0", "M4 20c0-3.5 3.5-6 8-6s8 2.5 8 6")
-    val Group: ImageVector =
-        icon(
-            "Group",
-            "M12.5 8a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0",
-            "M2.5 20c0-3.2 2.9-5.5 6.5-5.5s6.5 2.3 6.5 5.5",
-            "M15.5 4.6a3.5 3.5 0 0 1 0 6.8",
-            "M17.5 14.7c2.4 0.6 4 2.6 4 5.3",
-        )
 
     /** A navigation arrow: "show me the way". */
     val Route: ImageVector = icon("Route", "M20.5 3.5L4 10.5l6.5 3l3 6.5Z")
@@ -67,12 +50,6 @@ internal object AppIcons {
             "M12 12v0.01",
         )
     val Map: ImageVector = icon("Map", "M9 4.5L3.5 6.5v13L9 17.5l6 2l5.5-2v-13L15 6.5Z", "M9 4.5v13", "M15 6.5v13")
-    val Copy: ImageVector =
-        icon(
-            "Copy",
-            "M9.5 8h8A1.5 1.5 0 0 1 19 9.5v10a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 8 19.5v-10A1.5 1.5 0 0 1 9.5 8Z",
-            "M16 5V4.5A1.5 1.5 0 0 0 14.5 3h-8A1.5 1.5 0 0 0 5 4.5v10A1.5 1.5 0 0 0 6.5 16H8",
-        )
 
     // Back and forward point the other way in right-to-left languages.
     val Back: ImageVector = icon("Back", "M20 12H4", "M10 6l-6 6l6 6", autoMirror = true)

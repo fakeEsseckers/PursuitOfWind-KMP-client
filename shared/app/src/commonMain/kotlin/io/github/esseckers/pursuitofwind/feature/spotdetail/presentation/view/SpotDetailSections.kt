@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,12 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,7 +29,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -51,7 +46,6 @@ import io.github.esseckers.pursuitofwind.core.resources.action_route_description
 import io.github.esseckers.pursuitofwind.core.resources.decimal_separator
 import io.github.esseckers.pursuitofwind.core.resources.details_temperature
 import io.github.esseckers.pursuitofwind.core.resources.details_wind
-import io.github.esseckers.pursuitofwind.core.resources.spot_add
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_offline
 import io.github.esseckers.pursuitofwind.core.resources.spot_preview_description
 import io.github.esseckers.pursuitofwind.core.resources.spot_preview_open
@@ -60,7 +54,6 @@ import io.github.esseckers.pursuitofwind.core.ui.formatKiteSize
 import io.github.esseckers.pursuitofwind.core.ui.reasonLabel
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.engine.model.Verdict
-import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.AddUi
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.HourDetailsUi
 import org.jetbrains.compose.resources.stringResource
 
@@ -176,85 +169,33 @@ internal fun SpotMapPreview(
 }
 
 /**
- * The buttons floating at the bottom centre over the content, clear of the navigation bar and the cutouts: "Add to mine"
- * for a spot the rider does not follow ([add]; the reason the last attempt failed is announced right above it, and while the
- * spot is added it says so and takes no taps) and "Route" ([route], where the spot is) under it. They stand one under the
- * other, so each keeps its full label at twice the font size on a narrow phone. The screen measures them, through
- * [modifier], to leave the content's end clear of them.
+ * "Route" to the spot, floating at the bottom centre over the content, clear of the navigation bar and the cutouts. The
+ * screen measures it, through [modifier], to leave the content's end clear of it.
  */
 @Composable
-internal fun SpotActions(
-    add: AddUi?,
-    route: GeoPoint?,
+internal fun RouteButton(
+    destination: GeoPoint,
     spotName: String,
-    onAdd: () -> Unit,
     onRoute: (GeoPoint) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    val description = stringResource(Res.string.action_route_description, spotName)
+    Box(
         modifier =
             modifier
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                 .padding(Spacing.m)
                 .fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        contentAlignment = Alignment.Center,
     ) {
-        add?.let { AddToMine(it, onAdd) }
-        route?.let { RouteButton(it, spotName, onRoute, primary = add == null) }
-    }
-}
-
-@Composable
-private fun AddToMine(
-    add: AddUi,
-    onAdd: () -> Unit,
-) {
-    add.error?.let {
-        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) {
-            Text(
-                text = stringResource(it),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.padding(Spacing.m).semantics { liveRegion = LiveRegionMode.Polite }.testTag("spot.addError"),
-            )
-        }
-    }
-    ExtendedFloatingActionButton(
-        onClick = { if (!add.busy) onAdd() },
-        modifier = Modifier.semantics { if (add.busy) disabled() }.testTag("spot.add"),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
-            if (add.busy) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(Sizes.iconSmall),
-                    color = LocalContentColor.current,
-                    strokeWidth = Sizes.progressStroke,
-                )
+        ExtendedFloatingActionButton(
+            onClick = { onRoute(destination) },
+            modifier = Modifier.semantics { contentDescription = description }.testTag("spot.route"),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+                Icon(imageVector = AppIcons.Route, contentDescription = null, modifier = Modifier.size(Sizes.icon))
+                Text(text = stringResource(Res.string.action_route), style = MaterialTheme.typography.labelLarge)
             }
-            Text(text = stringResource(Res.string.spot_add), style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
-
-/** "Route" to the spot: the main button of the screen when it stands alone, the quieter one under "Add to mine". */
-@Composable
-private fun RouteButton(
-    destination: GeoPoint,
-    spotName: String,
-    onRoute: (GeoPoint) -> Unit,
-    primary: Boolean,
-) {
-    val description = stringResource(Res.string.action_route_description, spotName)
-    ExtendedFloatingActionButton(
-        onClick = { onRoute(destination) },
-        modifier = Modifier.semantics { contentDescription = description }.testTag("spot.route"),
-        containerColor = if (primary) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = if (primary) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
-            Icon(imageVector = AppIcons.Route, contentDescription = null, modifier = Modifier.size(Sizes.icon))
-            Text(text = stringResource(Res.string.action_route), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

@@ -2,7 +2,7 @@ package io.github.esseckers.pursuitofwind.feature.today.presentation.viewmodel
 
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshStatus
 import io.github.esseckers.pursuitofwind.data.model.AppError
-import io.github.esseckers.pursuitofwind.engine.model.SpotId
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.feature.today.THURSDAY_8AM
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayInputs
 import io.github.esseckers.pursuitofwind.feature.today.todaySnapshot
@@ -29,7 +29,7 @@ class TodayRefreshPolicyTest {
     }
 
     @Test
-    fun `coming back refreshes after a failed refresh or for a favorite without a forecast`() {
+    fun `coming back refreshes after a failed refresh or for a spot without a forecast`() {
         val failed = refreshedAgo(1).copy(error = AppError.Network)
 
         assertTrue(TodayRefreshPolicy.isDue(todaySnapshot(), failed, now))
@@ -42,24 +42,34 @@ class TodayRefreshPolicyTest {
     }
 
     @Test
-    fun `a favorite chosen since the last refresh is fetched at once`() {
-        val chosen = todaySnapshot(forecasts = emptyMap())
-        val nordstrand = SpotId("nordstrand-bay")
+    fun `a spot added since the last refresh is fetched at once`() {
+        val added = todaySnapshot(forecasts = emptyMap())
+        val spot = added.spots.value.single()
 
-        assertTrue(TodayRefreshPolicy.hasNewFavorite(chosen, TodayInputs(refresh = refreshedAgo(1))))
-        assertFalse(TodayRefreshPolicy.hasNewFavorite(chosen, TodayInputs(refresh = refreshedAgo(1).copy(refreshing = true))))
-        assertFalse(TodayRefreshPolicy.hasNewFavorite(todaySnapshot(), TodayInputs(refresh = refreshedAgo(1))))
-        assertEquals(setOf(nordstrand), TodayRefreshPolicy.favorites(chosen))
+        assertTrue(TodayRefreshPolicy.hasNewSpot(added, TodayInputs(refresh = refreshedAgo(1))))
+        assertFalse(TodayRefreshPolicy.hasNewSpot(added, TodayInputs(refresh = refreshedAgo(1).copy(refreshing = true))))
+        assertFalse(TodayRefreshPolicy.hasNewSpot(todaySnapshot(), TodayInputs(refresh = refreshedAgo(1))))
+        assertEquals(mapOf(spot.id to spot.location), TodayRefreshPolicy.spots(added))
     }
 
     @Test
-    fun `a favorite the last refresh could not fetch waits so offline does not refresh in a loop`() {
+    fun `a spot the last refresh could not fetch waits so offline does not refresh in a loop`() {
         val failed =
             TodayInputs(
                 refresh = refreshedAgo(1).copy(error = AppError.Network),
-                refreshedFavorites = setOf(SpotId("nordstrand-bay")),
+                refreshedSpots = TodayRefreshPolicy.spots(todaySnapshot()),
             )
 
-        assertFalse(TodayRefreshPolicy.hasNewFavorite(todaySnapshot(forecasts = emptyMap()), failed))
+        assertFalse(TodayRefreshPolicy.hasNewSpot(todaySnapshot(forecasts = emptyMap()), failed))
+    }
+
+    @Test
+    fun `a spot moved since the last refresh is fetched at once and only once`() {
+        val moved = todaySnapshot(forecasts = emptyMap())
+        val before = moved.spots.value.associate { it.id to GeoPoint(54.6, 8.35) }
+
+        assertTrue(TodayRefreshPolicy.hasNewSpot(moved, TodayInputs(refresh = refreshedAgo(1), refreshedSpots = before)))
+        val asked = TodayInputs(refresh = refreshedAgo(1), refreshedSpots = TodayRefreshPolicy.spots(moved))
+        assertFalse(TodayRefreshPolicy.hasNewSpot(moved, asked))
     }
 }

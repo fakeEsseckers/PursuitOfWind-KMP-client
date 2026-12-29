@@ -110,7 +110,7 @@ Window 13:00–17:00 local (Europe/Berlin, summer, so 11:00Z–15:00Z) on 2026-0
 | G1 | Spot A has a 4 h HIGH window, spot B a 5 h MEDIUM window on the same day | Go(spot B), alternatives contain spot A |
 | G2 | Only GO hours that day form a 1-hour window | NoGo(WINDOW_TOO_SHORT) |
 | G3 | No GO hours; daylight reasons: GUSTY ×5, TOO_LIGHT ×5 | NoGo(GUSTY) — tie broken by severity |
-| G4 | Every favorite spot exceeds maxDrive | NoGo(TOO_FAR) |
+| G4 | Every spot exceeds maxDrive | NoGo(TOO_FAR) |
 | G5 | Today NoGo, day after tomorrow Go | `nextGoDay` = day after tomorrow |
 | G6 | Three qualifying windows on one day (3, 2 and 4 h) | Go(the 4 h window), alternatives the 3 h and the 2 h one, in that order |
 | G7 | GO wind only 06:00–09:00 local, riding hours 9–21 | NoGo(OUTSIDE_RIDING_HOURS) |

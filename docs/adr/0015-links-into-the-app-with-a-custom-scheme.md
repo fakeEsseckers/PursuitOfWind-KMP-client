@@ -39,3 +39,6 @@ While `AppFeatures.crew` is off there is no Crew tab to take an invitation, so `
 
 A link to a spot the rider does not follow no longer ends in a message about following it. The spot's screen looks the spot up in the catalog (fetching it once when the cached catalog is stale) and shows its forecast with "Add to mine"; only an id that is in neither the rider's spots nor the catalog reads "Spot not found", and no forecast is requested for it. The link's `date` is the day shown; a date in the past or not covered shows today.
 
+## Update: one shape, and only the rider's own spots (2026-12-29)
+
+There are no invitations any more ([ADR 0022](0022-own-spots-only.md)): `pursuitofwind://spot/{spotId}?date=…` is the only shape, and an old `invite` link is no link. A link to a spot the rider does not have reads "Spot not found" after one look at the server's list, without a request for its forecast. In the app such links come from its own notifications.

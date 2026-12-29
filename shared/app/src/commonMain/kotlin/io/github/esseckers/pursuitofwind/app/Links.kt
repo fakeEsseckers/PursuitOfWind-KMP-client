@@ -6,9 +6,9 @@ import io.github.esseckers.pursuitofwind.core.link.AppLink
 import org.koin.mp.KoinPlatform
 
 /**
- * Hands the app a link it was opened with (`pursuitofwind://invite/…`, `pursuitofwind://spot/…`), from the platform's
- * entry point: an activity's intent on Android, a scene's URL on iOS. The app opens it once it can, which for a new
- * rider is after setting up. Anything else is ignored: links come from outside the app.
+ * Hands the app a link it was opened with (`pursuitofwind://spot/…`), from the platform's entry point: an
+ * activity's intent on Android, a scene's URL on iOS. The app opens it once it can, which for a new rider is after setting
+ * up. Anything else is ignored: links come from outside the app.
  *
  * @return whether [uri] is a link the app knows.
  */

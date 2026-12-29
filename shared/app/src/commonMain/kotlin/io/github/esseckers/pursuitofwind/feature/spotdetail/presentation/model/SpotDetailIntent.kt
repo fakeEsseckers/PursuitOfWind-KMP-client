@@ -16,7 +16,4 @@ internal sealed interface SpotDetailIntent {
     data class BaseMap(
         val loaded: Boolean,
     ) : SpotDetailIntent
-
-    /** "Add to mine": follow a spot of the catalog that the rider does not follow yet. */
-    data object Add : SpotDetailIntent
 }

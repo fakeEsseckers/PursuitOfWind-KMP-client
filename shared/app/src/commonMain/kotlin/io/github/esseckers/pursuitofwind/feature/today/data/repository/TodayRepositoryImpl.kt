@@ -6,13 +6,11 @@ import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.Outcome
 import io.github.esseckers.pursuitofwind.data.model.errorOrNull
 import io.github.esseckers.pursuitofwind.data.model.outcomeOf
-import io.github.esseckers.pursuitofwind.data.repository.AccountRepository
 import io.github.esseckers.pursuitofwind.data.repository.ForecastRepository
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
 import io.github.esseckers.pursuitofwind.engine.model.ForecastHour
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
-import io.github.esseckers.pursuitofwind.feature.today.domain.entity.CrewRidesEntity
 import io.github.esseckers.pursuitofwind.feature.today.domain.entity.RefreshResultEntity
 import io.github.esseckers.pursuitofwind.feature.today.domain.entity.TodaySnapshotEntity
 import io.github.esseckers.pursuitofwind.feature.today.domain.mapper.RefreshErrorMapper
@@ -32,31 +30,20 @@ import kotlinx.coroutines.flow.map
 /**
  * [TodayRepository] over the app's shared repositories: their cached flows combined into one snapshot, and a refresh
  * that calls each of them. The shared repositories stay the single source of truth; this class only combines them.
- * The crew's rides come from [CrewRidesSource], which reads and fetches nothing while the crew is switched off.
  */
 internal class TodayRepositoryImpl(
-    private val account: AccountRepository,
     private val profiles: ProfileRepository,
     private val spots: SpotRepository,
     private val forecasts: ForecastRepository,
-    private val crewRides: CrewRidesSource,
 ) : TodayRepository {
     override val snapshot: Flow<TodaySnapshotEntity> =
-        combine(
-            profiles.profile,
-            spots.mySpots,
-            favoriteForecasts(),
-            crewRides.ofCrews,
-            account.userId,
-        ) { profile, spots, forecasts, rides, user ->
-            TodaySnapshotEntity(profile, spots, forecasts, CrewRidesEntity(rides.rides, rides.hasCrew, user))
-        }
+        combine(profiles.profile, spots.spots, spotForecasts(), ::TodaySnapshotEntity)
 
     private val log = Logger.withTag("Today")
 
     /**
-     * Fetches the profile, the followed spots, the favorites' forecasts and the crews' rides. Never throws, apart from
-     * cancellation: a failure to read the cache is reported as its [AppError], such as [AppError.Storage].
+     * Fetches the profile, the spots and their forecasts. Never throws, apart from cancellation: a
+     * failure to read the cache is reported as its [AppError], such as [AppError.Storage].
      */
     override suspend fun refresh(): RefreshResultEntity =
         when (val refreshed = outcomeOf { refreshAll() }) {
@@ -66,32 +53,28 @@ internal class TodayRepositoryImpl(
 
             is Outcome.Failure -> {
                 log.e { "Refreshing Today failed: ${refreshed.error}" }
-                RefreshResultEntity(forecastError = refreshed.error)
+                RefreshResultEntity(refreshed.error)
             }
         }
 
     private suspend fun refreshAll(): RefreshResultEntity =
         coroutineScope {
             val profile = async { profiles.refresh() }
-            val crew = async { crewRides.refresh() }
-            val followed = spots.refreshMySpots()
-            val favorites =
-                spots.mySpots
+            val listed = spots.refresh()
+            val forecastResults =
+                spots.spots
                     .first()
                     .value
-                    .filter { it.favorite }
-            val forecastResults = favorites.map { async { forecasts.refresh(it.spot.id) } }.awaitAll()
-            val forecastErrors = (listOf(profile.await(), followed) + forecastResults).mapNotNull { it.errorOrNull() }
-            RefreshResultEntity(
-                forecastError = RefreshErrorMapper.mainError(forecastErrors),
-                crewError = RefreshErrorMapper.mainError(crew.await().mapNotNull { it.errorOrNull() }),
-            )
+                    .map { async { forecasts.refresh(it.id) } }
+                    .awaitAll()
+            val errors = (listOf(profile.await(), listed) + forecastResults).mapNotNull { it.errorOrNull() }
+            RefreshResultEntity(RefreshErrorMapper.mainError(errors))
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun favoriteForecasts(): Flow<Map<SpotId, Cached<List<ForecastHour>>>> =
-        spots.mySpots
-            .map { cached -> cached.value.filter { it.favorite }.map { it.spot.id } }
+    private fun spotForecasts(): Flow<Map<SpotId, Cached<List<ForecastHour>>>> =
+        spots.spots
+            .map { cached -> cached.value.map { it.id } }
             .distinctUntilChanged()
             .flatMapLatest { ids ->
                 if (ids.isEmpty()) {

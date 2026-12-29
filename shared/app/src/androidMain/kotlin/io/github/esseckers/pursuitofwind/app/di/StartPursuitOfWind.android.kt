@@ -11,17 +11,13 @@ import io.github.esseckers.pursuitofwind.core.platform.AndroidLocalNotifier
 import io.github.esseckers.pursuitofwind.core.platform.AndroidLocationPermission
 import io.github.esseckers.pursuitofwind.core.platform.AndroidNotificationPermission
 import io.github.esseckers.pursuitofwind.core.platform.AndroidShareLauncher
-import io.github.esseckers.pursuitofwind.core.platform.AndroidTextClipboard
 import io.github.esseckers.pursuitofwind.core.platform.BackgroundRefreshScheduler
 import io.github.esseckers.pursuitofwind.core.platform.LinkLauncher
 import io.github.esseckers.pursuitofwind.core.platform.LocalNotifier
 import io.github.esseckers.pursuitofwind.core.platform.LocationPermission
-import io.github.esseckers.pursuitofwind.core.platform.NoPushToken
 import io.github.esseckers.pursuitofwind.core.platform.NotificationPermission
 import io.github.esseckers.pursuitofwind.core.platform.PermissionDialog
-import io.github.esseckers.pursuitofwind.core.platform.PushTokenSource
 import io.github.esseckers.pursuitofwind.core.platform.ShareLauncher
-import io.github.esseckers.pursuitofwind.core.platform.TextClipboard
 import io.github.esseckers.pursuitofwind.core.platform.VisibleActivity
 import io.github.esseckers.pursuitofwind.core.platform.WorkManagerRefreshScheduler
 import io.github.esseckers.pursuitofwind.data.Environment
@@ -59,8 +55,6 @@ fun startPursuitOfWind(
                     // hole punched through the window, so it does not follow rounded corners and can lag behind a scroll.
                     MapLibreSpotMap(previewOptions = MapUiOptions(MapUiOptions.None) { renderMode = AndroidRenderMode.Texture })
                 }
-                single<TextClipboard> { AndroidTextClipboard(application) }
-                single<PushTokenSource> { NoPushToken }
             },
     )
 }

@@ -26,11 +26,6 @@ internal sealed interface TodayIntent {
     /** Set up the profile that is still missing. */
     data object SetUpProfile : TodayIntent
 
-    /** Choose favorite spots, none of which is set yet. */
-    data object PickSpots : TodayIntent
-
-    /** "I'm going": offer the crew a ride for a GO window. */
-    data class OfferRide(
-        val offer: RideOfferUi,
-    ) : TodayIntent
+    /** Add the first spot. */
+    data object AddSpot : TodayIntent
 }

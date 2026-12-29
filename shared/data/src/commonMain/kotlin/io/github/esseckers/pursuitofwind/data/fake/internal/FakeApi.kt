@@ -18,10 +18,7 @@ internal class FakeApi(
     private val auth = AuthRoutes(state)
     private val profile = ProfileRoutes(state)
     private val account = AccountRoutes(state)
-    private val spots = SpotRoutes(state, forecastSeed = seed.randomSeed)
-    private val crews = CrewRoutes(state)
-    private val life = CrewLife(state, seed.memberActivity, seed.randomSeed)
-    private val rides = RideRoutes(state, life)
+    private val spots = SpotRoutes(state, seed)
 
     private val handlers: Map<ApiRoute, (FakeCall) -> FakeResponse> =
         mapOf(
@@ -30,25 +27,11 @@ internal class FakeApi(
             ApiRoute.DELETE_ACCOUNT to account::delete,
             ApiRoute.GET_PROFILE to profile::get,
             ApiRoute.PUT_PROFILE to profile::put,
-            ApiRoute.LIST_SPOT_CATALOG to spots::catalog,
+            ApiRoute.LIST_SPOTS to spots::list,
             ApiRoute.CREATE_SPOT to spots::create,
             ApiRoute.UPDATE_SPOT to spots::update,
-            ApiRoute.LIST_MY_SPOTS to spots::mySpots,
-            ApiRoute.PUT_MY_SPOT to spots::follow,
-            ApiRoute.DELETE_MY_SPOT to spots::unfollow,
+            ApiRoute.DELETE_SPOT to spots::delete,
             ApiRoute.GET_SPOT_FORECAST to spots::forecast,
-            ApiRoute.CREATE_CREW to crews::create,
-            ApiRoute.LIST_MY_CREWS to crews::mine,
-            ApiRoute.JOIN_CREW to crews::join,
-            ApiRoute.LIST_CREW_MEMBERS to crews::members,
-            ApiRoute.GET_CREW_FEED to crews::feed,
-            ApiRoute.LIST_CREW_RIDES to rides::list,
-            ApiRoute.CREATE_RIDE to rides::create,
-            ApiRoute.GET_RIDE to rides::get,
-            ApiRoute.CANCEL_RIDE to rides::cancel,
-            ApiRoute.TAKE_SEAT to rides::takeSeat,
-            ApiRoute.RELEASE_SEAT to rides::releaseSeat,
-            ApiRoute.PUT_PUSH_TOKEN to profile::putPushToken,
         )
 
     init {
@@ -56,8 +39,6 @@ internal class FakeApi(
     }
 
     fun handle(call: FakeCall): FakeResponse {
-        // What the crew members did since the last request happens first, so every answer shows it.
-        life.catchUp(call.now)
         val userId = if (call.route.requiresAuth) auth.authenticate(call.bearerToken, call.now) else ""
         // Only authenticated mutations declare Idempotency-Key; on the token endpoints the header is ignored.
         val key = call.idempotencyKey?.takeIf { call.route.requiresAuth && call.route.method != "GET" }

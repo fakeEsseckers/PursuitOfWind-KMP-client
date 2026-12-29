@@ -38,10 +38,7 @@ internal sealed interface SpotMapIntent {
     /** The spot near the pin is the one: select it instead of adding a new one. */
     data object UseNearby : SpotMapIntent
 
-    /** Follow the selected spot. */
-    data object Follow : SpotMapIntent
-
-    /** Change the selected spot, which the rider added. */
+    /** Change the selected spot. */
     data object EditSelected : SpotMapIntent
 
     /** Save the spot being placed or changed. */

@@ -1,7 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.profile.data.repository
 
 import co.touchlab.kermit.Logger
-import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.data.model.AppLanguage
 import io.github.esseckers.pursuitofwind.data.model.Outcome
 import io.github.esseckers.pursuitofwind.data.model.Profile
@@ -27,10 +26,7 @@ internal class ProfileEditRepositoryImpl(
     private val preferences: PreferencesRepository,
     private val windowAlerts: WindowAlertsRepository,
     private val account: AccountRepository,
-    features: AppFeatures,
 ) : ProfileEditRepository {
-    override val crewOn: Boolean = features.crew
-
     override val profile: Flow<Profile?> =
         profiles.profile
             .map<_, Profile?> { it.value?.copy(rentalKites = false) }

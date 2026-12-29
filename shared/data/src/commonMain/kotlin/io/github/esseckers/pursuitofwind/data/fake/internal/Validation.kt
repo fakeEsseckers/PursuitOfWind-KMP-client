@@ -1,7 +1,6 @@
 package io.github.esseckers.pursuitofwind.data.fake.internal
 
 import io.github.esseckers.pursuitofwind.contract.ApiLimits
-import io.github.esseckers.pursuitofwind.contract.CreateRideRequestDto
 import io.github.esseckers.pursuitofwind.contract.GeoPointDto
 import io.github.esseckers.pursuitofwind.contract.RiderProfileDto
 import kotlinx.datetime.TimeZone
@@ -14,8 +13,7 @@ internal object Validation {
     private val UUID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
     private val SESSION_MINUTES = ApiLimits.RiderProfile.MIN_SESSION_MIN_MINUTES..ApiLimits.RiderProfile.MIN_SESSION_MAX_MINUTES
     private val PROFILE_DRIVE_MINUTES = 0..ApiLimits.RiderProfile.MAX_DRIVE_MAX_MINUTES
-    private val SPOT_DRIVE_MINUTES = 0..ApiLimits.MySpot.DRIVE_MAX_MINUTES
-    private val SEATS = ApiLimits.Ride.SEATS_MIN..ApiLimits.Ride.SEATS_MAX
+    private val SPOT_DRIVE_MINUTES = 0..ApiLimits.Spot.DRIVE_MAX_MINUTES
     private val LATITUDES = -90.0..90.0
     private val LONGITUDES = -180.0..180.0
     private const val FULL_TURN_DEG = 360.0
@@ -26,8 +24,6 @@ internal object Validation {
         value: String,
         name: String,
     ) = check422(isUuid(value)) { "$name must be a UUID, was '$value'" }
-
-    fun requireCrewName(value: String) = requireText(value, "name", ApiLimits.Crew.NAME_MAX_LENGTH)
 
     /** For `minLength: 1` strings without a pattern: empty is invalid, spaces are not. */
     fun requireNotEmpty(
@@ -43,6 +39,7 @@ internal object Validation {
         name: String,
         location: GeoPointDto,
         waterBearingDeg: Double,
+        driveMinutes: Int,
         timeZone: String? = null,
     ) {
         requireText(name, "name", ApiLimits.Spot.NAME_MAX_LENGTH)
@@ -50,15 +47,14 @@ internal object Validation {
             "location must have a latitude from -90 to 90 and a longitude from -180 to 180"
         }
         check422(waterBearingDeg >= 0.0 && waterBearingDeg < FULL_TURN_DEG) { "waterBearingDeg must be from 0 up to 360" }
+        check422(driveMinutes in SPOT_DRIVE_MINUTES) {
+            "driveMinutes must be from 0 to ${SPOT_DRIVE_MINUTES.last}, was $driveMinutes"
+        }
         check422(timeZone == null || isRegionZone(timeZone)) { "timeZone '$timeZone' is not an IANA time zone this server knows" }
     }
 
-    fun requireDriveMinutes(value: Int) =
-        check422(value in SPOT_DRIVE_MINUTES) { "driveMinutes must be from 0 to ${SPOT_DRIVE_MINUTES.last}, was $value" }
-
     fun profile(profile: RiderProfileDto) {
         val limits = ApiLimits.RiderProfile
-        requireText(profile.displayName, "displayName", limits.DISPLAY_NAME_MAX_LENGTH)
         check422(profile.weightKg in limits.WEIGHT_MIN_KG..limits.WEIGHT_MAX_KG) {
             "weightKg must be between ${limits.WEIGHT_MIN_KG.plain()} and ${limits.WEIGHT_MAX_KG.plain()}, was ${profile.weightKg}"
         }
@@ -84,13 +80,6 @@ internal object Validation {
             "ridingToHour must be from ${limits.RIDING_TO_HOUR_MIN} to ${limits.RIDING_TO_HOUR_MAX}, was ${profile.ridingToHour}"
         }
         check422(profile.ridingFromHour < profile.ridingToHour) { "ridingFromHour must be below ridingToHour" }
-    }
-
-    fun ride(request: CreateRideRequestDto) {
-        check422(request.windowStart < request.windowEnd) { "windowStart must be before windowEnd" }
-        check422(request.departAt <= request.windowStart) { "departAt must not be after windowStart" }
-        requireText(request.meetingPoint, "meetingPoint", ApiLimits.Ride.MEETING_POINT_MAX_LENGTH)
-        check422(request.seatsTotal in SEATS) { "seatsTotal must be from ${SEATS.first} to ${SEATS.last}, was ${request.seatsTotal}" }
     }
 
     private fun requireText(

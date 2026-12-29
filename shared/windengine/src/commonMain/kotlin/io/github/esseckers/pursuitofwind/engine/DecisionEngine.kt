@@ -45,7 +45,7 @@ public object DecisionEngine {
     ): List<SessionWindow> = windowsAt(spot = spot, hours = hours, profile = profile, now = now)
 
     /**
-     * One [DayDecision] per local date from today until the end of the forecast, across the rider's favorite spots.
+     * One [DayDecision] per local date from today until the end of the forecast, across the rider's spots.
      * Each spot may appear once in [forecasts].
      */
     public fun decideDays(

@@ -8,10 +8,6 @@ import io.github.esseckers.pursuitofwind.testing.openapi.RecordedResponse
 import io.github.esseckers.pursuitofwind.testing.openapi.checkRequest
 import io.github.esseckers.pursuitofwind.testing.openapi.checkResponse
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -53,40 +49,10 @@ class FakeServerContractTest {
             assertEquals(emptyList(), missing, "Not exercised by the tour:\n" + missing.joinToString("\n"))
         }
 
-    @Test
-    fun `the tour records every type of crew event`() =
-        runTest {
-            val driver = fakeDriver()
-            driver.tourEveryRoute()
-
-            val recorded =
-                driver.exchanges
-                    .filter { it.route == ApiRoute.GET_CREW_FEED && it.status == 200 }
-                    .flatMap {
-                        Json
-                            .parseToJsonElement(it.body)
-                            .jsonObject
-                            .getValue("items")
-                            .jsonArray
-                    }.map {
-                        it.jsonObject
-                            .getValue("type")
-                            .jsonPrimitive.content
-                    }.toSet()
-            val documented =
-                OpenApiSpec.schemas
-                    .obj("CrewEvent")
-                    .obj("discriminator")
-                    .obj("mapping")
-                    .keys
-
-            assertEquals(documented, recorded)
-        }
-
     private suspend fun FakeApiDriver.recordFlakyFailure() {
         val token = signIn()
         server.networkMode = NetworkMode.FLAKY
-        val failed = (1..MAX_ATTEMPTS).any { call(ApiRoute.LIST_MY_SPOTS, token = token).status == SERVICE_UNAVAILABLE }
+        val failed = (1..MAX_ATTEMPTS).any { call(ApiRoute.LIST_SPOTS, token = token).status == SERVICE_UNAVAILABLE }
         server.networkMode = NetworkMode.NORMAL
         check(failed) { "FLAKY did not fail once in $MAX_ATTEMPTS requests" }
     }

@@ -6,7 +6,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
-import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
 import io.github.esseckers.pursuitofwind.data.fake.NetworkMode
@@ -24,6 +23,7 @@ import io.github.esseckers.pursuitofwind.feature.spotdetail.at
 import io.github.esseckers.pursuitofwind.testing.HeldRequests
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.testGraph
+import io.github.esseckers.pursuitofwind.testing.useMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.value
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.http.HttpMethod
@@ -32,7 +32,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.koin.core.Koin
@@ -45,7 +44,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 /** Deleting the account from the profile form, on the real data layer: the in-app fake backend over HTTP and DataStore. */
@@ -55,13 +53,11 @@ class ProfileDeletionViewModelTest {
     private val clock = ControllableClock(at(SATURDAY, 8))
     private val deletes = HeldRequests { it.method == HttpMethod.Delete && it.url.encodedPath == "/v1/me" }
     private val saves = HeldRequests { it.method == HttpMethod.Put && it.url.encodedPath == "/v1/me/profile" }
-    private var crew = false
     private val lazyKoin =
         lazy {
             testGraph(
                 clock,
                 module { single<HttpClientEngine> { deletes.engine(saves.engine(get<FakePursuitOfWindServer>())) } },
-                features = AppFeatures(crew = crew),
             ).koin
         }
     private val koin: Koin by lazyKoin
@@ -72,7 +68,7 @@ class ProfileDeletionViewModelTest {
 
     @BeforeTest
     fun setMainDispatcher() {
-        Dispatchers.setMain(dispatcher)
+        useMainDispatcher(dispatcher)
     }
 
     @AfterTest
@@ -105,13 +101,13 @@ class ProfileDeletionViewModelTest {
             viewModel.state.test(timeout = TURBINE_TIMEOUT) {
                 awaitState { !it.loading }
                 viewModel.onIntent(ProfileIntent.AskToDeleteAccount)
-                assertEquals(AccountDeletionUi(mentionsCrew = false), awaitState { it.deletion != null }.deletion)
+                assertEquals(AccountDeletionUi(), awaitState { it.deletion != null }.deletion)
                 viewModel.onIntent(ProfileIntent.ConfirmDeleteAccount)
                 val done = awaitState { it.inputs.deleted }
 
                 // The dialog stays as it is, deleting, and the form is not wiped by the data that says "nothing" now.
-                assertEquals(AccountDeletionUi(mentionsCrew = false, deleting = true), done.deletion)
-                assertEquals("Alex", done.form.name)
+                assertEquals(AccountDeletionUi(deleting = true), done.deletion)
+                assertEquals("80", done.form.weightKg)
                 cancelAndIgnoreRemainingEvents()
             }
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
@@ -125,7 +121,7 @@ class ProfileDeletionViewModelTest {
             assertNull(account.userId.value)
             assertNotEquals(oldUser, account.signIn().value())
             assertEquals(1, deletes.sent)
-            assertEquals("Alex", viewModel.state.value.form.name)
+            assertEquals("80", viewModel.state.value.form.weightKg)
             assertFalse(viewModel.state.value.loading)
         }
 
@@ -143,15 +139,16 @@ class ProfileDeletionViewModelTest {
                 viewModel.onIntent(ProfileIntent.ConfirmDeleteAccount)
                 val failed = awaitState { it.deletion?.failed == true }
 
-                assertEquals(AccountDeletionUi(mentionsCrew = false, deleting = false, failed = true), failed.deletion)
+                assertEquals(AccountDeletionUi(deleting = false, failed = true), failed.deletion)
                 assertFalse(failed.inputs.deleted)
                 assertEquals(oldUser, account.userId.value)
                 assertEquals(
-                    "Alex",
+                    80.0,
                     profiles.profile
                         .first()
                         .value
-                        ?.displayName,
+                        ?.own
+                        ?.weightKg,
                 )
 
                 server.networkMode = NetworkMode.NORMAL
@@ -300,20 +297,6 @@ class ProfileDeletionViewModelTest {
             withContext(Dispatchers.Default) { withTimeout(TURBINE_TIMEOUT) { profiles.profile.first { it.value == null } } }
             assertNull(account.userId.value)
             assertEquals(1, deletes.sent)
-        }
-
-    @Test
-    fun `the crew sentence is in the state only while the crew is switched on`() =
-        runTest(dispatcher) {
-            crew = true
-            val viewModel = viewModel()
-
-            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
-                awaitState { !it.loading }
-                viewModel.onIntent(ProfileIntent.AskToDeleteAccount)
-                assertTrue(awaitState { it.deletion != null }.deletion?.mentionsCrew == true)
-                cancelAndIgnoreRemainingEvents()
-            }
         }
 
     private companion object {

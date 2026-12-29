@@ -1,6 +1,5 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.viewmodel
 
-import io.github.esseckers.pursuitofwind.core.location.MyLocationReducer
 import io.github.esseckers.pursuitofwind.core.mvi.Reducer
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.mapper.SpotsStateMapper
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsInputs
@@ -21,7 +20,7 @@ internal object SpotsReducer : Reducer<SpotsState, SpotsResult> {
         val next =
             when (result) {
                 is SpotsResult.DataChanged -> {
-                    inputs.copy(cached = result.cached, riderId = result.riderId, catalog = result.catalog)
+                    inputs.copy(cached = result.cached)
                 }
 
                 SpotsResult.RefreshStarted -> {
@@ -29,11 +28,11 @@ internal object SpotsReducer : Reducer<SpotsState, SpotsResult> {
                 }
 
                 is SpotsResult.RefreshFinished -> {
-                    inputs.copy(refresh = inputs.refresh.finished(result.error), catalogError = result.catalogError)
+                    inputs.copy(refresh = inputs.refresh.finished(result.error))
                 }
 
                 is SpotsResult.Edited -> {
-                    inputs.copy(edits = inputs.edits + (result.spotId to result.edit), saving = inputs.saving + result.spotId)
+                    inputs.copy(edits = inputs.edits + (result.spotId to result.driveMinutes), saving = inputs.saving + result.spotId)
                 }
 
                 is SpotsResult.SaveFinished -> {
@@ -55,20 +54,12 @@ internal object SpotsReducer : Reducer<SpotsState, SpotsResult> {
                 is SpotsResult.Restore -> {
                     inputs.restore(result)
                 }
-
-                is SpotsResult.MapChange -> {
-                    inputs.mapChange(result)
-                }
-
-                is SpotsResult.Location -> {
-                    inputs.copy(location = MyLocationReducer.reduce(inputs.location, result.result))
-                }
             }
-        val computed = SpotsStateMapper.map(next, previous = state)
+        val computed = SpotsStateMapper.map(next)
         return if (computed.content == state.content) computed.copy(content = state.content) else computed
     }
 
-    /** A removed spot is followed again only through "Undo", with the values it had when removed. */
+    /** A removed spot comes back only through "Undo", with the values it had when removed. */
     private fun SpotsInputs.remove(result: SpotsResult.Removal): SpotsInputs =
         when (result) {
             is SpotsResult.RemoveStarted -> copy(edits = edits - result.spotId, removing = removing + result.spotId)
@@ -82,25 +73,5 @@ internal object SpotsReducer : Reducer<SpotsState, SpotsResult> {
             is SpotsResult.RestoreStarted -> copy(restoring = restoring + (result.spot.id to result.spot))
             is SpotsResult.RestoreFinished -> copy(cached = result.cached ?: cached, restoring = restoring - result.spotId)
             is SpotsResult.RestoreFailed -> copy(restoring = restoring - result.spotId)
-        }
-
-    /**
-     * A base map that fails before the rider chose a view puts the list on screen by itself; a rider who chose the map
-     * keeps it, with its notice. Another attempt clears the failure until it fails again, and only a map that failed is
-     * tried again, so a refresh leaves a loaded map where the rider moved it.
-     */
-    private fun SpotsInputs.mapChange(change: SpotsResult.MapChange): SpotsInputs =
-        when (change) {
-            is SpotsResult.MapChange.ViewChosen -> {
-                copy(view = change.view, viewChosen = true, listFallback = false)
-            }
-
-            is SpotsResult.MapChange.BaseMapLoaded -> {
-                copy(baseMapFailed = !change.loaded, listFallback = !change.loaded && !viewChosen)
-            }
-
-            SpotsResult.MapChange.BaseMapRetried -> {
-                if (baseMapFailed) copy(baseMapFailed = false, baseMapAttempt = baseMapAttempt + 1) else this
-            }
         }
 }

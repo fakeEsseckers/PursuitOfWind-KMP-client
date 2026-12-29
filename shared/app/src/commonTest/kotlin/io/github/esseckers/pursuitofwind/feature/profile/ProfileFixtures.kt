@@ -16,7 +16,6 @@ fun savedAlex(
     ridingHours: RidingHours = RidingHours.DEFAULT,
 ): Profile =
     Profile(
-        displayName = "Alex",
         own =
             RiderProfile(
                 weightKg = 80.0,

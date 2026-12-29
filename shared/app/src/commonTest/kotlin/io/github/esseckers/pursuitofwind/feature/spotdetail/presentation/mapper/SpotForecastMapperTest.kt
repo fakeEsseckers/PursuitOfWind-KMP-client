@@ -7,7 +7,6 @@ import io.github.esseckers.pursuitofwind.engine.model.ForecastHour
 import io.github.esseckers.pursuitofwind.engine.model.Reason
 import io.github.esseckers.pursuitofwind.engine.model.Verdict
 import io.github.esseckers.pursuitofwind.engine.model.WindSpeed
-import io.github.esseckers.pursuitofwind.feature.spotdetail.BERLIN
 import io.github.esseckers.pursuitofwind.feature.spotdetail.MONDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SUNDAY
@@ -172,7 +171,7 @@ class SpotForecastMapperTest {
     @Test
     fun `the day is named against the spots own today which can be a day ahead of the riders`() {
         val auckland = TimeZone.of("Pacific/Auckland")
-        val spot = nordstrand().let { it.copy(spot = it.spot.copy(timeZone = auckland)) }
+        val spot = nordstrand().copy(timeZone = auckland)
         // 14:00 in Berlin on Saturday is already 01:00 on Sunday in Auckland.
         val now = at(SATURDAY, 14)
         val forecast = SpotForecastMapper(alex(), SpotEvaluationMapper.evaluate(alex(), spot, saturdayOn(), now), now)

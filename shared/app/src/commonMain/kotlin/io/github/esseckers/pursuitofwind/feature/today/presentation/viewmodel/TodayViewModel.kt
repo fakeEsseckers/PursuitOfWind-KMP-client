@@ -26,7 +26,7 @@ import kotlin.time.Instant
  * Today's decisions in MVI. While the screen is shown, the cached data and the ticking [clock] come in as results;
  * the screen refreshes as it appears when [TodayRefreshPolicy] says so, and on [TodayIntent.Refresh]. Decisions are
  * recomputed every [TICK], so "leave by" and "updated 5 min ago" stay true; tests pass a controllable clock.
- * Navigating (a spot, the profile, the spot picker) is a [TodayEffect]; a failed refresh is part of the state, not an effect.
+ * Navigating (a spot, the profile, the map to add a spot) is a [TodayEffect]; a failed refresh is part of the state, not an effect.
  */
 internal class TodayViewModel(
     private val repository: TodayRepository,
@@ -40,16 +40,15 @@ internal class TodayViewModel(
             is TodayIntent.OpenRoute -> postEffect(TodayEffect.OpenRoute(intent.destination))
             TodayIntent.OpenForecastSource -> postEffect(TodayEffect.OpenForecastSource)
             TodayIntent.SetUpProfile -> postEffect(TodayEffect.OpenProfile)
-            TodayIntent.PickSpots -> postEffect(TodayEffect.PickSpots)
-            is TodayIntent.OfferRide -> postEffect(TodayEffect.OfferRide(intent.offer))
+            TodayIntent.AddSpot -> postEffect(TodayEffect.AddSpot)
         }
     }
 
     override fun bind(): Flow<TodayResult> =
         merge(
             repository.snapshot
-                // A spot chosen in the spot picker while this screen stayed below it has no forecast yet.
-                .onEach { if (TodayRefreshPolicy.hasNewFavorite(it, currentState.inputs)) refresh(it) }
+                // A spot added or moved on the map while this screen stayed below it has no forecast yet.
+                .onEach { if (TodayRefreshPolicy.hasNewSpot(it, currentState.inputs)) refresh(it) }
                 .map { TodayResult.DataChanged(it) },
             clock.ticks(TICK).map { TodayResult.ClockTicked(it) },
         ).onStart { refreshIfDue() }
@@ -64,11 +63,15 @@ internal class TodayViewModel(
         if (currentState.inputs.refresh.refreshing) return
         // Cache stamps are stored in milliseconds; a finer start would never count as reflected in them.
         val at = Instant.fromEpochMilliseconds(clock.now().toEpochMilliseconds())
-        dispatchResult(TodayResult.RefreshStarted(at = at, favorites = TodayRefreshPolicy.favorites(snapshot)))
+        dispatchResult(TodayResult.RefreshStarted(at = at, spots = TodayRefreshPolicy.spots(snapshot)))
         viewModelScope.launchFinishing(
-            unfinished = RefreshResultEntity(forecastError = AppError.Unknown("Refresh did not finish")),
+            unfinished = RefreshResultEntity(AppError.Unknown("Refresh did not finish")),
             work = { repository.refresh() },
-        ) { result -> dispatchResult(TodayResult.RefreshFinished(result)) }
+        ) { result ->
+            dispatchResult(TodayResult.RefreshFinished(result))
+            // One added or moved while this refresh ran, too late for it to notice.
+            currentState.inputs.let { inputs -> inputs.snapshot?.takeIf { TodayRefreshPolicy.hasNewSpot(it, inputs) }?.let(::refresh) }
+        }
     }
 
     private companion object {

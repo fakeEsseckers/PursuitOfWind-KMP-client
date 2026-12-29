@@ -1,204 +1,169 @@
 package io.github.esseckers.pursuitofwind.data.repository
 
 import androidx.room3.withWriteTransaction
-import io.github.esseckers.pursuitofwind.contract.ApiLimits
 import io.github.esseckers.pursuitofwind.contract.CreateSpotRequestDto
 import io.github.esseckers.pursuitofwind.contract.GeoPointDto
-import io.github.esseckers.pursuitofwind.contract.MySpotUpdateDto
 import io.github.esseckers.pursuitofwind.contract.SpotDto
 import io.github.esseckers.pursuitofwind.contract.SpotUpdateDto
-import io.github.esseckers.pursuitofwind.data.internal.local.MySpotEntity
 import io.github.esseckers.pursuitofwind.data.internal.local.PursuitOfWindDatabase
+import io.github.esseckers.pursuitofwind.data.internal.local.SpotEntity
 import io.github.esseckers.pursuitofwind.data.internal.local.SyncKeys
 import io.github.esseckers.pursuitofwind.data.internal.local.cacheAnswer
 import io.github.esseckers.pursuitofwind.data.internal.local.cached
 import io.github.esseckers.pursuitofwind.data.internal.local.markUpdated
 import io.github.esseckers.pursuitofwind.data.internal.mapping.toEntity
-import io.github.esseckers.pursuitofwind.data.internal.mapping.toMySpot
 import io.github.esseckers.pursuitofwind.data.internal.mapping.toSpot
 import io.github.esseckers.pursuitofwind.data.internal.mapping.validEntities
+import io.github.esseckers.pursuitofwind.data.internal.network.ApiException
 import io.github.esseckers.pursuitofwind.data.internal.network.PursuitOfWindApi
 import io.github.esseckers.pursuitofwind.data.internal.network.outcome
 import io.github.esseckers.pursuitofwind.data.internal.newIdempotencyKey
+import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
-import io.github.esseckers.pursuitofwind.data.model.MySpot
 import io.github.esseckers.pursuitofwind.data.model.Outcome
 import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.model.Bearing
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
 import kotlin.time.Clock
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 
-/**
- * The spot catalog, which riders fill by adding spots, and the spots the rider follows. Reads come from the cache;
- * `refresh…` updates it.
- */
+/** The rider's own spots. Reads come from the cache; [refresh] updates it. */
 public class SpotRepository internal constructor(
     private val api: PursuitOfWindApi,
     private val database: PursuitOfWindDatabase,
     private val clock: Clock,
 ) {
-    private val spots = database.spots()
+    private val spotRows = database.spots()
     private val sync = database.syncState()
 
     /**
-     * One change to the followed spots at a time, request and cache write together. [refreshMySpots] replaces them all
-     * with the server's list, so a refresh answered before a change but written after it would bring the old list back.
+     * One change to the spots at a time, request and cache write together. [refresh] replaces them all with the server's
+     * list, so a refresh answered before a change but written after it would undo it: take an added spot away, or bring
+     * a deleted one back.
      */
-    private val mySpotsChanges = Mutex()
+    private val changes = Mutex()
 
-    /**
-     * A change to a spot and a catalog refresh one at a time, request and cache write together, so a refresh answered
-     * before the change and written after it cannot bring the old spot back. A change takes this lock before
-     * [mySpotsChanges], which a refresh of the followed spots holds while it writes them. Adding a spot needs neither:
-     * a refresh only adds and updates spots, so it cannot take a new one away.
-     */
-    private val catalogChanges = Mutex()
+    /** Every spot of the rider, by name. */
+    public val spots: Flow<Cached<List<Spot>>> = sync.cached(SyncKeys.SPOTS, spotRows.spots().map { list -> list.map { it.toSpot() } })
 
-    /** Every known spot, by name. Complete after [refreshCatalog]; before that, at least the followed spots. */
-    public val catalog: Flow<Cached<List<Spot>>> = sync.cached(SyncKeys.CATALOG, spots.spots().map { list -> list.map { it.toSpot() } })
-
-    /** Followed spots, by name. */
-    public val mySpots: Flow<Cached<List<MySpot>>> =
-        sync.cached(
-            SyncKeys.MY_SPOTS,
-            spots.mySpots().map { list ->
-                list.map { it.toMySpot() }
-            },
-        )
-
-    public suspend fun refreshCatalog(): Outcome<Unit> =
+    /** Replaces the cached spots with the server's; the forecasts of spots that are gone or moved go too. */
+    public suspend fun refresh(): Outcome<Unit> =
         outcome {
-            catalogChanges.withLock {
-                val all = mutableListOf<SpotDto>()
-                var cursor: String? = null
-                do {
-                    val page = api.spotCatalogPage(cursor, CATALOG_PAGE_SIZE)
-                    all += page.items
-                    cursor = page.nextCursor
-                } while (cursor != null)
+            changes.withLock {
+                val fetched = validEntities(api.spots().items)
                 database.withWriteTransaction {
-                    spots.upsertSpots(validEntities(all))
-                    sync.markUpdated(SyncKeys.CATALOG, clock.now())
+                    dropForecastsOfMoved(fetched)
+                    spotRows.deleteAll()
+                    spotRows.upsert(fetched)
+                    dropForecastsWithoutSpot()
+                    sync.markUpdated(SyncKeys.SPOTS, clock.now())
                 }
             }
         }
 
     /**
-     * [refreshCatalog] unless the catalog was fetched less than [maxAge] ago: the rule for a screen that shows the
-     * catalog on opening, so moving between screens does not fetch every page again. A rider who asks for a refresh
-     * calls [refreshCatalog].
+     * Adds a spot at [location] whose open water lies towards [water], [drive] from home. The server works out its
+     * sectors from [water] and its time zone from [location]; it takes [timeZone], the phone's, only when it cannot.
      */
-    public suspend fun refreshCatalogIfStale(maxAge: Duration = CATALOG_FRESH_FOR): Outcome<Unit> {
-        val fetchedAt = catalog.first().updatedAt
-        return if (fetchedAt != null && clock.now() - fetchedAt < maxAge) Outcome.Success(Unit) else refreshCatalog()
-    }
-
-    /**
-     * Adds a spot at [location] whose open water lies towards [water] to the catalog, for every rider, and caches it.
-     * The server works out its sectors from [water]; [timeZone] is a first guess it may correct. The rider does not
-     * follow the spot yet: [follow] does that.
-     */
-    public suspend fun addSpot(
+    public suspend fun add(
         name: String,
         location: GeoPoint,
         water: Bearing,
+        drive: Duration,
         timeZone: TimeZone,
     ): Outcome<Spot> =
         outcome {
-            val request = CreateSpotRequestDto(name, location.toDto(), water.degrees, timeZone.id)
-            cacheSpot(api.createSpot(request, newIdempotencyKey()))
+            changes.withLock {
+                val request = CreateSpotRequestDto(name, location.toDto(), water.degrees, drive.inWholeMinutes.toInt(), timeZone.id)
+                cacheSpot(api.createSpot(request, newIdempotencyKey()))
+            }
         }
 
     /**
-     * Renames or moves [spotId], or turns its [water], which only the rider who added it can: anyone else gets
-     * [io.github.esseckers.pursuitofwind.data.model.AppError.Rejected] with `403`. Riders who follow it see the change
-     * with their next list of spots.
+     * Renames or moves [spotId], turns its water or changes the drive: [edit] gets the spot as cached and gives what it
+     * should be. A change sends the whole spot, so [edit] runs when it is this change's turn, on what the changes before
+     * it left: one that only sets the drive never brings an old name or place back. One that moved has no cached
+     * forecast until it is fetched for the new place.
+     *
+     * Null when the rider has no such spot here any more, and nothing is sent. One deleted on another device is
+     * [AppError.Rejected] with `404`.
      */
-    public suspend fun changeSpot(
+    public suspend fun change(
         spotId: SpotId,
-        name: String,
-        location: GeoPoint,
-        water: Bearing,
-    ): Outcome<Spot> =
+        edit: (Spot) -> Spot,
+    ): Outcome<Spot?> =
         outcome {
-            catalogChanges.withLock {
-                mySpotsChanges.withLock {
-                    cacheSpot(api.updateSpot(spotId.value, SpotUpdateDto(name, location.toDto(), water.degrees), newIdempotencyKey()))
+            changes.withLock {
+                spotRows.spot(spotId.value)?.let { cached ->
+                    val spot = edit(cached.toSpot())
+                    val update = SpotUpdateDto(spot.name, spot.location.toDto(), spot.water.degrees, spot.drive.inWholeMinutes.toInt())
+                    cacheSpot(api.updateSpot(spotId.value, update, newIdempotencyKey()))
                 }
             }
         }
 
-    public suspend fun refreshMySpots(): Outcome<Unit> =
+    /**
+     * Deletes [spotId] and its forecast, on the server and here. A spot the server no longer has is deleted already, so
+     * that succeeds too. There is no undo: [add] makes a new spot, under a new id.
+     */
+    public suspend fun remove(spotId: SpotId): Outcome<Unit> =
         outcome {
-            mySpotsChanges.withLock {
-                val fetched = api.mySpots().items
-                val valid = validEntities(fetched.map { it.spot })
-                val ids = valid.map { it.id }.toSet()
-                val items = fetched.filter { it.spot.id in ids }
-                database.withWriteTransaction {
-                    spots.upsertSpots(valid)
-                    spots.deleteMySpots()
-                    spots.upsertMySpots(items.map { MySpotEntity(it.spot.id, it.driveMinutes, it.favorite) })
-                    sync.markUpdated(SyncKeys.MY_SPOTS, clock.now())
+            changes.withLock {
+                try {
+                    api.deleteSpot(spotId.value, newIdempotencyKey())
+                } catch (e: ApiException) {
+                    if (e.status != NOT_FOUND) throw e
                 }
-            }
-        }
-
-    /** Follows [spotId], or changes the drive time and favorite flag of a followed spot. */
-    public suspend fun follow(
-        spotId: SpotId,
-        drive: Duration,
-        favorite: Boolean,
-    ): Outcome<MySpot> =
-        outcome {
-            mySpotsChanges.withLock {
-                val saved = api.putMySpot(spotId.value, MySpotUpdateDto(drive.inWholeMinutes.toInt(), favorite), newIdempotencyKey())
-                val spot = saved.spot.toEntity()
                 cacheAnswer {
                     database.withWriteTransaction {
-                        spots.upsertSpots(listOf(spot))
-                        spots.upsertMySpots(listOf(MySpotEntity(spot.id, saved.driveMinutes, saved.favorite)))
+                        spotRows.delete(spotId.value)
+                        dropForecastsWithoutSpot()
                     }
                 }
-                MySpot(spot.toSpot(), saved.driveMinutes.minutes, saved.favorite)
             }
         }
 
-    public suspend fun unfollow(spotId: SpotId): Outcome<Unit> =
-        outcome {
-            mySpotsChanges.withLock {
-                api.deleteMySpot(spotId.value, newIdempotencyKey())
-                cacheAnswer { spots.deleteMySpot(spotId.value) }
+    /** A forecast is for a place: what is cached for a spot that lies elsewhere in [saved] is not about it any more. */
+    private suspend fun dropForecastsOfMoved(saved: List<SpotEntity>) {
+        val cached = spotRows.all().associateBy { it.id }
+        saved
+            .filter { spot -> cached[spot.id]?.let { it.latitude != spot.latitude || it.longitude != spot.longitude } == true }
+            .forEach {
+                database.forecasts().deleteSpot(it.id)
+                sync.delete(SyncKeys.forecast(it.id))
             }
-        }
+    }
+
+    private suspend fun dropForecastsWithoutSpot() {
+        database.forecasts().deleteWithoutSpot()
+        sync.deleteForecastsWithoutSpot()
+    }
 
     /**
      * Caches [saved] as the server answered; the answer stands even when the cache cannot be written. A spot this device
-     * cannot read (a time zone its database does not know) fails as [io.github.esseckers.pursuitofwind.data.model.AppError.Unknown],
-     * as it would in any list of spots, though the server keeps it.
+     * cannot read (a time zone its database does not know) fails as [AppError.Unknown], as it would in any list of
+     * spots, though the server keeps it.
      */
     private suspend fun cacheSpot(saved: SpotDto): Spot {
         val entity = saved.toEntity()
-        cacheAnswer { spots.upsertSpots(listOf(entity)) }
+        cacheAnswer {
+            database.withWriteTransaction {
+                dropForecastsOfMoved(listOf(entity))
+                spotRows.upsert(listOf(entity))
+            }
+        }
         return entity.toSpot()
     }
 
     private fun GeoPoint.toDto(): GeoPointDto = GeoPointDto(latitude, longitude)
 
     private companion object {
-        /** The longest page the API gives. */
-        const val CATALOG_PAGE_SIZE = ApiLimits.Paging.LIMIT_MAX
-
-        /** How long a fetched catalog counts as current for a screen that only opens. */
-        val CATALOG_FRESH_FOR: Duration = 10.minutes
+        const val NOT_FOUND = 404
     }
 }

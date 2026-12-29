@@ -2,9 +2,8 @@ package io.github.esseckers.pursuitofwind.data.fake
 
 import io.github.esseckers.pursuitofwind.contract.ApiHeaders
 import io.github.esseckers.pursuitofwind.contract.ApiRoute
-import io.github.esseckers.pursuitofwind.contract.CreateCrewRequestDto
-import io.github.esseckers.pursuitofwind.contract.CrewListDto
 import io.github.esseckers.pursuitofwind.contract.ProblemCode
+import io.github.esseckers.pursuitofwind.contract.SpotListDto
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.testTimeSource
@@ -26,7 +25,7 @@ class NetworkModeTest {
             driver.server.networkMode = NetworkMode.SLOW
 
             val start = testTimeSource.markNow()
-            val response = driver.call(ApiRoute.LIST_MY_SPOTS, token = token)
+            val response = driver.call(ApiRoute.LIST_SPOTS, token = token)
 
             assertEquals(200, response.status)
             assertEquals(2.seconds, start.elapsedNow())
@@ -48,7 +47,7 @@ class NetworkModeTest {
                 val driver = fakeDriver()
                 val token = driver.signIn()
                 driver.server.networkMode = NetworkMode.FLAKY
-                return (0 until 100).filter { driver.call(ApiRoute.LIST_MY_SPOTS, token = token).status == 503 }
+                return (0 until 100).filter { driver.call(ApiRoute.LIST_SPOTS, token = token).status == 503 }
             }
 
             val first = failures()
@@ -65,7 +64,7 @@ class NetworkModeTest {
             val token = driver.signIn()
             driver.server.networkMode = NetworkMode.FLAKY
 
-            val failure = (1..100).map { driver.call(ApiRoute.LIST_MY_SPOTS, token = token) }.first { it.status == 503 }
+            val failure = (1..100).map { driver.call(ApiRoute.LIST_SPOTS, token = token) }.first { it.status == 503 }
 
             assertEquals(ProblemCode.SERVICE_UNAVAILABLE, failure.problem().code)
             assertEquals("1", failure.headers[ApiHeaders.RETRY_AFTER])
@@ -82,16 +81,16 @@ class NetworkModeTest {
                 (1..30).map { n ->
                     driver
                         .send(
-                            ApiRoute.CREATE_CREW,
+                            ApiRoute.CREATE_SPOT,
                             token = token,
-                            value = CreateCrewRequestDto("Crew $n"),
+                            value = SANDBANK.copy(name = "Spot $n"),
                             idempotencyKey = FakeApiDriver.key(n),
                         ).status
                 }
             driver.server.networkMode = NetworkMode.NORMAL
-            val crews = driver.call(ApiRoute.LIST_MY_CREWS, token = token).decode(CrewListDto.serializer()).items
+            val spots = driver.call(ApiRoute.LIST_SPOTS, token = token).decode(SpotListDto.serializer()).items
 
             assertTrue(503 in statuses)
-            assertEquals(statuses.count { it == 201 }, crews.size)
+            assertEquals(statuses.count { it == 201 }, spots.count { it.name.startsWith("Spot ") })
         }
 }

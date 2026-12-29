@@ -82,20 +82,6 @@
     </plurals>
     <string name="today_next_go">Next good day: %1$s</string>
     <string name="today_no_next_go">No good day in this forecast</string>
-    <string name="today_no_rides">No one from your crew is driving there yet</string>
-    <string name="ride_driver">%1$s drives, leaves at %2$s</string>
-    <string name="ride_you_drive">You drive, leaving at %1$s</string>
-    <string name="ride_you_ride">You’re in</string>
-    <string name="ride_departed">%1$s: left at %2$s</string>
-    <string name="ride_you_departed">You left at %1$s</string>
-    <string name="today_im_going">I’m going</string>
-    <string name="today_im_going_description">I’m going to %1$s: offer your crew a ride</string>
-    <string name="ride_full">No seats left</string>
-    <string name="ride_pending">Saving…</string>
-    <plurals name="ride_seats_free">
-        <item quantity="one">%1$d seat free</item>
-        <item quantity="other">%1$d seats free</item>
-    </plurals>
     <string name="updated_just_now">Updated just now</string>
     <plurals name="updated_minutes_ago">
         <item quantity="one">Updated %1$d min ago</item>
@@ -111,13 +97,12 @@
     </plurals>
     <string name="banner_stale">This forecast is getting old.</string>
     <string name="banner_offline">No connection. Showing the last saved forecast.</string>
-    <string name="banner_crew_failed">Couldn’t update your crew’s rides.</string>
     <string name="banner_refresh_failed">Couldn’t update. Showing the last saved forecast.</string>
     <string name="today_loading">Loading the forecast</string>
     <string name="empty_profile_title">Tell us about you</string>
     <string name="empty_profile_body">Your weight, level and kites decide which wind works for you. Set up your profile to get an answer for every day.</string>
-    <string name="empty_spots_title">Pick your spots</string>
-    <string name="empty_spots_body">Mark at least one spot as a favorite, with your drive time, to get an answer for every day.</string>
+    <string name="empty_spots_title">Add your first spot</string>
+    <string name="empty_spots_body">Mark the beach where you ride and set the drive from home to get an answer for every day.</string>
     <string name="error_title">Couldn’t load the forecast</string>
 
     <string name="open_spot">Open the forecast for %1$s</string>
@@ -135,7 +120,7 @@
     <string name="drive_hours_minutes">%1$d h %2$d min drive</string>
     <string name="drive_minutes">%1$d min drive</string>
     <string name="spot_missing_title">Spot not found</string>
-    <string name="spot_missing_body">This spot is not in the catalog.</string>
+    <string name="spot_missing_body">This spot is not among yours.</string>
     <string name="spot_no_forecast">There’s no forecast for this spot yet. Try again in a moment.</string>
     <string name="chart_now">Now</string>
     <string name="chart_legend">Bars: mean wind. Ticks: gusts. Band: weather models. Shaded: dark. Highlight: your session.</string>
@@ -143,7 +128,6 @@
     <string name="chart_show_details">Show details</string>
     <string name="chart_window_session">in your session</string>
     <string name="chart_window_short">window too short</string>
-    <string name="spot_add">Add to mine</string>
     <string name="spot_preview_description">Map of %1$s</string>
     <string name="spot_preview_open">Open the map</string>
     <string name="details_wind">%1$s, gusts %2$s, wind %3$s</string>
@@ -161,7 +145,6 @@
 
     <!-- Today: what to do when something is missing -->
     <string name="action_set_up_profile">Set up your profile</string>
-    <string name="action_pick_spots">Pick spots</string>
 
     <!-- Tabs -->
     <string name="tab_today">Today</string>
@@ -178,23 +161,19 @@
     <!-- Shared actions and states -->
     <string name="action_continue">Continue</string>
     <string name="action_save">Save</string>
-    <string name="action_done">Done</string>
     <string name="state_expanded">Expanded</string>
     <string name="state_collapsed">Collapsed</string>
 
     <!-- Welcome -->
-    <string name="welcome_tagline_solo">Know when to go.</string>
-    <string name="welcome_tagline">Know when to go. Know who’s driving.</string>
+    <string name="welcome_tagline">Know when to go.</string>
     <string name="welcome_point_decision">A clear GO or NO-GO for your spots, today and the next two days</string>
     <string name="welcome_point_kite">The window, the kite to take and when to leave</string>
-    <string name="welcome_point_crew">Who from your crew is driving, and whether there’s a seat</string>
     <string name="action_get_started">Get started</string>
 
     <!-- Profile -->
     <string name="profile_title">Profile</string>
     <string name="profile_setup_title">About you</string>
     <string name="profile_setup_intro">Your weight, level and kites decide which wind works for you.</string>
-    <string name="profile_name">Name</string>
     <string name="profile_weight">Weight</string>
     <string name="unit_kg">kg</string>
     <string name="profile_level">Level</string>
@@ -234,7 +213,6 @@
     <string name="profile_wind_range_hint">Leave empty to use the range of your level.</string>
     <string name="profile_min_wind">Lowest wind</string>
     <string name="profile_max_wind">Highest wind</string>
-    <string name="profile_error_name">Enter your name</string>
     <string name="profile_error_weight">Enter your weight</string>
     <string name="profile_error_weight_range">Between 30 and 200 kg</string>
     <string name="profile_error_wind_number">Enter a number, or leave it empty</string>
@@ -245,8 +223,7 @@
     <!-- Deleting the account: a quiet button at the end of the Profile tab, and its dialog -->
     <string name="profile_delete_account">Delete account</string>
     <string name="profile_delete_title">Delete account?</string>
-    <string name="profile_delete_body">Your profile, your spots list and notification settings will be deleted for good. Spots you added to the catalog stay for other riders, and you won’t be able to edit them.</string>
-    <string name="profile_delete_crew">You will leave your crews, and the rides you offer will be cancelled.</string>
+    <string name="profile_delete_body">Your profile, your spots and notification settings will be deleted for good.</string>
     <string name="profile_delete_failed">Couldn’t delete the account. Try again later.</string>
     <string name="profile_delete_running">Deleting…</string>
     <string name="action_delete">Delete</string>
@@ -254,7 +231,7 @@
     <!-- Being told about a new session window while the app is closed -->
     <string name="profile_alerts">Notifications</string>
     <string name="profile_alerts_switch">Tell me about a new window worth the drive</string>
-    <string name="profile_alerts_hint">The app checks the forecast of your favorite spots about once an hour, even when it is closed.</string>
+    <string name="profile_alerts_hint">The app checks the forecast of your spots about once an hour, even when it is closed.</string>
     <string name="profile_alerts_blocked">Notifications from this app are turned off in the phone’s settings.</string>
     <string name="action_open_settings">Open settings</string>
     <!-- A notification's title: the day, then the spot ("Saturday: GO at Salt Lagoon") -->
@@ -262,31 +239,16 @@
     <!-- The name of these notifications in the phone's settings -->
     <string name="alert_channel">New session windows</string>
 
-    <!-- Spot picker -->
-    <string name="spots_title">Your spots</string>
-    <string name="spots_choose">Pick from the existing spots</string>
+    <!-- The list of spots: the drive to each, and what a refresh came to -->
     <string name="spots_drive">Drive from home</string>
     <string name="spots_drive_shorter">Shorter drive to %1$s</string>
     <string name="spots_drive_longer">Longer drive to %1$s</string>
-    <string name="spots_loading">Loading the spots</string>
-    <string name="spots_error_title">Couldn’t load the spots</string>
-    <string name="spots_empty_title">No spots yet</string>
-    <string name="spots_empty_body">Nobody has added a spot yet. Tap “Create a new spot” to add yours on the map.</string>
-    <string name="spots_open_map">Create a new spot</string>
-    <string name="spots_view_list">List</string>
-    <string name="spots_view_map">Map</string>
-    <string name="spots_copy_coordinates">Copy the coordinates of %1$s</string>
-    <!-- The name of the copied text, where the system shows one -->
-    <string name="spots_coordinates_label">Coordinates</string>
-    <string name="spots_coordinates_copied">Coordinates copied</string>
     <string name="banner_spots_offline">No connection. Showing the saved list of spots.</string>
     <string name="banner_spots_failed">Couldn’t update the list of spots.</string>
 
     <!-- Spots tab -->
     <string name="tab_spots">Spots</string>
-    <string name="my_spots_intro">Favorites get an answer on Today every day. Changes save as you make them.</string>
-    <string name="my_spots_favorite">Favorite</string>
-    <string name="my_spots_favorite_hint">An answer on Today every day</string>
+    <string name="my_spots_intro">Every spot gets an answer on Today every day. Changes save as you make them.</string>
     <string name="my_spots_forecast">Hourly forecast</string>
     <string name="my_spots_change">Change on the map</string>
     <string name="my_spots_change_label">Change %1$s on the map</string>
@@ -294,7 +256,7 @@
     <string name="my_spots_remove">Remove %1$s</string>
     <string name="my_spots_removed">%1$s removed</string>
     <string name="action_undo">Undo</string>
-    <string name="action_add_spots">Add spots</string>
+    <string name="action_add_spot">Add a spot</string>
     <string name="my_spots_saving">Saving…</string>
     <string name="my_spots_restoring">Restoring…</string>
     <string name="my_spots_save_failed">Couldn’t save the change.</string>
@@ -312,72 +274,7 @@
     <string name="error_no_forecast">There’s no forecast for your spots yet. Try again in a moment.</string>
     <string name="error_unknown">Something went wrong. Try again.</string>
     <string name="error_storage">Couldn’t save on this phone. Free some space and try again.</string>
-    <!-- Crew tab -->
-    <string name="tab_crew">Crew</string>
-    <string name="crew_loading">Loading your crew</string>
-    <string name="crew_error_title">Couldn’t load your crew</string>
-    <string name="crew_none_title">Ride with your crew</string>
-    <string name="crew_none_body">A crew sees who drives to which spot and when, and shares the seats. Create one and invite your friends, or join with the code someone sent you.</string>
-    <string name="action_create_crew">Create a crew</string>
-    <string name="action_join_crew">Join with a code</string>
-    <string name="crew_switch">Switch crew</string>
-    <string name="crew_invite_code">Invite code: %1$s</string>
-    <string name="action_share_invite">Invite friends</string>
-    <!-- %3$s is a link that opens the app at the join dialog -->
-    <string name="crew_invite_text">Join my kite crew “%1$s” in Pursuit Of Wind with the invite code %2$s, or open %3$s on a phone that has the app.</string>
-    <string name="crew_members">Members</string>
-    <string name="crew_member_you">%1$s (you)</string>
-    <string name="crew_member_owner">founder</string>
-    <string name="crew_rides">Rides</string>
-    <string name="crew_no_rides">No rides planned yet. On a GO day, tap “I’m going” in Today to offer one.</string>
-    <string name="crew_ride_window">Window %1$s</string>
-    <string name="crew_take_seat_to">Take a seat to %1$s</string>
-    <string name="crew_leave_ride_to">Leave the ride to %1$s</string>
-    <string name="crew_cancel_ride_to">Cancel the ride to %1$s</string>
-    <string name="crew_ride_meeting">Meet at %1$s</string>
-    <string name="crew_ride_with">With %1$s</string>
-    <string name="crew_you">you</string>
-    <string name="crew_ride_cancelled">Cancelled</string>
-    <string name="action_take_seat">Take a seat</string>
-    <string name="action_leave_ride">Leave</string>
-    <string name="action_cancel_ride">Cancel ride</string>
-    <string name="crew_create_title">New crew</string>
-    <string name="crew_name_label">Crew name</string>
-    <string name="action_create">Create</string>
-    <string name="crew_join_title">Join a crew</string>
-    <string name="crew_code_label">Invite code</string>
-    <string name="crew_code_hint">Like WIND-4KQ7</string>
-    <string name="action_join">Join</string>
     <string name="action_close">Close</string>
-    <string name="crew_cancel_title">Cancel the ride to %1$s?</string>
-    <plurals name="crew_cancel_passengers">
-        <item quantity="one">%1$d rider loses their seat. Your crew sees it was cancelled.</item>
-        <item quantity="other">%1$d riders lose their seats. Your crew sees it was cancelled.</item>
-    </plurals>
-    <string name="crew_cancel_nobody">Your crew sees it was cancelled.</string>
-    <string name="action_keep_ride">Keep it</string>
-    <string name="crew_seat_taken">Someone took the last seat first.</string>
-    <string name="crew_ride_was_cancelled">This ride was cancelled.</string>
-    <string name="crew_invite_invalid">No crew has this code. Check it with whoever sent it.</string>
-    <string name="crew_created">%1$s is ready. Invite your friends.</string>
-    <string name="crew_joined">You joined %1$s.</string>
-    <string name="crew_action_failed">Didn’t work.</string>
-    <string name="banner_crew_offline">No connection. Showing what was saved.</string>
-    <string name="banner_crew_refresh_failed">Couldn’t update your crew.</string>
-    <!-- Offering a ride -->
-    <string name="offer_title">Offer a ride</string>
-    <string name="offer_window">%1$s, window %2$s</string>
-    <string name="offer_leave">You leave at %1$s</string>
-    <string name="offer_crew">Crew</string>
-    <string name="offer_seats">Free seats</string>
-    <string name="offer_fewer_seats">Fewer free seats</string>
-    <string name="offer_more_seats">More free seats</string>
-    <string name="offer_meeting">Meeting point</string>
-    <string name="offer_meeting_hint">Where your crew meets you, like the station’s north exit.</string>
-    <string name="action_offer_ride">Offer the ride</string>
-    <string name="offer_failed">Couldn’t offer the ride.</string>
-    <string name="offer_no_crew_title">No crew yet</string>
-    <string name="offer_no_crew_body">Create a crew or join one on the Crew tab to offer rides.</string>
     <!-- The map of spots -->
     <string name="action_my_location">My location</string>
     <string name="action_zoom_in">Zoom in</string>
@@ -390,8 +287,7 @@
     <string name="spot_map_offline">The map did not load. Check your connection.</string>
     <string name="spot_map_description">Map of spots</string>
     <string name="spot_map_select">Select %1$s</string>
-    <string name="spot_map_open">Open %1$s</string>
-    <string name="spot_map_hint">Long-press the beach where you launch to add a spot, or tap a spot to add it to yours.</string>
+    <string name="spot_map_hint">Long-press the beach where you launch to add a spot.</string>
     <string name="spot_map_tap_water">Now tap the water next to the pin, where you go in. That tells the app which winds are safe to ride here.</string>
     <string name="spot_map_legend_ride">Wind from the green side: you can ride</string>
     <string name="spot_map_legend_danger">Wind from the red side blows off the shore: dangerous</string>
@@ -401,8 +297,6 @@
     <string name="spot_map_nearby">%1$s is %2$d m from here. Is it the same spot?</string>
     <string name="spot_map_use_nearby">Yes, it’s %1$s</string>
     <string name="spot_map_new_here">No, a new spot here</string>
-    <string name="spot_map_followed">In your spots</string>
-    <string name="spot_map_follow">Add to my spots</string>
     <string name="action_cancel">Cancel</string>
     <string name="spot_map_edit">Change</string>
     <string name="water_n">Water to the north</string>

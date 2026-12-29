@@ -83,22 +83,6 @@
     </plurals>
     <string name="today_next_go">Ближайший хороший день: %1$s</string>
     <string name="today_no_next_go">В этом прогнозе хороших дней нет</string>
-    <string name="today_no_rides">Из компании туда пока никто не едет</string>
-    <string name="ride_driver">%1$s едет, выезд в %2$s</string>
-    <string name="ride_you_drive">Ты за рулём, выезд в %1$s</string>
-    <string name="ride_you_ride">Ты едешь</string>
-    <string name="ride_departed">%1$s: выезд был в %2$s</string>
-    <string name="ride_you_departed">Твой выезд был в %1$s</string>
-    <string name="today_im_going">Я еду</string>
-    <string name="today_im_going_description">Я еду на %1$s: предложить компании поездку</string>
-    <string name="ride_full">Мест нет</string>
-    <string name="ride_pending">Сохраняем…</string>
-    <plurals name="ride_seats_free">
-        <item quantity="one">%1$d свободное место</item>
-        <item quantity="few">%1$d свободных места</item>
-        <item quantity="many">%1$d свободных мест</item>
-        <item quantity="other">%1$d свободного места</item>
-    </plurals>
     <string name="updated_just_now">Обновлено только что</string>
     <plurals name="updated_minutes_ago">
         <item quantity="one">Обновлено %1$d минуту назад</item>
@@ -120,13 +104,12 @@
     </plurals>
     <string name="banner_stale">Прогноз устаревает.</string>
     <string name="banner_offline">Нет сети. Показан последний сохранённый прогноз.</string>
-    <string name="banner_crew_failed">Не удалось обновить поездки компании.</string>
     <string name="banner_refresh_failed">Не удалось обновить. Показан последний сохранённый прогноз.</string>
     <string name="today_loading">Загружаем прогноз</string>
     <string name="empty_profile_title">Расскажи о себе</string>
     <string name="empty_profile_body">Вес, уровень и набор кайтов определяют, какой ветер тебе подходит. Заполни профиль, чтобы получать ответ на каждый день.</string>
-    <string name="empty_spots_title">Выбери споты</string>
-    <string name="empty_spots_body">Отметь хотя бы один спот как избранный и укажи время дороги, чтобы получать ответ на каждый день.</string>
+    <string name="empty_spots_title">Добавь первый спот</string>
+    <string name="empty_spots_body">Отметь пляж, на котором катаешься, и укажи время дороги от дома, чтобы получать ответ на каждый день.</string>
     <string name="error_title">Не удалось загрузить прогноз</string>
 
     <string name="open_spot">Открыть прогноз: %1$s</string>
@@ -146,7 +129,7 @@
     <string name="drive_hours_minutes">%1$d ч %2$d мин в дороге</string>
     <string name="drive_minutes">%1$d мин в дороге</string>
     <string name="spot_missing_title">Спот не найден</string>
-    <string name="spot_missing_body">Этого спота нет в каталоге.</string>
+    <string name="spot_missing_body">Среди твоих спотов такого нет.</string>
     <string name="spot_no_forecast">Прогноза для этого спота пока нет. Попробуй чуть позже.</string>
     <string name="chart_now">Сейчас</string>
     <string name="chart_legend">Столбцы — средний ветер, засечки — порывы, полоса — разброс моделей, тень — темнота, выделение — твоя сессия.</string>
@@ -154,7 +137,6 @@
     <string name="chart_show_details">Показать подробности</string>
     <string name="chart_window_session">в твоей сессии</string>
     <string name="chart_window_short">окно слишком короткое</string>
-    <string name="spot_add">Добавить к моим</string>
     <string name="spot_preview_description">Карта: %1$s</string>
     <string name="spot_preview_open">Открыть карту</string>
     <string name="details_wind">%1$s, порывы %2$s, ветер %3$s</string>
@@ -172,7 +154,6 @@
 
     <!-- Today: what to do when something is missing -->
     <string name="action_set_up_profile">Заполнить профиль</string>
-    <string name="action_pick_spots">Выбрать споты</string>
 
     <!-- Tabs -->
     <string name="tab_today">Сегодня</string>
@@ -191,23 +172,19 @@
     <!-- Shared actions and states -->
     <string name="action_continue">Продолжить</string>
     <string name="action_save">Сохранить</string>
-    <string name="action_done">Готово</string>
     <string name="state_expanded">Развёрнуто</string>
     <string name="state_collapsed">Свёрнуто</string>
 
     <!-- Welcome -->
-    <string name="welcome_tagline_solo">Знай, когда ехать.</string>
-    <string name="welcome_tagline">Знай, когда ехать. Знай, кто едет.</string>
+    <string name="welcome_tagline">Знай, когда ехать.</string>
     <string name="welcome_point_decision">Чёткое «едем» или «не едем» по твоим спотам на сегодня и два дня вперёд</string>
     <string name="welcome_point_kite">Окно, нужный кайт и когда выезжать</string>
-    <string name="welcome_point_crew">Кто из компании едет и есть ли место в машине</string>
     <string name="action_get_started">Начать</string>
 
     <!-- Profile -->
     <string name="profile_title">Профиль</string>
     <string name="profile_setup_title">О тебе</string>
     <string name="profile_setup_intro">Вес, уровень и набор кайтов определяют, какой ветер тебе подходит.</string>
-    <string name="profile_name">Имя</string>
     <string name="profile_weight">Вес</string>
     <string name="unit_kg">кг</string>
     <string name="profile_level">Уровень</string>
@@ -247,7 +224,6 @@
     <string name="profile_wind_range_hint">Оставь пустым, чтобы взять диапазон твоего уровня.</string>
     <string name="profile_min_wind">Минимальный ветер</string>
     <string name="profile_max_wind">Максимальный ветер</string>
-    <string name="profile_error_name">Введи имя</string>
     <string name="profile_error_weight">Введи вес</string>
     <string name="profile_error_weight_range">От 30 до 200 кг</string>
     <string name="profile_error_wind_number">Введи число или оставь пустым</string>
@@ -258,8 +234,7 @@
     <!-- Deleting the account: a quiet button at the end of the Profile tab, and its dialog -->
     <string name="profile_delete_account">Удалить аккаунт</string>
     <string name="profile_delete_title">Удалить аккаунт?</string>
-    <string name="profile_delete_body">Профиль, список твоих спотов и настройки уведомлений будут удалены навсегда. Споты, которые ты добавил в каталог, останутся для других райдеров, но изменить их ты уже не сможешь.</string>
-    <string name="profile_delete_crew">Ты выйдешь из своих компаний, а предложенные тобой поездки отменятся.</string>
+    <string name="profile_delete_body">Профиль, твои споты и настройки уведомлений будут удалены навсегда.</string>
     <string name="profile_delete_failed">Не удалось удалить. Попробуй позже.</string>
     <string name="profile_delete_running">Удаляем…</string>
     <string name="action_delete">Удалить</string>
@@ -267,7 +242,7 @@
     <!-- Being told about a new session window while the app is closed -->
     <string name="profile_alerts">Уведомления</string>
     <string name="profile_alerts_switch">Сообщать о новом окне, ради которого стоит ехать</string>
-    <string name="profile_alerts_hint">Приложение проверяет прогноз избранных спотов примерно раз в час, даже когда закрыто.</string>
+    <string name="profile_alerts_hint">Приложение проверяет прогноз твоих спотов примерно раз в час, даже когда закрыто.</string>
     <string name="profile_alerts_blocked">Уведомления от приложения выключены в настройках телефона.</string>
     <string name="action_open_settings">Открыть настройки</string>
     <!-- A notification's title: the day, then the spot ("Saturday: GO at Salt Lagoon") -->
@@ -275,30 +250,16 @@
     <!-- The name of these notifications in the phone's settings -->
     <string name="alert_channel">Новые окна для катания</string>
 
-    <!-- Spot picker -->
-    <string name="spots_title">Твои споты</string>
-    <string name="spots_choose">Выбери споты из существующих</string>
+    <!-- The list of spots: the drive to each, and what a refresh came to -->
     <string name="spots_drive">Дорога от дома</string>
     <string name="spots_drive_shorter">Меньше дороги до %1$s</string>
     <string name="spots_drive_longer">Больше дороги до %1$s</string>
-    <string name="spots_loading">Загружаем споты</string>
-    <string name="spots_error_title">Не удалось загрузить споты</string>
-    <string name="spots_empty_title">Спотов пока нет</string>
-    <string name="spots_empty_body">Спотов пока никто не добавил. Нажми «Создать новый спот», чтобы добавить свой на карте.</string>
-    <string name="spots_open_map">Создать новый спот</string>
-    <string name="spots_view_list">Список</string>
-    <string name="spots_view_map">Карта</string>
-    <string name="spots_copy_coordinates">Скопировать координаты: %1$s</string>
-    <string name="spots_coordinates_label">Координаты</string>
-    <string name="spots_coordinates_copied">Координаты скопированы</string>
     <string name="banner_spots_offline">Нет сети. Показан сохранённый список спотов.</string>
     <string name="banner_spots_failed">Не удалось обновить список спотов.</string>
 
     <!-- Spots tab -->
     <string name="tab_spots">Споты</string>
-    <string name="my_spots_intro">По избранным спотам каждый день есть ответ на экране «Сегодня». Изменения сохраняются сразу.</string>
-    <string name="my_spots_favorite">Избранный</string>
-    <string name="my_spots_favorite_hint">Ответ на «Сегодня» каждый день</string>
+    <string name="my_spots_intro">По каждому споту каждый день есть ответ на экране «Сегодня». Изменения сохраняются сразу.</string>
     <string name="my_spots_forecast">Прогноз по часам</string>
     <string name="my_spots_change">Изменить на карте</string>
     <string name="my_spots_change_label">Изменить %1$s на карте</string>
@@ -306,7 +267,7 @@
     <string name="my_spots_remove">Удалить %1$s</string>
     <string name="my_spots_removed">%1$s удалён</string>
     <string name="action_undo">Отменить</string>
-    <string name="action_add_spots">Добавить споты</string>
+    <string name="action_add_spot">Добавить спот</string>
     <string name="my_spots_saving">Сохраняем…</string>
     <string name="my_spots_restoring">Возвращаем…</string>
     <string name="my_spots_save_failed">Не удалось сохранить изменение.</string>
@@ -324,74 +285,7 @@
     <string name="error_no_forecast">Для твоих спотов пока нет прогноза. Попробуй чуть позже.</string>
     <string name="error_unknown">Что-то пошло не так. Попробуй ещё раз.</string>
     <string name="error_storage">Не удалось сохранить на телефоне. Освободи место и попробуй ещё раз.</string>
-    <!-- Crew tab -->
-    <string name="tab_crew">Компания</string>
-    <string name="crew_loading">Загружаем компанию</string>
-    <string name="crew_error_title">Не удалось загрузить компанию</string>
-    <string name="crew_none_title">Катайся с компанией</string>
-    <string name="crew_none_body">В компании видно, кто когда едет на какой спот, и можно занять место в машине. Создай компанию и позови друзей или вступи по коду, который тебе прислали.</string>
-    <string name="action_create_crew">Создать компанию</string>
-    <string name="action_join_crew">Вступить по коду</string>
-    <string name="crew_switch">Сменить компанию</string>
-    <string name="crew_invite_code">Код приглашения: %1$s</string>
-    <string name="action_share_invite">Позвать друзей</string>
-    <!-- %3$s is a link that opens the app at the join dialog -->
-    <string name="crew_invite_text">Вступай в мою кайт-компанию «%1$s» в Pursuit Of Wind по коду %2$s или открой %3$s на телефоне с приложением.</string>
-    <string name="crew_members">Участники</string>
-    <string name="crew_member_you">%1$s (ты)</string>
-    <string name="crew_member_owner">основатель</string>
-    <string name="crew_rides">Поездки</string>
-    <string name="crew_no_rides">Поездок пока нет. В GO-день нажми «Я еду» на экране «Сегодня», чтобы предложить свою.</string>
-    <string name="crew_ride_window">Окно %1$s</string>
-    <string name="crew_take_seat_to">Занять место в поездке на %1$s</string>
-    <string name="crew_leave_ride_to">Выйти из поездки на %1$s</string>
-    <string name="crew_cancel_ride_to">Отменить поездку на %1$s</string>
-    <string name="crew_ride_meeting">Встреча: %1$s</string>
-    <string name="crew_ride_with">Едут: %1$s</string>
-    <string name="crew_you">ты</string>
-    <string name="crew_ride_cancelled">Отменена</string>
-    <string name="action_take_seat">Занять место</string>
-    <string name="action_leave_ride">Выйти</string>
-    <string name="action_cancel_ride">Отменить поездку</string>
-    <string name="crew_create_title">Новая компания</string>
-    <string name="crew_name_label">Название</string>
-    <string name="action_create">Создать</string>
-    <string name="crew_join_title">Вступить в компанию</string>
-    <string name="crew_code_label">Код приглашения</string>
-    <string name="crew_code_hint">Например, WIND-4KQ7</string>
-    <string name="action_join">Вступить</string>
     <string name="action_close">Закрыть</string>
-    <string name="crew_cancel_title">Отменить поездку на %1$s?</string>
-    <plurals name="crew_cancel_passengers">
-        <item quantity="one">%1$d райдер останется без места. Компания увидит, что поездка отменена.</item>
-        <item quantity="few">%1$d райдера останутся без мест. Компания увидит, что поездка отменена.</item>
-        <item quantity="many">%1$d райдеров останутся без мест. Компания увидит, что поездка отменена.</item>
-        <item quantity="other">%1$d райдера останутся без мест. Компания увидит, что поездка отменена.</item>
-    </plurals>
-    <string name="crew_cancel_nobody">Компания увидит, что поездка отменена.</string>
-    <string name="action_keep_ride">Оставить</string>
-    <string name="crew_seat_taken">Последнее место кто-то занял раньше.</string>
-    <string name="crew_ride_was_cancelled">Эту поездку отменили.</string>
-    <string name="crew_invite_invalid">Компании с таким кодом нет. Уточни код у того, кто его прислал.</string>
-    <string name="crew_created">Компания «%1$s» готова. Позови друзей.</string>
-    <string name="crew_joined">Ты в компании «%1$s».</string>
-    <string name="crew_action_failed">Не получилось.</string>
-    <string name="banner_crew_offline">Нет связи. Показываем сохранённое.</string>
-    <string name="banner_crew_refresh_failed">Не удалось обновить компанию.</string>
-    <!-- Offering a ride -->
-    <string name="offer_title">Предложить поездку</string>
-    <string name="offer_window">%1$s, окно %2$s</string>
-    <string name="offer_leave">Выезжаешь в %1$s</string>
-    <string name="offer_crew">Компания</string>
-    <string name="offer_seats">Свободных мест</string>
-    <string name="offer_fewer_seats">Меньше свободных мест</string>
-    <string name="offer_more_seats">Больше свободных мест</string>
-    <string name="offer_meeting">Место встречи</string>
-    <string name="offer_meeting_hint">Где компания встречается с тобой, например у северного выхода вокзала.</string>
-    <string name="action_offer_ride">Предложить поездку</string>
-    <string name="offer_failed">Не удалось предложить поездку.</string>
-    <string name="offer_no_crew_title">Компании пока нет</string>
-    <string name="offer_no_crew_body">Создай компанию или вступи в неё на вкладке «Компания», чтобы предлагать поездки.</string>
     <!-- Карта спотов -->
     <string name="action_my_location">Моё местоположение</string>
     <string name="action_zoom_in">Приблизить</string>
@@ -404,8 +298,7 @@
     <string name="spot_map_offline">Карта не загрузилась. Проверь интернет.</string>
     <string name="spot_map_description">Карта спотов</string>
     <string name="spot_map_select">Выбрать %1$s</string>
-    <string name="spot_map_open">Открыть %1$s</string>
-    <string name="spot_map_hint">Долгим нажатием отметь пляж, откуда стартуешь, чтобы добавить спот, или нажми на спот, чтобы добавить его к своим.</string>
+    <string name="spot_map_hint">Долгим нажатием отметь пляж, откуда стартуешь, чтобы добавить спот.</string>
     <string name="spot_map_tap_water">Теперь нажми на воду рядом с точкой — туда, где заходишь в воду. Так приложение поймёт, при каком ветре здесь можно кататься.</string>
     <string name="spot_map_legend_ride">Ветер с зелёной стороны — можно кататься</string>
     <string name="spot_map_legend_danger">Ветер с красной стороны дует с берега — опасно</string>
@@ -415,8 +308,6 @@
     <string name="spot_map_nearby">До спота «%1$s» %2$d м. Это он?</string>
     <string name="spot_map_use_nearby">Да, это «%1$s»</string>
     <string name="spot_map_new_here">Нет, новый спот здесь</string>
-    <string name="spot_map_followed">Уже в твоих спотах</string>
-    <string name="spot_map_follow">Добавить к моим</string>
     <string name="action_cancel">Отмена</string>
     <string name="spot_map_edit">Изменить</string>
     <string name="water_n">Вода на севере</string>

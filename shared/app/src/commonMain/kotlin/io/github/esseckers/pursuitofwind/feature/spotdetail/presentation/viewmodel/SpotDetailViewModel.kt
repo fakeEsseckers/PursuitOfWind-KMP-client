@@ -6,6 +6,7 @@ import io.github.esseckers.pursuitofwind.core.mvi.MviViewModel
 import io.github.esseckers.pursuitofwind.core.ticks
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
+import io.github.esseckers.pursuitofwind.feature.spotdetail.domain.entity.SpotDetailSnapshotEntity
 import io.github.esseckers.pursuitofwind.feature.spotdetail.domain.repository.SpotDetailRepository
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.Selection
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailInputs
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.datetime.LocalDate
 import kotlin.time.Clock
@@ -25,8 +27,8 @@ import kotlin.time.Instant
  * One spot's hourly forecast for one day in MVI. Opened at [date] (local to the spot) it shows that day, otherwise
  * today; the first window worth riding on it is chosen first. While the screen is shown, the cached data and the
  * ticking [clock] come in as results, so passed hours leave today's chart. The forecast is refreshed as the screen
- * appears when [SpotDetailRefreshPolicy] says so, and on [SpotDetailIntent.Refresh]. A spot the rider does not follow
- * shows too, and [SpotDetailIntent.Add] follows it with the usual drive. No one-off effects: going back is the view's.
+ * appears and after the spot moved when [SpotDetailRefreshPolicy] says so, and on [SpotDetailIntent.Refresh]. No one-off
+ * effects: going back is the view's.
  */
 internal class SpotDetailViewModel(
     private val repository: SpotDetailRepository,
@@ -42,43 +44,41 @@ internal class SpotDetailViewModel(
             SpotDetailIntent.Refresh -> refresh()
             is SpotDetailIntent.SelectHour -> dispatchResult(SpotDetailResult.Selected(Selection.Hour(intent.start)))
             is SpotDetailIntent.BaseMap -> dispatchResult(SpotDetailResult.BaseMapLoaded(intent.loaded))
-            SpotDetailIntent.Add -> add()
         }
     }
 
     override fun bind(): Flow<SpotDetailResult> =
         merge(
-            repository.snapshot(spotId).map { SpotDetailResult.DataChanged(it) },
+            repository
+                .snapshot(spotId)
+                .map { SpotDetailResult.DataChanged(it) }
+                .onEach { refreshIfMoved(it.snapshot) },
             clock.ticks(TICK).map { SpotDetailResult.ClockTicked(it) },
         ).onStart { refreshIfDue() }
 
     private suspend fun refreshIfDue() {
-        if (SpotDetailRefreshPolicy.isDue(repository.snapshot(spotId).first(), currentState.inputs.refresh, clock.now())) refresh()
+        val snapshot = repository.snapshot(spotId).first()
+        if (SpotDetailRefreshPolicy.isDue(snapshot, currentState.inputs.refresh, clock.now())) refresh(snapshot)
+    }
+
+    private fun refreshIfMoved(snapshot: SpotDetailSnapshotEntity) {
+        if (SpotDetailRefreshPolicy.hasMoved(snapshot, currentState.inputs)) refresh(snapshot)
     }
 
     /** One refresh at a time; a pull while one runs joins it. */
-    private fun refresh() {
+    private fun refresh(snapshot: SpotDetailSnapshotEntity? = currentState.inputs.snapshot) {
         if (currentState.inputs.refresh.refreshing) return
         // Cache stamps are stored in milliseconds; a finer start would never count as reflected in them.
-        dispatchResult(SpotDetailResult.RefreshStarted(at = Instant.fromEpochMilliseconds(clock.now().toEpochMilliseconds())))
+        val at = Instant.fromEpochMilliseconds(clock.now().toEpochMilliseconds())
+        dispatchResult(SpotDetailResult.RefreshStarted(at = at, place = snapshot?.spot?.value?.location))
         viewModelScope.launchFinishing(
             unfinished = AppError.Unknown("Refresh did not finish"),
             work = { repository.refresh(spotId) },
-        ) { error -> dispatchResult(SpotDetailResult.RefreshFinished(error)) }
-    }
-
-    /**
-     * Follows the spot as a favorite with the drive the screen judged it with; one at a time, and only a spot the rider
-     * does not follow yet.
-     */
-    private fun add() {
-        val add = currentState.add
-        if (currentState.inputs.adding || add == null) return
-        dispatchResult(SpotDetailResult.AddStarted)
-        viewModelScope.launchFinishing(
-            unfinished = AppError.Unknown("Adding did not finish"),
-            work = { repository.follow(spotId, add.drive) },
-        ) { error -> dispatchResult(SpotDetailResult.AddFinished(error)) }
+        ) { error ->
+            dispatchResult(SpotDetailResult.RefreshFinished(error))
+            // Moved while this refresh ran, too late for it to notice.
+            currentState.inputs.snapshot?.let(::refreshIfMoved)
+        }
     }
 
     private companion object {

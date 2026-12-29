@@ -35,7 +35,7 @@ internal fun <T> Flow<T>.storageErrors(): Flow<T> =
 /**
  * Writes the server's answer to a change into the cache with [write]. The server has made the change already, so this
  * device failing to keep the answer does not fail the change: reported as a failure, it would invite a retry that makes
- * the change again (a second ride or crew). The failure is logged and the next sync caches what the server holds. Any
+ * the change again (the same spot twice). The failure is logged and the next sync caches what the server holds. Any
  * other failure is a bug and is thrown.
  */
 @Suppress("TooGenericExceptionCaught") // Only a storage failure is let through; everything else is rethrown.

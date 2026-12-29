@@ -19,12 +19,12 @@ import kotlin.time.Duration.Companion.hours
 class WindowAlertsRepositoryTest {
     private val saturday =
         NotifiedWindow(
-            spotId = SpotId("salt-lagoon"),
+            spotId = SpotId("spt_0001"),
             date = LocalDate(2026, 7, 18),
             start = THURSDAY_MORNING + 2.days + 5.hours,
             end = THURSDAY_MORNING + 2.days + 9.hours,
         )
-    private val sunday = saturday.copy(spotId = SpotId("nordstrand-bay"), date = LocalDate(2026, 7, 19), start = saturday.start + 1.days)
+    private val sunday = saturday.copy(spotId = SpotId("spt_0002"), date = LocalDate(2026, 7, 19), start = saturday.start + 1.days)
 
     @Test
     fun `alerts are off until the rider turns them on and the choice stays with the device`() =
@@ -54,6 +54,21 @@ class WindowAlertsRepositoryTest {
 
                 alex.alerts.saveNotified(listOf(sunday)).value()
                 assertEquals(listOf(sunday), alex.alerts.notified().value())
+            }
+        }
+
+    @Test
+    fun `the windows announced at a spot move with it to its new id`() =
+        runTest {
+            world {
+                val alex = device()
+                alex.alerts.moveNotified(from = saturday.spotId, to = SpotId("spt_0003")).value()
+                assertEquals(emptyList(), alex.alerts.notified().value())
+
+                alex.alerts.saveNotified(listOf(saturday, sunday)).value()
+                alex.alerts.moveNotified(from = saturday.spotId, to = SpotId("spt_0003")).value()
+
+                assertEquals(listOf(saturday.copy(spotId = SpotId("spt_0003")), sunday), alex.alerts.notified().value())
             }
         }
 

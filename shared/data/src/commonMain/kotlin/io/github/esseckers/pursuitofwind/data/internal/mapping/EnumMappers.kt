@@ -1,12 +1,8 @@
 package io.github.esseckers.pursuitofwind.data.internal.mapping
 
-import io.github.esseckers.pursuitofwind.contract.MemberRoleDto
-import io.github.esseckers.pursuitofwind.contract.RideStatusDto
 import io.github.esseckers.pursuitofwind.contract.SkillLevelDto
 import io.github.esseckers.pursuitofwind.contract.ThunderRiskDto
 import io.github.esseckers.pursuitofwind.contract.WindUnitDto
-import io.github.esseckers.pursuitofwind.data.model.MemberRole
-import io.github.esseckers.pursuitofwind.data.model.RideStatus
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
 import io.github.esseckers.pursuitofwind.engine.model.SkillLevel
 import io.github.esseckers.pursuitofwind.engine.model.ThunderRisk
@@ -42,18 +38,6 @@ internal fun WindUnit.toDto(): WindUnitDto =
         WindUnit.METERS_PER_SECOND -> WindUnitDto.METERS_PER_SECOND
         WindUnit.KILOMETERS_PER_HOUR -> WindUnitDto.KILOMETERS_PER_HOUR
         WindUnit.BEAUFORT -> WindUnitDto.BEAUFORT
-    }
-
-internal fun MemberRoleDto.toModel(): MemberRole =
-    when (this) {
-        MemberRoleDto.OWNER -> MemberRole.OWNER
-        MemberRoleDto.MEMBER -> MemberRole.MEMBER
-    }
-
-internal fun RideStatusDto.toModel(): RideStatus =
-    when (this) {
-        RideStatusDto.SCHEDULED -> RideStatus.SCHEDULED
-        RideStatusDto.CANCELLED -> RideStatus.CANCELLED
     }
 
 internal fun ThunderRiskDto.toModel(): ThunderRisk =

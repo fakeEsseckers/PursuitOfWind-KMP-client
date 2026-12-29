@@ -2,24 +2,11 @@ package io.github.esseckers.pursuitofwind.data.internal.network
 
 import io.github.esseckers.pursuitofwind.contract.ApiHeaders
 import io.github.esseckers.pursuitofwind.contract.ApiRoute
-import io.github.esseckers.pursuitofwind.contract.CreateCrewRequestDto
-import io.github.esseckers.pursuitofwind.contract.CreateRideRequestDto
 import io.github.esseckers.pursuitofwind.contract.CreateSpotRequestDto
-import io.github.esseckers.pursuitofwind.contract.CrewDto
-import io.github.esseckers.pursuitofwind.contract.CrewFeedDto
-import io.github.esseckers.pursuitofwind.contract.CrewListDto
-import io.github.esseckers.pursuitofwind.contract.CrewMemberListDto
-import io.github.esseckers.pursuitofwind.contract.JoinCrewRequestDto
-import io.github.esseckers.pursuitofwind.contract.MySpotDto
-import io.github.esseckers.pursuitofwind.contract.MySpotListDto
-import io.github.esseckers.pursuitofwind.contract.MySpotUpdateDto
-import io.github.esseckers.pursuitofwind.contract.PushTokenRequestDto
-import io.github.esseckers.pursuitofwind.contract.RideDto
-import io.github.esseckers.pursuitofwind.contract.RideListDto
 import io.github.esseckers.pursuitofwind.contract.RiderProfileDto
 import io.github.esseckers.pursuitofwind.contract.SpotDto
 import io.github.esseckers.pursuitofwind.contract.SpotForecastDto
-import io.github.esseckers.pursuitofwind.contract.SpotPageDto
+import io.github.esseckers.pursuitofwind.contract.SpotListDto
 import io.github.esseckers.pursuitofwind.contract.SpotUpdateDto
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -64,14 +51,7 @@ internal class PursuitOfWindApi(
         key: String,
     ): RiderProfileDto = send(ApiRoute.PUT_PROFILE, key = key) { json(profile) }.ok().body()
 
-    suspend fun spotCatalogPage(
-        cursor: String?,
-        limit: Int,
-    ): SpotPageDto =
-        send(ApiRoute.LIST_SPOT_CATALOG) {
-            cursor?.let { parameter("cursor", it) }
-            parameter("limit", limit)
-        }.ok().body()
+    suspend fun spots(): SpotListDto = send(ApiRoute.LIST_SPOTS).ok().body()
 
     suspend fun createSpot(
         request: CreateSpotRequestDto,
@@ -84,19 +64,11 @@ internal class PursuitOfWindApi(
         key: String,
     ): SpotDto = send(ApiRoute.UPDATE_SPOT, spotId, key = key) { json(update) }.ok().body()
 
-    suspend fun mySpots(): MySpotListDto = send(ApiRoute.LIST_MY_SPOTS).ok().body()
-
-    suspend fun putMySpot(
-        spotId: String,
-        update: MySpotUpdateDto,
-        key: String,
-    ): MySpotDto = send(ApiRoute.PUT_MY_SPOT, spotId, key = key) { json(update) }.ok().body()
-
-    suspend fun deleteMySpot(
+    suspend fun deleteSpot(
         spotId: String,
         key: String,
     ) {
-        send(ApiRoute.DELETE_MY_SPOT, spotId, key = key).ok()
+        send(ApiRoute.DELETE_SPOT, spotId, key = key).ok()
     }
 
     suspend fun forecast(
@@ -108,65 +80,6 @@ internal class PursuitOfWindApi(
             parameter("from", from.toString())
             parameter("hours", hours)
         }.ok().body()
-
-    suspend fun createCrew(
-        name: String,
-        key: String,
-    ): CrewDto = send(ApiRoute.CREATE_CREW, key = key) { json(CreateCrewRequestDto(name)) }.ok().body()
-
-    suspend fun myCrews(): CrewListDto = send(ApiRoute.LIST_MY_CREWS).ok().body()
-
-    suspend fun joinCrew(
-        inviteCode: String,
-        key: String,
-    ): CrewDto = send(ApiRoute.JOIN_CREW, key = key) { json(JoinCrewRequestDto(inviteCode)) }.ok().body()
-
-    suspend fun members(crewId: String): CrewMemberListDto = send(ApiRoute.LIST_CREW_MEMBERS, crewId).ok().body()
-
-    suspend fun rides(
-        crewId: String,
-        from: Instant,
-    ): RideListDto = send(ApiRoute.LIST_CREW_RIDES, crewId) { parameter("from", from.toString()) }.ok().body()
-
-    suspend fun createRide(
-        crewId: String,
-        ride: CreateRideRequestDto,
-        key: String,
-    ): RideDto = send(ApiRoute.CREATE_RIDE, crewId, key = key) { json(ride) }.ok().body()
-
-    suspend fun ride(rideId: String): RideDto = send(ApiRoute.GET_RIDE, rideId).ok().body()
-
-    suspend fun cancelRide(
-        rideId: String,
-        key: String,
-    ): RideDto = send(ApiRoute.CANCEL_RIDE, rideId, key = key).ok().body()
-
-    suspend fun takeSeat(
-        rideId: String,
-        key: String,
-    ): RideDto = send(ApiRoute.TAKE_SEAT, rideId, key = key).ok().body()
-
-    suspend fun releaseSeat(
-        rideId: String,
-        key: String,
-    ): RideDto = send(ApiRoute.RELEASE_SEAT, rideId, key = key).ok().body()
-
-    suspend fun feed(
-        crewId: String,
-        since: String?,
-        limit: Int,
-    ): CrewFeedDto =
-        send(ApiRoute.GET_CREW_FEED, crewId) {
-            since?.let { parameter("since", it) }
-            parameter("limit", limit)
-        }.ok().body()
-
-    suspend fun putPushToken(
-        request: PushTokenRequestDto,
-        key: String,
-    ) {
-        send(ApiRoute.PUT_PUSH_TOKEN, key = key) { json(request) }.ok()
-    }
 
     private suspend fun send(
         route: ApiRoute,

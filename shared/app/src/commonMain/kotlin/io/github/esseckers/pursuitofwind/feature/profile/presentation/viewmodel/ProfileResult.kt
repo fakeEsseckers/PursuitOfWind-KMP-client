@@ -59,10 +59,8 @@ internal sealed interface ProfileResult {
     /** What happens in the dialog that asks whether to delete the account. */
     sealed interface Deletion : ProfileResult
 
-    /** The dialog opened; [mentionsCrew] says whether the crew is part of what goes. */
-    data class DeleteAsked(
-        val mentionsCrew: Boolean,
-    ) : Deletion
+    /** The dialog opened. */
+    data object DeleteAsked : Deletion
 
     /** The rider backed out of the dialog. */
     data object DeleteDismissed : Deletion

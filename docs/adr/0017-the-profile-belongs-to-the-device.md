@@ -44,3 +44,7 @@ E-mail sign-in is cancelled for now. The owner's product choice: the profile bel
 ## Update: the server keeps the id under a key
 
 The follow-up named above is in the server's repository since 2026-12-14 (its ADR 0009): the server keeps installation ids under an HMAC keyed by a secret from its environment, not as a bare SHA-256. A migration makes room for it, and the first start with the key puts the existing riders under it, as the same users. A copy of the database made after that cannot be searched for an id without the secret; copies from before the key still can. Nothing changed in the contract or in the app, and the rest of the consequence stands: a recovered id is a permanent login.
+
+## Update: what comes back after a reinstall (2026-12-29)
+
+The profile and the rider's own spots. There is no crew membership any more, and deleting the account erases the spots too ([ADR 0022](0022-own-spots-only.md)).

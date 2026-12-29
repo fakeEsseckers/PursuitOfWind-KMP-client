@@ -7,15 +7,12 @@ import io.github.esseckers.pursuitofwind.core.resources.error_network
 import io.github.esseckers.pursuitofwind.core.resources.spot_no_forecast
 import io.github.esseckers.pursuitofwind.core.ui.DayLabel
 import io.github.esseckers.pursuitofwind.data.model.AppError
-import io.github.esseckers.pursuitofwind.feature.spotdetail.BERLIN
 import io.github.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SUNDAY
-import io.github.esseckers.pursuitofwind.feature.spotdetail.alex
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
 import io.github.esseckers.pursuitofwind.feature.spotdetail.domain.entity.SpotDetailSnapshotEntity
 import io.github.esseckers.pursuitofwind.feature.spotdetail.nordstrand
-import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.AddUi
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.Selection
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailInputs
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState.Content
@@ -99,7 +96,7 @@ class SpotDetailStateMapperTest {
     @Test
     fun `the map preview shows the pin of the spot with its water`() {
         val ready = assertIs<Content.Ready>(state().content)
-        val spot = nordstrand().spot
+        val spot = nordstrand()
 
         assertTrue(ready.map.preview)
         assertEquals(spot.location, ready.map.pin)
@@ -109,70 +106,27 @@ class SpotDetailStateMapperTest {
     }
 
     @Test
-    fun `a followed spot has no button and shows its drive`() {
-        val followed = state()
-
-        assertNull(followed.add)
-        assertEquals(2.hours, followed.header?.drive)
-    }
-
-    @Test
-    fun `a spot of the catalog shows its forecast judged with the usual drive without a drive in the header and can be added`() {
-        val catalog = state(snapshot(fetched, spot = null, catalogSpot = nordstrand().spot))
-
-        assertIs<Content.Ready>(catalog.content)
-        assertEquals(SpotHeaderUi("Nordstrand Bay", null), catalog.header)
-        assertEquals(AddUi(busy = false, error = null, drive = 60.minutes), catalog.add)
-    }
-
-    @Test
-    fun `a spot of the catalog is judged with the usual drive of an hour not the rider's own`() {
+    fun `a spot is judged with the drive to it`() {
         // At 13:00 the window is too short after a drive of two hours, but worth riding after one.
         val late = at(SATURDAY, 13)
-        val followed = assertIs<Content.Ready>(state(now = late).content)
-        val catalog = assertIs<Content.Ready>(state(snapshot(fetched, spot = null, catalogSpot = nordstrand().spot), now = late).content)
+        val far = assertIs<Content.Ready>(state(now = late).content)
+        val near = assertIs<Content.Ready>(state(snapshot(fetched, spot = nordstrand().copy(drive = 1.hours)), now = late).content)
 
         assertFalse(
-            followed.chart.windows
+            far.chart.windows
                 .single()
                 .qualifies,
         )
         assertTrue(
-            catalog.chart.windows
+            near.chart.windows
                 .single()
                 .qualifies,
         )
     }
 
     @Test
-    fun `a rider who drives less than an hour at most judges and adds a spot of the catalog with that drive`() {
-        val shortDriver = alex().let { it.copy(own = it.own.copy(maxDrive = 30.minutes)) }
-        val catalog = state(snapshot(fetched, spot = null, catalogSpot = nordstrand().spot, profile = shortDriver))
-
-        val ready = assertIs<Content.Ready>(catalog.content)
-        assertTrue(
-            ready.chart.windows
-                .single()
-                .qualifies,
-        )
-        assertEquals(30.minutes, catalog.add?.drive)
-    }
-
-    @Test
-    fun `adding shows busy a failure shows why and the button goes once the spot is added`() {
-        val catalogSnapshot = snapshot(fetched, spot = null, catalogSpot = nordstrand().spot)
-
-        assertEquals(AddUi(busy = true, error = null, drive = 60.minutes), state(catalogSnapshot) { it.copy(adding = true) }.add)
-        assertEquals(
-            AddUi(busy = false, error = Res.string.error_network, drive = 60.minutes),
-            state(catalogSnapshot) { it.copy(addError = AppError.Network) }.add,
-        )
-        assertNull(state(catalogSnapshot) { it.copy(added = true) }.add)
-    }
-
-    @Test
-    fun `a spot in neither list loads while it is looked up then says why not or that it is not found`() {
-        val unknown = snapshot(fetched, spot = null, catalogSpot = null)
+    fun `a spot the rider does not have loads while it is looked up then says why not or that it is not found`() {
+        val unknown = snapshot(fetched, spot = null)
 
         assertEquals(Content.Loading, state(unknown, RefreshStatus()).content)
         assertEquals(Content.Loading, state(unknown, RefreshStatus(refreshing = true, startedAt = now)).content)
@@ -182,15 +136,11 @@ class SpotDetailStateMapperTest {
         )
         assertEquals(Content.Missing(Missing.SPOT), state(unknown, done).content)
         assertNull(state(unknown, done).header)
-        assertNull(state(unknown, done).add)
     }
 
     @Test
-    fun `a missing profile says so and has no button`() {
-        val noProfile = state(snapshot(fetched, profile = null, spot = null, catalogSpot = nordstrand().spot))
-
-        assertEquals(Content.Missing(Missing.PROFILE), noProfile.content)
-        assertNull(noProfile.add)
+    fun `a missing profile says so`() {
+        assertEquals(Content.Missing(Missing.PROFILE), state(snapshot(fetched, profile = null)).content)
     }
 
     @Test
@@ -256,8 +206,6 @@ class SpotDetailStateMapperTest {
         assertEquals(RefreshNotice.OFFLINE, state(refresh = ended.copy(error = AppError.Network), now = later).notice)
         // Left alone for hours after that refresh, the same cache is getting old.
         assertEquals(RefreshNotice.STALE, state(refresh = done, now = later).notice)
-        // A followed spot the catalog no longer has gets no forecast from a refresh: nothing newer is on its way.
-        assertEquals(RefreshNotice.STALE, state(snapshot(fetched, catalogSpot = null), ended, now = later).notice)
     }
 
     @Test

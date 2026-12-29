@@ -16,6 +16,7 @@ import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.Prof
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.ProfileForm
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.ProfileLimits
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.ProfileState
+import io.github.esseckers.pursuitofwind.feature.profile.presentation.preview.ProfilePreviewData
 import io.github.esseckers.pursuitofwind.feature.profile.savedAlex
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,7 +36,7 @@ class ProfileReducerTest {
         val state = reduce(ProfileResult.Loaded(savedAlex()))
 
         assertFalse(state.loading)
-        assertEquals("Alex", state.form.name)
+        assertEquals("80", state.form.weightKg)
         assertEquals(1, state.formVersion)
         assertFalse(state.hasChanges)
     }
@@ -63,9 +64,9 @@ class ProfileReducerTest {
     @Test
     fun `a later profile never overwrites the draft but is what the draft is compared with`() {
         val edited = reduce(ProfileResult.Loaded(savedAlex()), ProfileResult.Edited(ProfileEdit.Weight("78")))
-        val savedElsewhere = reduce(ProfileResult.Loaded(savedAlex().copy(displayName = "Alexandra")), from = edited)
+        val savedElsewhere = reduce(ProfileResult.Loaded(savedAlex(unit = WindUnit.BEAUFORT)), from = edited)
 
-        assertEquals("Alex", savedElsewhere.form.name)
+        assertEquals(WindUnit.KNOTS, savedElsewhere.form.unit)
         assertEquals("78", savedElsewhere.form.weightKg)
         assertEquals(edited.formVersion, savedElsewhere.formVersion)
         assertTrue(savedElsewhere.hasChanges)
@@ -82,9 +83,9 @@ class ProfileReducerTest {
 
     @Test
     fun `typing changes the form but not its version so the cursor stays`() {
-        val state = reduce(ProfileResult.Loaded(null), ProfileResult.Edited(ProfileEdit.Name("Al")))
+        val state = reduce(ProfileResult.Loaded(null), ProfileResult.Edited(ProfileEdit.Weight("7")))
 
-        assertEquals("Al", state.form.name)
+        assertEquals("7", state.form.weightKg)
         assertEquals(1, state.formVersion)
     }
 
@@ -103,11 +104,11 @@ class ProfileReducerTest {
     fun `errors show only once the rider has tried to save and go as they are fixed`() {
         val empty = reduce(ProfileResult.Loaded(null))
         val submitted = reduce(ProfileResult.Submitted, from = empty)
-        val named = reduce(ProfileResult.Edited(ProfileEdit.Name("Alex")), from = submitted)
+        val weighed = reduce(ProfileResult.Edited(ProfileEdit.Weight("80")), from = submitted)
 
         assertTrue(empty.errors.isEmpty())
-        assertEquals(ProfileError.NAME_MISSING, submitted.errors[ProfileField.NAME])
-        assertEquals(setOf(ProfileField.WEIGHT), named.errors.keys)
+        assertEquals(mapOf(ProfileField.WEIGHT to ProfileError.WEIGHT_MISSING), submitted.errors)
+        assertTrue(weighed.errors.isEmpty())
     }
 
     @Test
@@ -124,6 +125,21 @@ class ProfileReducerTest {
         assertEquals(Res.string.error_network, failed.saveError)
         assertTrue(again.saving)
         assertNull(again.saveError)
+    }
+
+    @Test
+    fun `an edit takes away what the last save failed on`() {
+        val failed = ProfilePreviewData.saveFailed
+        // The old weight typed back: nothing is left to save, and nothing is said about a save that is not offered.
+        val takenBack = reduce(ProfileResult.Edited(ProfileEdit.Weight("80")), from = failed)
+        val another = reduce(ProfileResult.Edited(ProfileEdit.Weight("79")), from = failed)
+
+        assertEquals(Res.string.error_network, failed.saveError)
+        assertTrue(failed.hasChanges)
+        assertFalse(takenBack.hasChanges)
+        assertNull(takenBack.saveError)
+        assertTrue(another.hasChanges)
+        assertNull(another.saveError)
     }
 
     @Test
@@ -196,9 +212,9 @@ class ProfileReducerTest {
     @Test
     fun `the kite chips keep their instance while the quiver is the same`() {
         val loaded = reduce(ProfileResult.Loaded(savedAlex()))
-        val renamed = reduce(ProfileResult.Edited(ProfileEdit.Name("Alexandra")), from = loaded)
+        val heavier = reduce(ProfileResult.Edited(ProfileEdit.Weight("81")), from = loaded)
 
-        assertSame(loaded.kites, renamed.kites)
+        assertSame(loaded.kites, heavier.kites)
     }
 
     @Test
@@ -252,21 +268,17 @@ class ProfileReducerTest {
     }
 
     @Test
-    fun `asking opens the dialog and says whether the crew goes with the account`() {
+    fun `asking opens the dialog`() {
         val loaded = reduce(ProfileResult.Loaded(savedAlex()))
 
         assertNull(loaded.deletion)
-        assertEquals(
-            AccountDeletionUi(mentionsCrew = false),
-            reduce(ProfileResult.DeleteAsked(mentionsCrew = false), from = loaded).deletion,
-        )
-        assertEquals(AccountDeletionUi(mentionsCrew = true), reduce(ProfileResult.DeleteAsked(mentionsCrew = true), from = loaded).deletion)
+        assertEquals(AccountDeletionUi(), reduce(ProfileResult.DeleteAsked, from = loaded).deletion)
     }
 
     @Test
     fun `cancelling closes the dialog and leaves the form as it was`() {
         val edited = reduce(ProfileResult.Loaded(savedAlex()), ProfileResult.Edited(ProfileEdit.Weight("78")))
-        val closed = reduce(ProfileResult.DeleteAsked(false), ProfileResult.DeleteDismissed, from = edited)
+        val closed = reduce(ProfileResult.DeleteAsked, ProfileResult.DeleteDismissed, from = edited)
 
         assertNull(closed.deletion)
         assertEquals(edited, closed)
@@ -274,20 +286,20 @@ class ProfileReducerTest {
 
     @Test
     fun `a dialog that is deleting cannot be dismissed`() {
-        val deleting = reduce(ProfileResult.DeleteAsked(false), ProfileResult.DeleteStarted)
+        val deleting = reduce(ProfileResult.DeleteAsked, ProfileResult.DeleteStarted)
 
-        assertEquals(AccountDeletionUi(mentionsCrew = false, deleting = true), deleting.deletion)
+        assertEquals(AccountDeletionUi(deleting = true), deleting.deletion)
         assertEquals(deleting, reduce(ProfileResult.DeleteDismissed, from = deleting))
     }
 
     @Test
     fun `a failed deletion keeps the dialog with the buttons back and a retry clears the failure`() {
-        val failed = reduce(ProfileResult.DeleteAsked(true), ProfileResult.DeleteStarted, ProfileResult.DeleteFinished(AppError.Network))
+        val failed = reduce(ProfileResult.DeleteAsked, ProfileResult.DeleteStarted, ProfileResult.DeleteFinished(AppError.Network))
         val again = reduce(ProfileResult.DeleteStarted, from = failed)
 
-        assertEquals(AccountDeletionUi(mentionsCrew = true, deleting = false, failed = true), failed.deletion)
+        assertEquals(AccountDeletionUi(deleting = false, failed = true), failed.deletion)
         assertFalse(failed.inputs.deleted)
-        assertEquals(AccountDeletionUi(mentionsCrew = true, deleting = true, failed = false), again.deletion)
+        assertEquals(AccountDeletionUi(deleting = true, failed = false), again.deletion)
         assertNull(reduce(ProfileResult.DeleteDismissed, from = failed).deletion)
     }
 
@@ -295,15 +307,15 @@ class ProfileReducerTest {
     fun `a deletion that went through keeps the dialog deleting and ignores what the data says after it`() {
         val loaded = reduce(ProfileResult.Loaded(savedAlex()), ProfileResult.AlertsChosen(true))
         val deleted =
-            reduce(ProfileResult.DeleteAsked(false), ProfileResult.DeleteStarted, ProfileResult.DeleteFinished(null), from = loaded)
+            reduce(ProfileResult.DeleteAsked, ProfileResult.DeleteStarted, ProfileResult.DeleteFinished(null), from = loaded)
         // The account is gone, so the profile and the alerts read as nothing: the form must not follow.
         val afterwards =
             reduce(ProfileResult.Loaded(null), ProfileResult.AlertsChosen(false), ProfileResult.DeleteDismissed, from = deleted)
 
         assertTrue(deleted.inputs.deleted)
-        assertEquals(AccountDeletionUi(mentionsCrew = false, deleting = true), deleted.deletion)
+        assertEquals(AccountDeletionUi(deleting = true), deleted.deletion)
         assertEquals(deleted, afterwards)
-        assertEquals("Alex", afterwards.form.name)
+        assertEquals("80", afterwards.form.weightKg)
         assertEquals(AlertsUi(on = true), afterwards.alerts)
     }
 }

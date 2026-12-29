@@ -1,14 +1,21 @@
 package io.github.esseckers.pursuitofwind.data.internal.mapping
 
 import io.github.esseckers.pursuitofwind.contract.ForecastHourDto
+import io.github.esseckers.pursuitofwind.contract.GeoPointDto
 import io.github.esseckers.pursuitofwind.contract.ModelWindDto
 import io.github.esseckers.pursuitofwind.contract.SectorDto
+import io.github.esseckers.pursuitofwind.contract.SpotDto
 import io.github.esseckers.pursuitofwind.contract.ThunderRiskDto
-import io.github.esseckers.pursuitofwind.data.fake.Seed
 import io.github.esseckers.pursuitofwind.data.fake.THURSDAY_MORNING
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
+import io.github.esseckers.pursuitofwind.data.model.Spot
+import io.github.esseckers.pursuitofwind.engine.model.Bearing
 import io.github.esseckers.pursuitofwind.engine.model.Sector
+import io.github.esseckers.pursuitofwind.engine.model.SpotId
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.minutes
 
 /** The engine sees the same spot and hour whether it reads them from the API or from the cache. */
 class EngineMappersTest {
@@ -28,14 +35,37 @@ class EngineMappersTest {
 
     @Test
     fun `an hour reads the same straight from the API and through the cache`() {
-        assertEquals(hour.toForecastHour(), hour.toEntity("nordstrand-bay").toForecastHour())
+        assertEquals(hour.toForecastHour(), hour.toEntity("spt_0001").toForecastHour())
     }
 
     @Test
-    fun `every seeded spot reads the same straight from the API and through the cache`() {
-        Seed.default(THURSDAY_MORNING).spots.forEach { seeded ->
-            assertEquals(seeded.spot.toSpot(), seeded.spot.toEntity().toSpot(), seeded.spot.id)
-        }
+    fun `a spot reads through the cache as the API gave it and brings its drive to the engine`() {
+        val spot =
+            SpotDto(
+                id = "spt_0001",
+                name = "Dune Point",
+                location = GeoPointDto(55.0157, 8.4352),
+                timeZone = "Europe/Berlin",
+                rideableSectors = listOf(SectorDto(230.0, 20.0)),
+                dangerSectors = listOf(SectorDto(90.0, 180.0)),
+                waterBearingDeg = 300.0,
+                driveMinutes = 95,
+            ).toEntity().toSpot()
+
+        assertEquals(
+            Spot(
+                id = SpotId("spt_0001"),
+                name = "Dune Point",
+                location = GeoPoint(55.0157, 8.4352),
+                timeZone = TimeZone.of("Europe/Berlin"),
+                rideableSectors = listOf(Sector.of(230.0, 20.0)),
+                dangerSectors = listOf(Sector.of(90.0, 180.0)),
+                water = Bearing(300.0),
+                drive = 95.minutes,
+            ),
+            spot,
+        )
+        assertEquals(95.minutes, spot.toSpotConfig().drive)
     }
 
     @Test

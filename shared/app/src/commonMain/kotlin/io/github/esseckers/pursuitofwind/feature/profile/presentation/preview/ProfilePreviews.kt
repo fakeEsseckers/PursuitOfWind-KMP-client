@@ -68,10 +68,6 @@ private fun ProfileDeleteAskedPreview() = ProfilePreview(ProfilePreviewData.dele
 
 @Preview
 @Composable
-private fun ProfileDeleteAskedWithCrewDarkPreview() = ProfilePreview(ProfilePreviewData.deleteAskedWithCrew, darkTheme = true)
-
-@Preview
-@Composable
 private fun ProfileDeletingPreview() = ProfilePreview(ProfilePreviewData.deleting)
 
 @Preview

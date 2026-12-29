@@ -19,7 +19,6 @@ import io.github.esseckers.pursuitofwind.feature.profile.presentation.viewmodel.
 internal object ProfilePreviewData {
     val alex =
         Profile(
-            displayName = "Alex",
             own = RiderProfile(weightKg = 80.0, level = SkillLevel.INTERMEDIATE, quiverM2 = listOf(7.0, 9.0, 12.0)),
             windUnit = WindUnit.KNOTS,
         )
@@ -35,7 +34,7 @@ internal object ProfilePreviewData {
     /** Alex's profile with the weight changed, not saved yet. */
     val edited = reduce(ProfileResult.Loaded(alex), ProfileResult.Edited(ProfileEdit.Weight("78")))
 
-    /** A new rider tried to continue without a name, with a weight out of range and a wind range upside down. */
+    /** A new rider tried to continue with a weight out of range and a wind range upside down. */
     val invalid =
         reduce(
             ProfileResult.Loaded(null),
@@ -79,20 +78,17 @@ internal object ProfilePreviewData {
     val rental = reduce(ProfileResult.Loaded(alex), ProfileResult.RentalKitesChanged(on = true))
 
     /** Alex was asked whether to delete the account. */
-    val deleteAsked = reduce(ProfileResult.Loaded(alex), ProfileResult.DeleteAsked(mentionsCrew = false))
-
-    /** The same while the crew is switched on: the dialog also says the rider leaves their crews. */
-    val deleteAskedWithCrew = reduce(ProfileResult.Loaded(alex), ProfileResult.DeleteAsked(mentionsCrew = true))
+    val deleteAsked = reduce(ProfileResult.Loaded(alex), ProfileResult.DeleteAsked)
 
     /** The request is on its way. */
     val deleting =
-        reduce(ProfileResult.Loaded(alex), ProfileResult.DeleteAsked(mentionsCrew = false), ProfileResult.DeleteStarted)
+        reduce(ProfileResult.Loaded(alex), ProfileResult.DeleteAsked, ProfileResult.DeleteStarted)
 
     /** The device is offline: the dialog says so and the buttons are back. */
     val deleteFailed =
         reduce(
             ProfileResult.Loaded(alex),
-            ProfileResult.DeleteAsked(mentionsCrew = false),
+            ProfileResult.DeleteAsked,
             ProfileResult.DeleteStarted,
             ProfileResult.DeleteFinished(AppError.Network),
         )

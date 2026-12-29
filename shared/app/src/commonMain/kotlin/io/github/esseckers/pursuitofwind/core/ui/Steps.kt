@@ -39,14 +39,14 @@ internal data class StepperUi(
     val canIncrease: Boolean,
 )
 
-/** How the drive to a spot changes, on the Spots tab, in the picker and on the map: by a quarter hour, up to a day trip. */
+/** How the drive to a spot changes, on the Spots tab and on the map: by a quarter hour, up to a day trip. */
 internal val SPOT_DRIVE_STEPS = StepRange(min = 0, max = 720, step = 15)
 
-/** The drive a spot starts with when the rider follows it, until they change it. */
+/** The drive a new spot starts with, until the rider changes it. */
 internal const val DEFAULT_SPOT_DRIVE_MINUTES = 60
 
 /**
- * The drive assumed for a spot the rider does not follow: the usual one, never more than the rider is willing to drive, so
- * the spot is not judged too far the moment it is shown. The same drive is saved when the rider adds the spot.
+ * The drive a new spot starts with for a rider with [maxDrive]: the usual one, never more than the rider is willing to
+ * drive, so the spot is not judged too far the moment it is added.
  */
 internal fun assumedSpotDrive(maxDrive: Duration): Duration = minOf(DEFAULT_SPOT_DRIVE_MINUTES.minutes, maxDrive)

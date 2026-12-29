@@ -31,19 +31,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ActionButton
 import io.github.esseckers.pursuitofwind.core.designsystem.component.AppSnackbarHost
 import io.github.esseckers.pursuitofwind.core.designsystem.component.BarIconButton
@@ -55,13 +51,9 @@ import io.github.esseckers.pursuitofwind.core.designsystem.component.screenInset
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
-import io.github.esseckers.pursuitofwind.core.map.CatalogView
-import io.github.esseckers.pursuitofwind.core.map.CatalogViewSwitch
-import io.github.esseckers.pursuitofwind.core.map.SpotMap
-import io.github.esseckers.pursuitofwind.core.map.SpotMapUi
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.resources.Res
-import io.github.esseckers.pursuitofwind.core.resources.action_add_spots
+import io.github.esseckers.pursuitofwind.core.resources.action_add_spot
 import io.github.esseckers.pursuitofwind.core.resources.action_refresh
 import io.github.esseckers.pursuitofwind.core.resources.action_retry
 import io.github.esseckers.pursuitofwind.core.resources.banner_spots_failed
@@ -71,9 +63,6 @@ import io.github.esseckers.pursuitofwind.core.resources.my_spots_empty_title
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_error_title
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_intro
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_loading
-import io.github.esseckers.pursuitofwind.core.resources.spot_map_description
-import io.github.esseckers.pursuitofwind.core.resources.spot_map_offline
-import io.github.esseckers.pursuitofwind.core.resources.spot_map_open
 import io.github.esseckers.pursuitofwind.core.resources.tab_spots
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.MySpotUi
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsIntent
@@ -83,16 +72,13 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The Spots tab: the followed spots, each changed in place and saved at once, and "Add spots" to the catalog. They show
- * on [map] (first) with every spot of the catalog, the followed ones in another colour, or as a list; the list is what
- * shows when the base map cannot load. Stateless; `SpotsRoute` connects it to its ViewModel and shows
- * [snackbarHostState]'s messages (removed, with undo; a change that could not be saved). Pull to refresh; screen readers get a "Refresh"
- * action on the title instead.
+ * The Spots tab: the rider's spots, each changed in place and saved at once, and "Add a spot". Stateless; `SpotsRoute`
+ * connects it to its ViewModel and shows [snackbarHostState]'s messages (removed, with undo; a change that could not be
+ * saved). Pull to refresh, or the button by the title; screen readers get a "Refresh" action on the title too.
  */
 @Composable
 internal fun SpotsScreen(
     state: SpotsState,
-    map: SpotMap,
     onIntent: (SpotsIntent) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
@@ -116,22 +102,17 @@ internal fun SpotsScreen(
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
         contentWindowInsets = screenInsets(),
         floatingActionButton = {
-            if (state.showsAddSpots) {
-                AddSpotsButton(onClick = { onIntent(SpotsIntent.AddSpots) })
+            if (state.showsAddSpot) {
+                AddSpotButton(onClick = { onIntent(SpotsIntent.AddSpot) })
             }
         },
     ) { padding ->
-        val content = state.content
-        if (state.showSwitch) {
-            SwitchedSpots(state, map, onIntent, Modifier.padding(padding))
-        } else {
-            Refreshable(state, refresh, modifier = Modifier.padding(padding)) {
-                when (content) {
-                    Content.Loading -> LoadingSpots()
-                    Content.Empty -> NoSpots(onAdd = { onIntent(SpotsIntent.AddSpots) })
-                    is Content.Error -> SpotsError(content.message, refresh)
-                    is Content.Ready -> Unit
-                }
+        Refreshable(state, refresh, modifier = Modifier.padding(padding)) {
+            when (val content = state.content) {
+                Content.Loading -> LoadingSpots()
+                Content.Empty -> NoSpots(onAdd = { onIntent(SpotsIntent.AddSpot) })
+                is Content.Error -> SpotsError(content.message, refresh)
+                is Content.Ready -> SpotList(content.spots, state.notice, onIntent)
             }
         }
     }
@@ -155,51 +136,7 @@ private fun Refreshable(
     }
 }
 
-/** The followed spots, or none: the switch, and the map or the list under it. */
-@Composable
-private fun SwitchedSpots(
-    state: SpotsState,
-    map: SpotMap,
-    onIntent: (SpotsIntent) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        CatalogViewSwitch(
-            view = state.view,
-            onChoose = { onIntent(SpotsIntent.Show(it)) },
-            tagPrefix = "myspots",
-            modifier = Modifier.padding(start = Spacing.m, end = Spacing.m, top = Spacing.s),
-        )
-        val shown = state.map
-        when {
-            state.view == CatalogView.MAP && shown != null -> {
-                SpotsOnMap(
-                    shown,
-                    state.mapNotice,
-                    state.baseMapFailed,
-                    state.locationNotice,
-                    map,
-                    onIntent,
-                )
-            }
-
-            state.mapPending -> {
-                LoadingSpots()
-            }
-
-            else -> {
-                Refreshable(state, { onIntent(SpotsIntent.Refresh) }) {
-                    when (val content = state.content) {
-                        is Content.Ready -> SpotList(content.spots, state.notice, onIntent)
-                        else -> NoSpots(onAdd = { onIntent(SpotsIntent.AddSpots) })
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** The title with a refresh button, which works in both views; the list also pulls to refresh. */
+/** The title with a refresh button; the list also pulls to refresh. */
 @Composable
 private fun SpotsTopBar(
     refreshLabel: String,
@@ -224,12 +161,12 @@ private fun SpotsTopBar(
 }
 
 @Composable
-private fun AddSpotsButton(onClick: () -> Unit) {
+private fun AddSpotButton(onClick: () -> Unit) {
     // The overload with a content slot: its text is always shown and read, unlike the one that can fold it away.
     ExtendedFloatingActionButton(onClick = onClick, modifier = Modifier.testTag("myspots.add")) {
         Icon(imageVector = AppIcons.Plus, contentDescription = null, modifier = Modifier.size(Sizes.icon))
         Spacer(modifier = Modifier.width(Spacing.s))
-        Text(text = stringResource(Res.string.action_add_spots))
+        Text(text = stringResource(Res.string.action_add_spot))
     }
 }
 
@@ -265,7 +202,6 @@ private fun SpotList(
         items(spots, key = { it.id.value }) { spot ->
             SpotCard(
                 spot = spot,
-                onToggleFavorite = { onIntent(SpotsIntent.ToggleFavorite(spot.id)) },
                 onDrive = { step -> onIntent(SpotsIntent.ChangeDrive(spot.id, step)) },
                 onOpen = { onIntent(SpotsIntent.OpenSpot(spot.id)) },
                 onRemove = { onIntent(SpotsIntent.Remove(spot.id)) },
@@ -302,7 +238,7 @@ private fun NoSpots(onAdd: () -> Unit) {
             body = stringResource(Res.string.my_spots_empty_body),
             action = {
                 ActionButton(
-                    text = stringResource(Res.string.action_add_spots),
+                    text = stringResource(Res.string.action_add_spot),
                     onClick = onAdd,
                     modifier = Modifier.testTag("myspots.addFirst"),
                 )

@@ -7,10 +7,8 @@ import io.github.esseckers.pursuitofwind.contract.ModelWindDto
 import io.github.esseckers.pursuitofwind.contract.SectorDto
 import io.github.esseckers.pursuitofwind.contract.SpotDto
 import io.github.esseckers.pursuitofwind.data.internal.local.ForecastHourEntity
-import io.github.esseckers.pursuitofwind.data.internal.local.MySpotRow
 import io.github.esseckers.pursuitofwind.data.internal.local.SpotEntity
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
-import io.github.esseckers.pursuitofwind.data.model.MySpot
 import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.model.Bearing
 import io.github.esseckers.pursuitofwind.engine.model.ForecastHour
@@ -51,8 +49,7 @@ private fun SpotDto.toUncheckedEntity(): SpotEntity =
         rideableSectors = ContractJson.encodeToString(SECTORS, rideableSectors),
         dangerSectors = ContractJson.encodeToString(SECTORS, dangerSectors),
         waterBearingDeg = waterBearingDeg,
-        createdBy = createdBy,
-        createdAtMillis = createdAt.toEpochMilliseconds(),
+        driveMinutes = driveMinutes,
     )
 
 internal fun SpotEntity.toSpot(): Spot =
@@ -64,11 +61,8 @@ internal fun SpotEntity.toSpot(): Spot =
         rideableSectors = sectors(rideableSectors),
         dangerSectors = sectors(dangerSectors),
         water = Bearing(waterBearingDeg),
-        createdBy = createdBy,
-        createdAt = Instant.fromEpochMilliseconds(createdAtMillis),
+        drive = driveMinutes.minutes,
     )
-
-internal fun MySpotRow.toMySpot(): MySpot = MySpot(spot.toSpot(), driveMinutes.minutes, favorite)
 
 private fun sectors(json: String): List<Sector> = ContractJson.decodeFromString(SECTORS, json).map { it.toSector() }
 

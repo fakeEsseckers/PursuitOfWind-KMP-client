@@ -36,8 +36,6 @@ import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.action_cancel
 import io.github.esseckers.pursuitofwind.core.resources.action_save
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_edit
-import io.github.esseckers.pursuitofwind.core.resources.spot_map_follow
-import io.github.esseckers.pursuitofwind.core.resources.spot_map_followed
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_hint
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_legend_danger
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_legend_ride
@@ -141,7 +139,7 @@ private fun ColumnScope.DraftPanel(
         accepts = { ApiLimits.lengthOf(it) <= ApiLimits.Spot.NAME_MAX_LENGTH },
         modifier = Modifier.testTag("spotmap.name"),
     )
-    panel.drive?.let { drive -> DriveStepper(drive, name = panel.name, onIntent = onIntent) }
+    DriveStepper(panel.drive, name = panel.name, onIntent = onIntent)
     panel.error?.let { SaveError(it) }
     PrimaryButton(
         text = stringResource(Res.string.action_save),
@@ -182,7 +180,7 @@ private fun LegendLine(
 }
 
 @Composable
-private fun ColumnScope.SelectedPanel(
+private fun SelectedPanel(
     panel: SpotMapPanel.Selected,
     onIntent: (SpotMapIntent) -> Unit,
 ) {
@@ -192,24 +190,10 @@ private fun ColumnScope.SelectedPanel(
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f).semantics { heading() }.testTag("spotmap.selected"),
         )
-        if (panel.mine) {
-            ActionButton(
-                text = stringResource(Res.string.spot_map_edit),
-                onClick = { onIntent(SpotMapIntent.EditSelected) },
-                modifier = Modifier.testTag("spotmap.edit"),
-            )
-        }
-    }
-    if (panel.followed) {
-        IconLine(icon = AppIcons.Check, text = stringResource(Res.string.spot_map_followed), style = MaterialTheme.typography.bodyMedium)
-    } else {
-        DriveStepper(panel.drive, name = panel.name, onIntent = onIntent)
-        panel.error?.let { SaveError(it) }
-        PrimaryButton(
-            text = stringResource(Res.string.spot_map_follow),
-            onClick = { onIntent(SpotMapIntent.Follow) },
-            busy = panel.saving,
-            modifier = Modifier.testTag("spotmap.follow"),
+        ActionButton(
+            text = stringResource(Res.string.spot_map_edit),
+            onClick = { onIntent(SpotMapIntent.EditSelected) },
+            modifier = Modifier.testTag("spotmap.edit"),
         )
     }
 }
