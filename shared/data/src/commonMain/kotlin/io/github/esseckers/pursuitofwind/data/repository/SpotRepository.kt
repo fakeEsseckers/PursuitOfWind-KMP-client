@@ -86,21 +86,25 @@ public class SpotRepository internal constructor(
         }
 
     /**
-     * Renames or moves [spotId], turns its [water] or changes the [drive]. One that moved has no cached forecast until it
-     * is fetched for the new place. A spot the rider does not have (any more) is
+     * Renames or moves [spotId], turns its water or changes the drive: [edit] gets the spot as cached and gives what it
+     * should be. A change sends the whole spot, so [edit] runs when it is this change's turn, on what the changes before
+     * it left: one that only sets the drive never brings an old name or place back. One that moved has no cached
+     * forecast until it is fetched for the new place.
+     *
+     * Null when the rider has no such spot here any more, and nothing is sent. One deleted on another device is
      * [AppError.Rejected] with `404`.
      */
     public suspend fun change(
         spotId: SpotId,
-        name: String,
-        location: GeoPoint,
-        water: Bearing,
-        drive: Duration,
-    ): Outcome<Spot> =
+        edit: (Spot) -> Spot,
+    ): Outcome<Spot?> =
         outcome {
             changes.withLock {
-                val update = SpotUpdateDto(name, location.toDto(), water.degrees, drive.inWholeMinutes.toInt())
-                cacheSpot(api.updateSpot(spotId.value, update, newIdempotencyKey()))
+                spotRows.spot(spotId.value)?.let { cached ->
+                    val spot = edit(cached.toSpot())
+                    val update = SpotUpdateDto(spot.name, spot.location.toDto(), spot.water.degrees, spot.drive.inWholeMinutes.toInt())
+                    cacheSpot(api.updateSpot(spotId.value, update, newIdempotencyKey()))
+                }
             }
         }
 

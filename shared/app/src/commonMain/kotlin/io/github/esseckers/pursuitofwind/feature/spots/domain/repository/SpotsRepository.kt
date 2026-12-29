@@ -37,7 +37,8 @@ internal interface SpotsRepository {
 
     /**
      * Adds the removed [spot] again as it was. A deleted spot is gone for good, so this is a new one, with an id of its
-     * own. Gives the spots as cached afterwards, null if the cache cannot be read.
+     * own; the session windows the rider was told about at the old one count as announced at this one. Gives the spots as
+     * cached afterwards, null if the cache cannot be read.
      */
     suspend fun restore(spot: Spot): Outcome<Cached<List<Spot>>?>
 }

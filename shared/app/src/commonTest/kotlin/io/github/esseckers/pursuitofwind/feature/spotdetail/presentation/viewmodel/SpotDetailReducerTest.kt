@@ -126,6 +126,14 @@ class SpotDetailReducerTest {
     }
 
     @Test
+    fun `a spot deleted while its fresh forecast is shown is not found without any refresh`() {
+        val gone = ready.after(SpotDetailResult.DataChanged(snapshot(spot = null)))
+
+        assertEquals(Content.Missing(SpotDetailState.Missing.SPOT), gone.content)
+        assertIs<Content.Ready>(gone.after(SpotDetailResult.DataChanged(snapshot())).content)
+    }
+
+    @Test
     fun `a spot deleted meanwhile leaves the screen and one that comes with a lookup shows`() {
         val gone = ready.after(SpotDetailResult.RefreshFinished(null), SpotDetailResult.DataChanged(snapshot(spot = null)))
         val found = gone.after(SpotDetailResult.DataChanged(snapshot()))

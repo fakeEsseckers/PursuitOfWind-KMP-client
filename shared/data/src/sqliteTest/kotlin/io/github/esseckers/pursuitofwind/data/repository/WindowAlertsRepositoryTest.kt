@@ -58,6 +58,21 @@ class WindowAlertsRepositoryTest {
         }
 
     @Test
+    fun `the windows announced at a spot move with it to its new id`() =
+        runTest {
+            world {
+                val alex = device()
+                alex.alerts.moveNotified(from = saturday.spotId, to = SpotId("spt_0003")).value()
+                assertEquals(emptyList(), alex.alerts.notified().value())
+
+                alex.alerts.saveNotified(listOf(saturday, sunday)).value()
+                alex.alerts.moveNotified(from = saturday.spotId, to = SpotId("spt_0003")).value()
+
+                assertEquals(listOf(saturday.copy(spotId = SpotId("spt_0003")), sunday), alex.alerts.notified().value())
+            }
+        }
+
+    @Test
     fun `another user starts with no announced windows`() =
         runTest {
             world {

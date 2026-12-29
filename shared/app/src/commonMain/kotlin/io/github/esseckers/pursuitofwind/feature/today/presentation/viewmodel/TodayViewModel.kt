@@ -47,7 +47,7 @@ internal class TodayViewModel(
     override fun bind(): Flow<TodayResult> =
         merge(
             repository.snapshot
-                // A spot added on the map while this screen stayed below it has no forecast yet.
+                // A spot added or moved on the map while this screen stayed below it has no forecast yet.
                 .onEach { if (TodayRefreshPolicy.hasNewSpot(it, currentState.inputs)) refresh(it) }
                 .map { TodayResult.DataChanged(it) },
             clock.ticks(TICK).map { TodayResult.ClockTicked(it) },
@@ -67,7 +67,11 @@ internal class TodayViewModel(
         viewModelScope.launchFinishing(
             unfinished = RefreshResultEntity(AppError.Unknown("Refresh did not finish")),
             work = { repository.refresh() },
-        ) { result -> dispatchResult(TodayResult.RefreshFinished(result)) }
+        ) { result ->
+            dispatchResult(TodayResult.RefreshFinished(result))
+            // One added or moved while this refresh ran, too late for it to notice.
+            currentState.inputs.let { inputs -> inputs.snapshot?.takeIf { TodayRefreshPolicy.hasNewSpot(it, inputs) }?.let(::refresh) }
+        }
     }
 
     private companion object {

@@ -2,7 +2,7 @@ package io.github.esseckers.pursuitofwind.feature.today.presentation.viewmodel
 
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshStatus
 import io.github.esseckers.pursuitofwind.data.model.AppError
-import io.github.esseckers.pursuitofwind.engine.model.SpotId
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.feature.today.THURSDAY_8AM
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayInputs
 import io.github.esseckers.pursuitofwind.feature.today.todaySnapshot
@@ -44,12 +44,12 @@ class TodayRefreshPolicyTest {
     @Test
     fun `a spot added since the last refresh is fetched at once`() {
         val added = todaySnapshot(forecasts = emptyMap())
-        val nordstrand = SpotId("nordstrand-bay")
+        val spot = added.spots.value.single()
 
         assertTrue(TodayRefreshPolicy.hasNewSpot(added, TodayInputs(refresh = refreshedAgo(1))))
         assertFalse(TodayRefreshPolicy.hasNewSpot(added, TodayInputs(refresh = refreshedAgo(1).copy(refreshing = true))))
         assertFalse(TodayRefreshPolicy.hasNewSpot(todaySnapshot(), TodayInputs(refresh = refreshedAgo(1))))
-        assertEquals(setOf(nordstrand), TodayRefreshPolicy.spots(added))
+        assertEquals(mapOf(spot.id to spot.location), TodayRefreshPolicy.spots(added))
     }
 
     @Test
@@ -57,9 +57,19 @@ class TodayRefreshPolicyTest {
         val failed =
             TodayInputs(
                 refresh = refreshedAgo(1).copy(error = AppError.Network),
-                refreshedSpots = setOf(SpotId("nordstrand-bay")),
+                refreshedSpots = TodayRefreshPolicy.spots(todaySnapshot()),
             )
 
         assertFalse(TodayRefreshPolicy.hasNewSpot(todaySnapshot(forecasts = emptyMap()), failed))
+    }
+
+    @Test
+    fun `a spot moved since the last refresh is fetched at once and only once`() {
+        val moved = todaySnapshot(forecasts = emptyMap())
+        val before = moved.spots.value.associate { it.id to GeoPoint(54.6, 8.35) }
+
+        assertTrue(TodayRefreshPolicy.hasNewSpot(moved, TodayInputs(refresh = refreshedAgo(1), refreshedSpots = before)))
+        val asked = TodayInputs(refresh = refreshedAgo(1), refreshedSpots = TodayRefreshPolicy.spots(moved))
+        assertFalse(TodayRefreshPolicy.hasNewSpot(moved, asked))
     }
 }

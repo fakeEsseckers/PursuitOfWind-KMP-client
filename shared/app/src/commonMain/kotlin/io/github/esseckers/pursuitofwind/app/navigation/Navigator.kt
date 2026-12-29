@@ -51,7 +51,8 @@ internal class Navigator(
 
     /**
      * Leaves [from] if it is still the top screen. A screen's own back button calls this: a second tap while the screen
-     * animates out would otherwise close the screen below as well.
+     * animates out would otherwise close the screen below as well. So does the Spots list for the forecast beside it of a
+     * spot the rider removed.
      */
     fun back(from: NavKey) {
         if (backStack.lastOrNull() == from) back()

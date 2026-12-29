@@ -26,14 +26,15 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Connects [SpotsScreen] to its [SpotsViewModel]. [onOpenSpot] navigates to a spot's forecast, [onAddSpot] to the
- * map to add one and [onChangeOnMap] to the map to change one; removals and failed saves become snackbars, a removal with
- * "Undo". No layout here.
+ * map to add one and [onChangeOnMap] to the map to change one; [onRemoved] closes what still shows a removed spot.
+ * Removals and failed saves become snackbars, a removal with "Undo". No layout here.
  */
 @Composable
 internal fun SpotsRoute(
     onOpenSpot: (SpotId) -> Unit,
     onAddSpot: () -> Unit,
     onChangeOnMap: (SpotId) -> Unit,
+    onRemoved: (SpotId) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SpotsViewModel = koinViewModel(),
 ) {
@@ -55,6 +56,7 @@ internal fun SpotsRoute(
             }
 
             is SpotsEffect.Removed -> {
+                onRemoved(effect.spot.id)
                 scope.launch {
                     val result =
                         snackbarHostState.showSnackbar(

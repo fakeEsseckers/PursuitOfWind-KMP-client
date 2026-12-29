@@ -110,7 +110,7 @@ private fun TodaySnapshotEntity.awaits(inputs: TodayInputs): Boolean {
     val startedAt = inputs.refresh.startedAt ?: return false
     return spots.value.any { spot ->
         val fetchedAt = forecasts[spot.id]?.updatedAt
-        spot.id in inputs.refreshedSpots && (fetchedAt == null || fetchedAt < startedAt)
+        inputs.refreshedSpots[spot.id] == spot.location && (fetchedAt == null || fetchedAt < startedAt)
     }
 }
 

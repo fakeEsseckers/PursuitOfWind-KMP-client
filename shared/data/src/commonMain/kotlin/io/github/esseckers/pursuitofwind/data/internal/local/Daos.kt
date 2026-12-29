@@ -13,6 +13,9 @@ internal interface SpotDao {
     @Query("SELECT * FROM spots")
     suspend fun all(): List<SpotEntity>
 
+    @Query("SELECT * FROM spots WHERE id = :spotId")
+    suspend fun spot(spotId: String): SpotEntity?
+
     @Upsert
     suspend fun upsert(spots: List<SpotEntity>)
 

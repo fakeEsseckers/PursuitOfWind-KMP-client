@@ -65,8 +65,9 @@ internal class SpotMapViewModel(
             SpotMapIntent.Refresh -> refreshAll()
             else -> resultOf(intent)?.let(::dispatchResult)
         }
-        // A spot that came in while the rider was placing one closes the map only once they gave that up.
-        if (intent == SpotMapIntent.Cancel) currentState.inputs.snapshot?.let(::closeIfSetUp)
+        // A spot that came in while the rider was placing one closes the map only once they gave that up, or said that it
+        // is the one they meant.
+        currentState.inputs.snapshot?.let(::closeIfSetUp)
     }
 
     private fun close() {
@@ -127,11 +128,17 @@ internal class SpotMapViewModel(
         // The panel says when a spot can be saved: with water and a name, and no save running.
         val draft = inputs.draft?.takeIf { (currentState.panel as? SpotMapPanel.Draft)?.canSave == true }
         val water = draft?.water ?: return
-        val spot = SpotFormEntity(draft.name.trim(), draft.pin, water, inputs.formDrive.minutes)
+        val spot = SpotFormEntity(draft.name.trim(), draft.pin, water)
         dispatchResult(SpotMapResult.Saving.Started)
         viewModelScope.launchFinishing(
             unfinished = AppError.Unknown("Saving did not finish"),
-            work = { if (inputs.editing == null) repository.add(spot, deviceZone) else repository.change(inputs.editing, spot) },
+            work = {
+                if (inputs.editing == null) {
+                    repository.add(spot, inputs.formDrive.minutes, deviceZone)
+                } else {
+                    repository.change(inputs.editing, spot, inputs.editedDrive?.minutes)
+                }
+            },
         ) { error -> if (error == null) close() else dispatchResult(SpotMapResult.Saving.Failed(error)) }
     }
 }

@@ -6,6 +6,7 @@ import io.github.esseckers.pursuitofwind.feature.spotmap.domain.entity.SpotFormE
 import io.github.esseckers.pursuitofwind.feature.spotmap.domain.entity.SpotMapSnapshotEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.TimeZone
+import kotlin.time.Duration
 
 /**
  * The rider's spots on the map, adding one and changing one. Cached data is the source of truth; calls return their
@@ -18,15 +19,20 @@ internal interface SpotMapRepository {
     /** Fetches the spots; null when it worked. */
     suspend fun refresh(): AppError?
 
-    /** Adds [spot]. [deviceZone] is its time zone unless the server knows better from the place. */
+    /** Adds [spot], [drive] from home. [deviceZone] is its time zone unless the server knows better from the place. */
     suspend fun add(
         spot: SpotFormEntity,
+        drive: Duration,
         deviceZone: TimeZone,
     ): AppError?
 
-    /** Makes [spotId] what [spot] says: its name, its place, its water and the drive to it. */
+    /**
+     * Makes [spotId] what [spot] says: its name, its place and its water. [drive] is null when the rider left it alone:
+     * then it stays what it is by then, whatever another screen is still saving.
+     */
     suspend fun change(
         spotId: SpotId,
         spot: SpotFormEntity,
+        drive: Duration?,
     ): AppError?
 }

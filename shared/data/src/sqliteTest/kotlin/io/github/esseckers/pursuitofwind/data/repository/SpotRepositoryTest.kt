@@ -6,18 +6,17 @@ import io.github.esseckers.pursuitofwind.data.fake.NetworkMode
 import io.github.esseckers.pursuitofwind.data.fake.THURSDAY_MORNING
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
-import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.model.errorOrNull
 import io.github.esseckers.pursuitofwind.data.network.fakeServer
 import io.github.esseckers.pursuitofwind.data.network.forwardingEngine
 import io.github.esseckers.pursuitofwind.engine.DecisionEngine
-import io.github.esseckers.pursuitofwind.engine.model.Bearing
 import io.github.esseckers.pursuitofwind.engine.model.ShoreSectors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.minutes
 
 /** The rider's own spots: what adding, changing and deleting them does on the server and in the cache. */
@@ -54,42 +53,6 @@ class SpotRepositoryTest {
         }
 
     @Test
-    fun `a changed spot has its new name place water and drive`() =
-        runTest {
-            world {
-                val alex = device()
-                val added = alex.addSpot()
-
-                val moved = alex.spots.change(added.id, "Sandbank South", GeoPoint(54.6, 8.35), Bearing(SOUTH_WEST), 90.minutes).value()
-
-                assertEquals(added.id, moved.id)
-                assertEquals("Sandbank South", moved.name)
-                assertEquals(GeoPoint(54.6, 8.35), moved.location)
-                assertEquals(90.minutes, moved.drive)
-                assertEquals(DecisionEngine.sectorsFacing(Bearing(SOUTH_WEST)).rideable, moved.rideableSectors.single())
-                assertEquals(listOf(moved), alex.cachedSpots())
-            }
-        }
-
-    @Test
-    fun `a spot that moved loses the forecast of its old place and one only renamed keeps it`() =
-        runTest {
-            world {
-                val alex = device()
-                val spot = alex.addSpot()
-                val there = GeoPoint(54.6, 8.35)
-                alex.forecasts.refresh(spot.id).value()
-                val fetched = alex.forecasts.forecast(spot.id).first()
-
-                alex.spots.change(spot.id, "Sandbank South", spot.location, Bearing(SOUTH_WEST), 90.minutes).value()
-                assertEquals(fetched, alex.forecasts.forecast(spot.id).first())
-
-                alex.spots.change(spot.id, "Sandbank South", there, Bearing(SOUTH_WEST), 90.minutes).value()
-                assertEquals(Cached(emptyList(), null), alex.forecasts.forecast(spot.id).first())
-            }
-        }
-
-    @Test
     fun `another rider neither gets a spot nor can change it nor its forecast`() =
         runTest {
             world {
@@ -101,7 +64,7 @@ class SpotRepositoryTest {
 
                 val notThere = AppError.Rejected(404, ProblemCode.NOT_FOUND)
                 assertEquals(emptyList(), jonas.cachedSpots())
-                assertEquals(notThere, jonas.spots.change(added.id, "Mine now", added.location, added.water, added.drive).errorOrNull())
+                assertNull(jonas.spots.change(added.id) { it.copy(name = "Mine now") }.value())
                 assertEquals(notThere, jonas.forecasts.refresh(added.id).errorOrNull())
                 // "Deleted already", as far as Jonas can tell, and Alex still has it.
                 jonas.spots.remove(added.id).value()
@@ -191,8 +154,4 @@ class SpotRepositoryTest {
                 assertEquals(emptyList(), alex.cachedSpots())
             }
         }
-
-    private companion object {
-        const val SOUTH_WEST = 225.0
-    }
 }

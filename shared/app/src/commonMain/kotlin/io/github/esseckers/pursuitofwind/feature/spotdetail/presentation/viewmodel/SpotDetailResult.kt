@@ -1,6 +1,7 @@
 package io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.viewmodel
 
 import io.github.esseckers.pursuitofwind.data.model.AppError
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.feature.spotdetail.domain.entity.SpotDetailSnapshotEntity
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.Selection
 import kotlin.time.Instant
@@ -15,8 +16,10 @@ internal sealed interface SpotDetailResult {
         val now: Instant,
     ) : SpotDetailResult
 
+    /** A refresh started [at], for the spot at [place]; null when the rider has no such spot here yet. */
     data class RefreshStarted(
         val at: Instant,
+        val place: GeoPoint? = null,
     ) : SpotDetailResult
 
     /** A refresh ended; [error] is null when it worked. */

@@ -1,6 +1,7 @@
 package io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model
 
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshStatus
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotdetail.domain.entity.SpotDetailSnapshotEntity
 import kotlinx.datetime.LocalDate
@@ -12,6 +13,8 @@ import kotlin.time.Instant
  *
  * @property date the day to show, local to the spot; null for today. A day in the past, or one the forecast does not
  *   cover, shows today.
+ * @property place where the spot lay when its forecast was last asked for, or when it was first seen; null for a spot that
+ *   was never among the rider's here. A spot with a place that is not in [snapshot] any more was deleted.
  * @property baseMapFailed the map preview could not load its base map (no connection).
  */
 internal data class SpotDetailInputs(
@@ -21,6 +24,7 @@ internal data class SpotDetailInputs(
     val snapshot: SpotDetailSnapshotEntity? = null,
     val now: Instant? = null,
     val refresh: RefreshStatus = RefreshStatus(),
+    val place: GeoPoint? = null,
     val baseMapFailed: Boolean = false,
 )
 

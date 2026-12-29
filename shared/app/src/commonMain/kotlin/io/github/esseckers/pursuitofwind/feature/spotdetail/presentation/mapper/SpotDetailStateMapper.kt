@@ -36,7 +36,7 @@ internal object SpotDetailStateMapper {
         val header = spot?.let { SpotHeaderUi(it.name, it.drive) }
         return when {
             spot == null -> {
-                loading.copy(content = unknownContent(inputs.refresh))
+                loading.copy(content = unknownContent(inputs))
             }
 
             profile == null -> {
@@ -113,12 +113,14 @@ internal object SpotDetailStateMapper {
         )
 
     /**
-     * What to show for a spot that is not among the rider's cached ones: nothing yet while the lookup runs, why it failed,
-     * or that there is no such spot.
+     * What to show for a spot that is not among the rider's cached ones: that there is no such spot when it was there and
+     * is deleted; otherwise nothing yet while the lookup runs, why that failed, or that there is no such spot.
      */
-    private fun unknownContent(refresh: RefreshStatus): Content {
+    private fun unknownContent(inputs: SpotDetailInputs): Content {
+        val refresh = inputs.refresh
         val error = refresh.error
         return when {
+            inputs.place != null -> Content.Missing(Missing.SPOT)
             refresh.refreshing || !refresh.finished -> Content.Loading
             error != null -> Content.Error(error.message())
             else -> Content.Missing(Missing.SPOT)

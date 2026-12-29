@@ -25,7 +25,7 @@ import io.github.esseckers.pursuitofwind.feature.spotmap.domain.entity.SpotMapSn
  * @property driveMinutes the drive to a new spot: the default, capped at the profile's longest drive once that is known.
  * @property driveChosen the rider set [driveMinutes]: the profile no longer changes it.
  * @property editedDrive the drive the rider moved the stepper to on the form that changes [editing]. Null until then:
- *   the form shows the drive stored for that spot, whatever arrives meanwhile, and "Save" sends that one.
+ *   the form shows the drive stored for that spot, whatever arrives meanwhile, and "Save" leaves it as it is.
  * @property baseMapFailed the base map could not load: without it the map shows nothing, not even the spots.
  * @property baseMapAttempt how many times the rider asked to load the base map again.
  * @property location the rider's own position on the map: whether it shows, where the camera goes, and what to tell.
@@ -48,7 +48,7 @@ internal data class SpotMapInputs(
     val baseMapAttempt: Int = 0,
     val location: MyLocationState = MyLocationState(),
 ) {
-    /** The drive the form shows and "Save" sends, in minutes: the new spot's, or that of the spot being changed. */
+    /** The drive the form shows, in minutes: the new spot's, or that of the spot being changed. */
     val formDrive: Int
         get() = if (editing == null) driveMinutes else editedDrive ?: spot(editing)?.drive?.inWholeMinutes?.toInt() ?: driveMinutes
 

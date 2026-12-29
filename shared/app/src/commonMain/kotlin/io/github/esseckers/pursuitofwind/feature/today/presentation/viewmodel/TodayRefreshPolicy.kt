@@ -2,12 +2,13 @@ package io.github.esseckers.pursuitofwind.feature.today.presentation.viewmodel
 
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshStatus
 import io.github.esseckers.pursuitofwind.core.ui.Freshness
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.today.domain.entity.TodaySnapshotEntity
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayInputs
 import kotlin.time.Instant
 
-/** When Today refreshes on its own: as it appears again, and when a spot is new. */
+/** When Today refreshes on its own: as it appears again, and when a spot is new or moved. */
 internal object TodayRefreshPolicy {
     /**
      * True when the screen should refresh as it (re)appears: never refreshed, the last refresh failed, is older than
@@ -29,22 +30,23 @@ internal object TodayRefreshPolicy {
 
     /**
      * True while the screen is shown when a spot has no cached forecast and the last refresh was not for it: the rider
-     * just added it. A spot whose forecast the last refresh failed to fetch waits for a pull or for [isDue], so an
-     * offline device does not refresh in a loop.
+     * just added it, or moved it to another place. A spot whose forecast the last refresh failed to fetch waits for a
+     * pull or for [isDue], so an offline device does not refresh in a loop.
      */
     fun hasNewSpot(
         snapshot: TodaySnapshotEntity,
         inputs: TodayInputs,
     ): Boolean =
         !inputs.refresh.refreshing &&
-            snapshot.spots.value.any { it.id !in inputs.refreshedSpots && snapshot.forecasts[it.id]?.value.isNullOrEmpty() }
+            snapshot.spots.value.any {
+                inputs.refreshedSpots[it.id] != it.location && snapshot.forecasts[it.id]?.value.isNullOrEmpty()
+            }
 
-    /** The spots of [snapshot], which a refresh started now fetches the forecasts of. */
-    fun spots(snapshot: TodaySnapshotEntity?): Set<SpotId> =
+    /** The spots of [snapshot] and where they lie, which a refresh started now fetches the forecasts of. */
+    fun spots(snapshot: TodaySnapshotEntity?): Map<SpotId, GeoPoint> =
         snapshot
             ?.spots
             ?.value
             .orEmpty()
-            .map { it.id }
-            .toSet()
+            .associate { it.id to it.location }
 }

@@ -1,6 +1,8 @@
 package io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.viewmodel
 
 import io.github.esseckers.pursuitofwind.core.mvi.Reducer
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
+import io.github.esseckers.pursuitofwind.feature.spotdetail.domain.entity.SpotDetailSnapshotEntity
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.mapper.SpotDetailStateMapper
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState.Content
@@ -14,6 +16,8 @@ import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.S
  * that answer up to date with the data and the time.
  */
 internal class SpotDetailReducer : Reducer<SpotDetailState, SpotDetailResult> {
+    private val SpotDetailSnapshotEntity.place: GeoPoint? get() = spot.value?.location
+
     override fun reduce(
         state: SpotDetailState,
         result: SpotDetailResult,
@@ -22,7 +26,7 @@ internal class SpotDetailReducer : Reducer<SpotDetailState, SpotDetailResult> {
         val computed =
             when (result) {
                 is SpotDetailResult.DataChanged -> {
-                    SpotDetailStateMapper.map(inputs.copy(snapshot = result.snapshot))
+                    SpotDetailStateMapper.map(inputs.copy(snapshot = result.snapshot, place = inputs.place ?: result.snapshot.place))
                 }
 
                 is SpotDetailResult.ClockTicked -> {
@@ -30,7 +34,9 @@ internal class SpotDetailReducer : Reducer<SpotDetailState, SpotDetailResult> {
                 }
 
                 is SpotDetailResult.RefreshStarted -> {
-                    SpotDetailStateMapper.map(inputs.copy(refresh = inputs.refresh.started(at = result.at)))
+                    SpotDetailStateMapper.map(
+                        inputs.copy(refresh = inputs.refresh.started(at = result.at), place = result.place ?: inputs.place),
+                    )
                 }
 
                 is SpotDetailResult.RefreshFinished -> {

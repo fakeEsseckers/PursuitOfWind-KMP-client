@@ -12,6 +12,7 @@ import io.github.esseckers.pursuitofwind.core.ui.DayLabel
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
 import io.github.esseckers.pursuitofwind.data.fake.NetworkMode
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.repository.ForecastRepository
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
@@ -37,9 +38,11 @@ import io.github.esseckers.pursuitofwind.testing.useMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.value
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toLocalDateTime
@@ -66,11 +69,16 @@ class SpotDetailViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val clock = ControllableClock(at(SATURDAY, 8))
     private val spotReads = HeldRequests { it.method == HttpMethod.Get && it.url.encodedPath == "/v1/spots" }
+    private val nordstrandForecast = HeldRequests { it.url.encodedPath == "/v1/spots/spt_0001/forecast" }
     private val nowhereForecast = HeldRequests { it.url.encodedPath == "/v1/spots/nowhere/forecast" }
     private val graph =
         testGraph(
             clock,
-            module { single<HttpClientEngine> { spotReads.engine(nowhereForecast.engine(get<FakePursuitOfWindServer>())) } },
+            module {
+                single<HttpClientEngine> {
+                    spotReads.engine(nordstrandForecast.engine(nowhereForecast.engine(get<FakePursuitOfWindServer>())))
+                }
+            },
         )
     private val koin: Koin = graph.koin
     private val server get() = koin.get<FakePursuitOfWindServer>()
@@ -281,6 +289,55 @@ class SpotDetailViewModelTest {
                 server.networkMode = NetworkMode.NORMAL
                 viewModel.onIntent(SpotDetailIntent.Refresh)
                 assertEquals(Content.Missing(Missing.SPOT), awaitState { it.content is Content.Missing }.content)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a spot deleted while its fresh forecast is shown is not found`() =
+        runTest(dispatcher) {
+            riderWithNordstrand()
+            koin.get<ForecastRepository>().refresh(NORDSTRAND).value()
+
+            viewModel().state.test(timeout = TURBINE_TIMEOUT) {
+                assertFalse(awaitReady().inputs.refresh.finished, "A fresh forecast is not fetched again")
+                koin.get<SpotRepository>().remove(NORDSTRAND).value()
+
+                assertEquals(Content.Missing(Missing.SPOT), awaitState { it.content !is Content.Ready }.content)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a spot moved while its forecast is shown gets the forecast of the new place`() =
+        runTest(dispatcher) {
+            riderWithNordstrand()
+            val there = GeoPoint(54.60, 8.35)
+
+            viewModel().state.test(timeout = TURBINE_TIMEOUT) {
+                awaitReady()
+                koin.get<SpotRepository>().change(NORDSTRAND) { it.copy(location = there) }.value()
+
+                val moved = awaitState { it.inputs.place == there && it.content is Content.Ready && !it.isRefreshing }
+                assertEquals(there, moved.route)
+                assertEquals(2, nordstrandForecast.sent)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a moved spot whose forecast cannot be fetched says so and waits for a pull`() =
+        runTest(dispatcher) {
+            riderWithNordstrand()
+
+            viewModel().state.test(timeout = TURBINE_TIMEOUT) {
+                awaitReady()
+                nordstrandForecast.refused = HttpStatusCode.UnprocessableEntity
+                koin.get<SpotRepository>().change(NORDSTRAND) { it.copy(location = GeoPoint(54.60, 8.35)) }.value()
+
+                awaitState { it.content is Content.Error && it.inputs.refresh.error != null }
+                runCurrent()
+                assertEquals(2, nordstrandForecast.sent)
                 cancelAndIgnoreRemainingEvents()
             }
         }

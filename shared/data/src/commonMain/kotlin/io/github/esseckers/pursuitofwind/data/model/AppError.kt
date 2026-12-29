@@ -13,7 +13,7 @@ public sealed interface AppError {
     /** The session could not be restored, not even by signing in again. */
     public data object Unauthorized : AppError
 
-    /** Any other `4xx` (`403`, `404`, `422`): the request cannot succeed as sent. [code] is the problem code. */
+    /** Any other `4xx` (`404`, `422`): the request cannot succeed as sent. [code] is the problem code. */
     public data class Rejected(
         val status: Int,
         val code: String,

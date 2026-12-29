@@ -26,9 +26,14 @@ internal fun releaseMainDispatcher() {
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun useMainDispatcher(dispatcher: CoroutineDispatcher) {
-    repeat(ATTEMPTS) {
-        if (runCatching { Dispatchers.setMain(dispatcher) }.isSuccess) return
-        Thread.sleep(PAUSE_MILLIS)
+    repeat(ATTEMPTS) { attempt ->
+        try {
+            return Dispatchers.setMain(dispatcher)
+        } catch (e: IllegalStateException) {
+            // The first one says which thread was reading: kept for a test that fails after all.
+            if (attempt == 0) e.printStackTrace()
+            Thread.sleep(PAUSE_MILLIS)
+        }
     }
     Dispatchers.setMain(dispatcher)
 }

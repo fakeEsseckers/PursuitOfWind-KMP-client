@@ -6,11 +6,7 @@ import io.github.esseckers.pursuitofwind.data.fake.FakeApiDriver
 import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.network.forwardingEngine
-import io.ktor.client.engine.mock.MockRequestHandleScope
-import io.ktor.client.request.HttpRequestData
-import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpMethod
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -19,6 +15,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** A refresh makes the cache the server's list, and never undoes a change that ran beside it. */
 class SpotRefreshTest {
@@ -60,7 +57,7 @@ class SpotRefreshTest {
         runTest {
             val scope = this
             world {
-                val held = Held(path = "/v1/spots")
+                val held = HeldAnswers(HttpMethod.Get, path = "/v1/spots")
                 val alex = device(scope.forwardingEngine({ server }, held.intercept))
 
                 scope.duringRefresh(held, alex) { alex.addSpot() }
@@ -74,12 +71,12 @@ class SpotRefreshTest {
         runTest {
             val scope = this
             world {
-                val held = Held(path = "/v1/spots")
+                val held = HeldAnswers(HttpMethod.Get, path = "/v1/spots")
                 val alex = device(scope.forwardingEngine({ server }, held.intercept))
                 val added = alex.addSpot()
 
                 scope.duringRefresh(held, alex) {
-                    alex.spots.change(added.id, "Sandbank South", added.location, added.water, added.drive).value()
+                    alex.spots.change(added.id) { it.copy(name = "Sandbank South") }.value()
                 }
 
                 assertEquals(listOf("Sandbank South"), alex.cachedSpots().map { it.name })
@@ -91,7 +88,7 @@ class SpotRefreshTest {
         runTest {
             val scope = this
             world {
-                val held = Held(path = "/v1/spots")
+                val held = HeldAnswers(HttpMethod.Get, path = "/v1/spots")
                 val alex = device(scope.forwardingEngine({ server }, held.intercept))
                 val added = alex.addSpot()
 
@@ -107,37 +104,18 @@ class SpotRefreshTest {
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun TestScope.duringRefresh(
-        held: Held,
+        held: HeldAnswers,
         device: DataHarness,
         change: suspend () -> Unit,
     ) {
         held.holding = true
         val refreshing = async { device.spots.refresh() }
         runCurrent()
+        assertTrue(held.reached, "The refresh was not answered before the change")
         val changing = async { change() }
         runCurrent()
         held.release()
         refreshing.await().value()
         changing.await()
-    }
-}
-
-/** Keeps the server's answers to `GET` [path] from the device while [holding], until [release]. */
-private class Held(
-    private val path: String,
-) {
-    var holding = false
-    private val gate = CompletableDeferred<Unit>()
-
-    /** For [forwardingEngine]: passes every request on, and holds the answers to [path] while [holding]. */
-    val intercept: suspend MockRequestHandleScope.(HttpRequestData, suspend () -> HttpResponseData) -> HttpResponseData =
-        { request, forward ->
-            val answer = forward()
-            if (holding && request.method == HttpMethod.Get && request.url.encodedPath == path) gate.await()
-            answer
-        }
-
-    fun release() {
-        gate.complete(Unit)
     }
 }

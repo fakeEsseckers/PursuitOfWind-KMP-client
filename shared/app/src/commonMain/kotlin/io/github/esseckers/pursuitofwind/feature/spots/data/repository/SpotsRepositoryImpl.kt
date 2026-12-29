@@ -8,6 +8,7 @@ import io.github.esseckers.pursuitofwind.data.model.errorOrNull
 import io.github.esseckers.pursuitofwind.data.model.outcomeOf
 import io.github.esseckers.pursuitofwind.data.model.valueOrNull
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
+import io.github.esseckers.pursuitofwind.data.repository.WindowAlertsRepository
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spots.domain.repository.SpotsRepository
 import kotlinx.coroutines.NonCancellable
@@ -24,6 +25,7 @@ import kotlin.time.Duration
  */
 internal class SpotsRepositoryImpl(
     private val shared: SpotRepository,
+    private val alerts: WindowAlertsRepository,
 ) : SpotsRepository {
     /** One write at a time, in the order asked for: the lock is fair, and a write takes it before it suspends. */
     private val writes = Mutex()
@@ -62,27 +64,23 @@ internal class SpotsRepositoryImpl(
     override suspend fun restore(spot: Spot): Outcome<Cached<List<Spot>>?> =
         write {
             when (val added = shared.add(spot.name, spot.location, spot.water, spot.drive, spot.timeZone)) {
-                is Outcome.Success -> Outcome.Success(current())
-                is Outcome.Failure -> added
+                is Outcome.Success -> {
+                    // Best effort: without it the rider hears about a window they know once more.
+                    alerts.moveNotified(from = spot.id, to = added.value.id)
+                    Outcome.Success(current())
+                }
+
+                is Outcome.Failure -> {
+                    added
+                }
             }
         }
 
-    /** Sends the spot as cached with the new [drive]. A spot that is gone, deleted on another device, has none to change. */
+    /** Sends the new [drive]. A spot that is gone, deleted on another device, has none to change. */
     private suspend fun send(
         spotId: SpotId,
         drive: Duration,
-    ): AppError? =
-        when (val cached = outcomeOf { shared.spots.first().value }) {
-            is Outcome.Failure -> {
-                cached.error
-            }
-
-            is Outcome.Success -> {
-                cached.value
-                    .firstOrNull { it.id == spotId }
-                    ?.let { shared.change(it.id, it.name, it.location, it.water, drive).errorOrNull() }
-            }
-        }
+    ): AppError? = shared.change(spotId) { it.copy(drive = drive) }.errorOrNull()
 
     /** Runs [block] after the writes asked for before it, and to its end even when the caller is cancelled. */
     private suspend fun <T> write(block: suspend () -> T): T = withContext(NonCancellable) { writes.withLock { block() } }

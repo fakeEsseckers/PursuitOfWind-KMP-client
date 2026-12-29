@@ -14,9 +14,12 @@ import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
 import io.github.esseckers.pursuitofwind.data.fake.NetworkMode
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
+import io.github.esseckers.pursuitofwind.data.repository.ForecastRepository
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
+import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
 import io.github.esseckers.pursuitofwind.engine.model.Reason
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
+import io.github.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import io.github.esseckers.pursuitofwind.feature.today.BERLIN
 import io.github.esseckers.pursuitofwind.feature.today.FRIDAY
 import io.github.esseckers.pursuitofwind.feature.today.SATURDAY
@@ -37,6 +40,7 @@ import io.github.esseckers.pursuitofwind.testing.testGraph
 import io.github.esseckers.pursuitofwind.testing.useMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.value
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -133,6 +137,21 @@ class TodayViewModelTest {
         }
 
     @Test
+    fun `a spot moved while Today is shown gets the forecast of its new place at once`() =
+        runTest(dispatcher) {
+            riderWithSpot()
+
+            viewModel().state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.days().size == 3 && !it.isRefreshing }
+                val moved = koin.get<SpotRepository>().change(NORDSTRAND) { it.copy(location = GeoPoint(54.60, 8.35)) }.value()
+
+                // The forecast of the old place went with the move, so what is cached now is the new one's.
+                koin.get<ForecastRepository>().forecast(checkNotNull(moved).id).first { it.value.isNotEmpty() }
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `a rider without kites gets the size to take on every day the moment they switch to rental kites`() =
         runTest(dispatcher) {
             val noKites = alex().let { it.copy(own = it.own.copy(quiverM2 = emptyList())) }
@@ -157,7 +176,8 @@ class TodayViewModelTest {
             riderWithSpot()
 
             viewModel().state.test(timeout = TURBINE_TIMEOUT) {
-                val ready = awaitState { it.days().size == 3 && !it.isRefreshing }
+                // The hours and the time they were fetched are two queries: the refresh can end between them.
+                val ready = awaitState { it.days().size == 3 && !it.isRefreshing && it.updatedAgo != null }
                 val days = ready.days().map { assertIs<DayUi.Go>(it) }
 
                 assertEquals(listOf(THURSDAY, FRIDAY, SATURDAY), days.map { it.date })

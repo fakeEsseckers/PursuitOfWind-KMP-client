@@ -18,7 +18,9 @@ import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
 import io.github.esseckers.pursuitofwind.data.repository.WindowAlertsRepository
 import io.github.esseckers.pursuitofwind.engine.model.RiderProfile
 import io.github.esseckers.pursuitofwind.engine.model.SkillLevel
+import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.alerts.domain.entity.AlertsCheckResultEntity
+import io.github.esseckers.pursuitofwind.feature.spots.domain.repository.SpotsRepository
 import io.github.esseckers.pursuitofwind.testing.HeldRequests
 import io.github.esseckers.pursuitofwind.testing.RecordingAppLocale
 import io.github.esseckers.pursuitofwind.testing.RecordingBackgroundRefreshScheduler
@@ -267,6 +269,34 @@ class WindowAlertsCheckTest {
 
             assertEquals(3, first.size)
             assertEquals(first, notifier.shown)
+        }
+
+    @Test
+    fun `a spot removed and brought back with undo does not have its days told about again`() =
+        runTest {
+            riderWithAlerts()
+            check()
+            val first = notifier.shown.toList()
+            val spots = koin.get<SpotsRepository>()
+            val spot =
+                spots.spots
+                    .first()
+                    .value
+                    .single()
+
+            spots.remove(spot.id).value()
+            spots.restore(spot).value()
+            assertEquals(AlertsCheckResultEntity.DONE, check())
+
+            assertEquals(first, notifier.shown)
+            assertEquals(
+                setOf(SpotId("spt_0002")),
+                alerts
+                    .notified()
+                    .value()
+                    .map { it.spotId }
+                    .toSet(),
+            )
         }
 
     @Test

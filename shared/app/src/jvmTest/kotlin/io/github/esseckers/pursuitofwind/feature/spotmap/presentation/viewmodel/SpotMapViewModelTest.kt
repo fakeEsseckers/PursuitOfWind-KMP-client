@@ -31,6 +31,7 @@ import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.Spot
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapIntent
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapPanel
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapState
+import io.github.esseckers.pursuitofwind.feature.spots.domain.repository.SpotsRepository
 import io.github.esseckers.pursuitofwind.testing.HeldRequests
 import io.github.esseckers.pursuitofwind.testing.addSpot
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
@@ -40,9 +41,11 @@ import io.github.esseckers.pursuitofwind.testing.value
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.http.HttpMethod
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
 import org.koin.core.Koin
@@ -188,6 +191,23 @@ class SpotMapViewModelTest {
         }
 
     @Test
+    fun `at the end of onboarding a rider whose new pin is a spot they have after all is done`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel(settingUp = true)
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitLoaded()
+                viewModel.onIntent(SpotMapIntent.LongPress(beach))
+                graph.addSpot("Sand Spit", 1.hours, beach)
+                awaitLoaded(count = 1)
+                viewModel.onIntent(SpotMapIntent.UseNearby)
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) { assertEquals(SpotMapEffect.Finished, awaitItem()) }
+
+            assertEquals(listOf("Sand Spit"), savedSpots().map { it.name })
+        }
+
+    @Test
     fun `a rider who drives at most half an hour adds a placed spot at that drive`() =
         runTest(dispatcher) {
             koin.get<ProfileRepository>().save(alex().let { it.copy(own = it.own.copy(maxDrive = 30.minutes)) }).value()
@@ -275,13 +295,57 @@ class SpotMapViewModelTest {
                 val opened = awaitState { it.panel is SpotMapPanel.Draft }.panel as SpotMapPanel.Draft
                 assertEquals(60, opened.drive.value)
                 // As a change made on the Spots tab that was still on its way when the form opened.
-                spots.change(mine.id, mine.name, mine.location, mine.water, 90.minutes).value()
+                spots.change(mine.id) { it.copy(drive = 90.minutes) }.value()
                 awaitState { (it.panel as? SpotMapPanel.Draft)?.drive?.value == 90 }
                 viewModel.onIntent(SpotMapIntent.Rename("North Spit"))
                 viewModel.onIntent(SpotMapIntent.Save)
                 cancelAndIgnoreRemainingEvents()
             }
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) { assertEquals(SpotMapEffect.Finished, awaitItem()) }
+
+            assertEquals(listOf("North Spit" to 90.minutes), savedSpots().map { it.name to it.drive })
+        }
+
+    @Test
+    fun `a save on the map keeps the drive that is still being saved from the Spots tab`() =
+        runTest(dispatcher) {
+            val mine = graph.addSpot("Sand Spit", 1.hours, beach)
+            val viewModel = viewModel(editing = mine.id)
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.panel is SpotMapPanel.Draft }
+                changes.hold()
+                val driving = async { koin.get<SpotsRepository>().saveDrive(mine.id) { 90.minutes } }
+                runCurrent()
+                changes.awaitHeld()
+                viewModel.onIntent(SpotMapIntent.Rename("North Spit"))
+                viewModel.onIntent(SpotMapIntent.Save)
+                runCurrent()
+                changes.release()
+                driving.await().value()
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) { assertEquals(SpotMapEffect.Finished, awaitItem()) }
+
+            assertEquals(listOf("North Spit" to 90.minutes), savedSpots().map { it.name to it.drive })
+        }
+
+    @Test
+    fun `a drive set on the Spots tab keeps the name that is still being saved from the map`() =
+        runTest(dispatcher) {
+            val mine = graph.addSpot("Sand Spit", 1.hours, beach)
+            val viewModel = viewModel(editing = mine.id)
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { it.panel is SpotMapPanel.Draft }
+                changes.hold()
+                viewModel.onIntent(SpotMapIntent.Rename("North Spit"))
+                viewModel.onIntent(SpotMapIntent.Save)
+                changes.awaitHeld()
+                val driving = async { koin.get<SpotsRepository>().saveDrive(mine.id) { 90.minutes } }
+                runCurrent()
+                changes.release()
+                driving.await().value()
+                cancelAndIgnoreRemainingEvents()
+            }
 
             assertEquals(listOf("North Spit" to 90.minutes), savedSpots().map { it.name to it.drive })
         }

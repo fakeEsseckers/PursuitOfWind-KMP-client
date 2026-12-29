@@ -16,6 +16,7 @@ import io.github.esseckers.pursuitofwind.data.internal.mapping.notifiedWindows
 import io.github.esseckers.pursuitofwind.data.internal.mapping.toStored
 import io.github.esseckers.pursuitofwind.data.model.AppLanguage
 import io.github.esseckers.pursuitofwind.data.model.NotifiedWindow
+import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -129,6 +130,19 @@ internal class LocalSettings(
 
     suspend fun saveNotifiedWindows(windows: List<NotifiedWindow>) {
         storage { store.edit { preferences -> preferences[NOTIFIED_WINDOWS] = windows.toStored() } }
+    }
+
+    /** Files the windows announced at the spot [from] under [to], in one edit of the file. */
+    suspend fun moveNotifiedWindows(
+        from: SpotId,
+        to: SpotId,
+    ) {
+        storage {
+            store.edit { preferences ->
+                val stored = preferences[NOTIFIED_WINDOWS]?.let(::notifiedWindows) ?: return@edit
+                preferences[NOTIFIED_WINDOWS] = stored.map { if (it.spotId == from) it.copy(spotId = to) else it }.toStored()
+            }
+        }
     }
 
     /** The user whose data the cache holds, null on a fresh install. */

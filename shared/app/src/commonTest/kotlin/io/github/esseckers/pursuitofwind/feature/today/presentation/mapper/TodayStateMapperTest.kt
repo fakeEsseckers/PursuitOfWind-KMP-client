@@ -7,6 +7,7 @@ import io.github.esseckers.pursuitofwind.core.resources.error_network
 import io.github.esseckers.pursuitofwind.core.resources.error_no_forecast
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.model.Profile
 import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.model.ForecastHour
@@ -53,7 +54,7 @@ class TodayStateMapperTest {
         snapshot: TodaySnapshotEntity = snapshot(),
         now: Instant = THURSDAY_8AM,
         refresh: RefreshStatus = refreshed,
-        refreshedSpots: Set<SpotId> = emptySet(),
+        refreshedSpots: Map<SpotId, GeoPoint> = emptyMap(),
     ) = TodayStateMapper.map(TodayInputs(snapshot, now, refresh, refreshedSpots), BERLIN)
 
     private fun failed(forecastError: AppError) = RefreshStatus(finished = true, error = forecastError, startedAt = fetched)
@@ -170,7 +171,7 @@ class TodayStateMapperTest {
     fun `after a refresh that worked nothing says getting old until the cache shows what it fetched`() {
         val later = fetched + 4.hours
         val ended = RefreshStatus(finished = true, startedAt = later)
-        val its = setOf(nordstrand.id)
+        val its = mapOf(nordstrand.id to nordstrand.location)
         val notYet = state(now = later, refresh = ended, refreshedSpots = its)
         val caughtUp = state(todaySnapshot(later), now = later, refresh = ended, refreshedSpots = its)
         val failedAgain = state(now = later, refresh = ended.copy(error = AppError.Network), refreshedSpots = its)
@@ -191,6 +192,6 @@ class TodayStateMapperTest {
         val ended = RefreshStatus(finished = true, startedAt = later)
 
         // The refresh was not for this spot: nothing newer is on its way for this one.
-        assertEquals(RefreshNotice.STALE, state(now = later, refresh = ended, refreshedSpots = emptySet()).notice)
+        assertEquals(RefreshNotice.STALE, state(now = later, refresh = ended, refreshedSpots = emptyMap()).notice)
     }
 }

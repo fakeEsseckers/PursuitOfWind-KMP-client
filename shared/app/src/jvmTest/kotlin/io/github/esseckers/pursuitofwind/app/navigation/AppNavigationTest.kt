@@ -74,6 +74,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 
@@ -416,6 +417,24 @@ class AppNavigationTest {
             onNodeWithContentDescription("Back").performClick()
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("myspots.noSpot")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("spot.ready").assertDoesNotExist()
+            onNodeWithTag("tab.spots").assertIsSelected()
+        }
+
+    @Test
+    fun `on a tablet a spot removed from the list takes its forecast beside the list with it`() =
+        runSkikoComposeUiTest(size = Size(TABLET_WIDTH, TABLET_HEIGHT)) {
+            showApp()
+            waitForTag("today.header")
+            onNodeWithTag("tab.spots").performClick()
+            openFromList("spt_0001")
+            waitUntil(timeoutMillis = TIMEOUT_MS) { forecastOf("Nordstrand Bay") }
+
+            onNodeWithTag("myspots.list").performScrollToNode(hasTestTag("myspots.remove.spt_0001"))
+            onNodeWithTag("myspots.remove.spt_0001").performClick()
+
+            // The pane is as before a spot was opened, not a "Spot not found" that Undo would not mend.
+            waitForTag("myspots.noSpot")
+            assertFalse(forecastOf("Nordstrand Bay"))
             onNodeWithTag("tab.spots").assertIsSelected()
         }
 

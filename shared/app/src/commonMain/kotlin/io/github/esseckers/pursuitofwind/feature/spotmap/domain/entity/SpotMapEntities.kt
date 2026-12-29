@@ -15,12 +15,11 @@ internal data class SpotMapSnapshotEntity(
 )
 
 /**
- * What the rider says about a spot, a new one or one being changed: its [name], where it is, where its [water] lies from
- * there, and the [drive] to it from home.
+ * What the rider says about a spot, a new one or one being changed: its [name], where it is, and where its [water] lies
+ * from there.
  */
 internal data class SpotFormEntity(
     val name: String,
     val location: GeoPoint,
     val water: Bearing,
-    val drive: Duration,
 )
