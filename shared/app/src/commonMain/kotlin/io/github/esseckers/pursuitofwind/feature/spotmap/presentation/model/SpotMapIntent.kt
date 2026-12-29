@@ -8,26 +8,29 @@ import io.github.esseckers.pursuitofwind.engine.model.SpotId
 
 /** What the rider can ask of the map of spots. */
 internal sealed interface SpotMapIntent {
+    /** What the rider says about the spot being placed or changed; each step hears its own. */
+    sealed interface Answer : SpotMapIntent
+
     /** Say where the spot is another way: on the map, or by coordinates. */
     data class ChooseSource(
         val source: PlaceSource,
-    ) : SpotMapIntent
+    ) : Answer
 
     /** "I launch here": [point] is the place under the pin. */
     data class PlaceHere(
         val point: GeoPoint,
-    ) : SpotMapIntent
+    ) : Answer
 
     /** The text typed to read the place from. */
     data class TypePlace(
         val text: String,
-    ) : SpotMapIntent
+    ) : Answer
 
     /** Read the place from what the rider copied. */
     data object PastePlace : SpotMapIntent
 
     /** Go to the place found in the text and set the pin by hand. */
-    data object AdjustOnMap : SpotMapIntent
+    data object AdjustOnMap : Answer
 
     /** On to the next step, once this one has its answer: the place found, or the water. */
     data object Next : SpotMapIntent
@@ -38,12 +41,12 @@ internal sealed interface SpotMapIntent {
     /** A tap on the map while the water is asked for: it lies this way from the pin. */
     data class TapWater(
         val point: GeoPoint,
-    ) : SpotMapIntent
+    ) : Answer
 
     /** The water lies to the [side] of the pin, for a rider who does not see the map. */
     data class ChooseWater(
         val side: Compass,
-    ) : SpotMapIntent
+    ) : Answer
 
     /** A tap on [spotId]'s marker: select it, unless a spot is being placed. */
     data class SelectSpot(
@@ -53,15 +56,15 @@ internal sealed interface SpotMapIntent {
     /** The name typed for the spot being placed. */
     data class Rename(
         val name: String,
-    ) : SpotMapIntent
+    ) : Answer
 
     /** Moves the drive to the spot one [step] longer or shorter. */
     data class ChangeDrive(
         val step: Step,
-    ) : SpotMapIntent
+    ) : Answer
 
     /** A spot already near the pin is not the one: add a new spot here after all. */
-    data object AddHere : SpotMapIntent
+    data object AddHere : Answer
 
     /** The spot near the pin is the one: there is nothing to add. */
     data object UseNearby : SpotMapIntent

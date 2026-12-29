@@ -1,6 +1,5 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.model
 
-import io.github.esseckers.pursuitofwind.core.ui.Step
 import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 
@@ -9,10 +8,9 @@ internal sealed interface SpotsIntent {
     /** Pull to refresh, or retry after an error. */
     data object Refresh : SpotsIntent
 
-    /** Moves the drive to [spotId] one [step] longer or shorter; saved at once. */
-    data class ChangeDrive(
+    /** Send [spotId], its name and where it is, to a friend. */
+    data class Share(
         val spotId: SpotId,
-        val step: Step,
     ) : SpotsIntent
 
     /** Deletes [spotId]; it can be brought back with [Undo]. */
@@ -33,8 +31,8 @@ internal sealed interface SpotsIntent {
     /** Add a spot on the map. */
     data object AddSpot : SpotsIntent
 
-    /** Rename, move or turn [spotId] on the map. */
-    data class ChangeOnMap(
+    /** Change [spotId]: its name, the drive, its place or its water. */
+    data class Change(
         val spotId: SpotId,
     ) : SpotsIntent
 }

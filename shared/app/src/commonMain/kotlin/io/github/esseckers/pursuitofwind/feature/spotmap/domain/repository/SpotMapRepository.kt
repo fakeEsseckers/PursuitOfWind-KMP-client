@@ -5,7 +5,6 @@ import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotmap.domain.entity.SpotFormEntity
 import io.github.esseckers.pursuitofwind.feature.spotmap.domain.entity.SpotMapSnapshotEntity
 import kotlinx.coroutines.flow.Flow
-import kotlinx.datetime.TimeZone
 import kotlin.time.Duration
 
 /**
@@ -19,11 +18,10 @@ internal interface SpotMapRepository {
     /** Fetches the spots; null when it worked. */
     suspend fun refresh(): AppError?
 
-    /** Adds [spot], [drive] from home. [deviceZone] is its time zone unless the server knows better from the place. */
+    /** Adds [spot], [drive] from home, in the device's time zone unless the server knows better from the place. */
     suspend fun add(
         spot: SpotFormEntity,
         drive: Duration,
-        deviceZone: TimeZone,
     ): AppError?
 
     /**

@@ -22,6 +22,7 @@ private fun SpotDetailPreview(
             onBack = {},
             onOpenMap = {},
             onRoute = {},
+            onShare = { _, _ -> },
             onOpenForecastSource = {},
         )
     }

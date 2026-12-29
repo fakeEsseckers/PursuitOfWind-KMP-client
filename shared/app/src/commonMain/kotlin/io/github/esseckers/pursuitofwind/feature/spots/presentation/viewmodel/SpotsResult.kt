@@ -18,23 +18,6 @@ internal sealed interface SpotsResult {
         val error: AppError?,
     ) : SpotsResult
 
-    /** The rider set the drive to [spotId]; it shows at once, and a save of [spotId] runs until [SaveFinished]. */
-    data class Edited(
-        val spotId: SpotId,
-        val driveMinutes: Int,
-    ) : SpotsResult
-
-    /** The save of [spotId] sent the rider's last change; [cached] was read after it, so it shows the change. */
-    data class SaveFinished(
-        val spotId: SpotId,
-        val cached: Cached<List<Spot>>?,
-    ) : SpotsResult
-
-    /** Saving [spotId] failed; the spot shows as cached again. */
-    data class SaveFailed(
-        val spotId: SpotId,
-    ) : SpotsResult
-
     /** A spot being removed. */
     sealed interface Removal : SpotsResult
 

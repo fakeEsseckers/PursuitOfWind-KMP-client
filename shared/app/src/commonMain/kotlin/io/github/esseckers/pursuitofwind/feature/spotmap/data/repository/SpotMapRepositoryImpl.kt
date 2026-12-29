@@ -17,10 +17,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlin.time.Duration
 
-/** [SpotMapRepository] over the shared [SpotRepository], which stays the single source of truth. */
+/** [SpotMapRepository] over the shared [SpotRepository], which stays the single source of truth. A new spot gets [deviceZone]. */
 internal class SpotMapRepositoryImpl(
     private val spots: SpotRepository,
     profiles: ProfileRepository,
+    private val deviceZone: TimeZone,
 ) : SpotMapRepository {
     // One snapshot with the profile in it: nothing is shown before the longest drive is known, or known to be missing.
     override val snapshot: Flow<SpotMapSnapshotEntity> =
@@ -31,7 +32,6 @@ internal class SpotMapRepositoryImpl(
     override suspend fun add(
         spot: SpotFormEntity,
         drive: Duration,
-        deviceZone: TimeZone,
     ): AppError? =
         withContext(NonCancellable) {
             spots.add(spot.name, spot.location, spot.water, drive, deviceZone).errorOrNull()

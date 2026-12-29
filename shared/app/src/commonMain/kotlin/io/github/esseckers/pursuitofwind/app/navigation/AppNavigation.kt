@@ -180,7 +180,7 @@ private fun EntryProviderScope<NavKey>.tabs(navigator: Navigator) {
                 SpotsRoute(
                     onOpenSpot = { spotId -> navigator.openBesideList(Destination.SpotDetail(spotId.value, besideList = true)) },
                     onAddSpot = { navigator.open(Destination.SpotMap()) },
-                    onChangeOnMap = { spotId -> navigator.open(Destination.SpotMap(editing = spotId.value)) },
+                    onChange = { spotId -> navigator.open(Destination.SpotMap(editing = spotId.value)) },
                     onRemoved = { spotId -> navigator.back(from = Destination.SpotDetail(spotId.value, besideList = true)) },
                 )
             }

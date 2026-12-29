@@ -15,8 +15,13 @@ internal sealed interface SpotsEffect {
     data object AddSpot : SpotsEffect
 
     /** Navigate to the map to change [spotId]. */
-    data class ChangeOnMap(
+    data class Change(
         val spotId: SpotId,
+    ) : SpotsEffect
+
+    /** Offer the message about [spot] to the apps that take text. */
+    data class Share(
+        val spot: Spot,
     ) : SpotsEffect
 
     /** [spot] is deleted; offer to undo. */
@@ -24,7 +29,7 @@ internal sealed interface SpotsEffect {
         val spot: Spot,
     ) : SpotsEffect
 
-    /** A change could not be saved and was undone on screen; [reason] says why. */
+    /** A removal or an undo could not be saved and was taken back on screen; [reason] says why. */
     data class SaveFailed(
         val reason: StringResource,
     ) : SpotsEffect

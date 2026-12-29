@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlin.time.Duration
 
 /**
  * [SpotsRepository] over the shared [SpotRepository], which stays the single source of truth. One instance serves the
@@ -33,25 +32,6 @@ internal class SpotsRepositoryImpl(
     override val spots: Flow<Cached<List<Spot>>> = shared.spots
 
     override suspend fun refresh(): AppError? = shared.refresh().errorOrNull()
-
-    override suspend fun saveDrive(
-        spotId: SpotId,
-        wanted: () -> Duration?,
-    ): Outcome<Cached<List<Spot>>?> =
-        write {
-            var sent: Duration? = null
-            var next = wanted()
-            var error: AppError? = null
-            var saved: Cached<List<Spot>>? = null
-            while (next != null && next != sent && error == null) {
-                error = send(spotId, next)
-                sent = next
-                // Read before asking again, so a change made while reading is still sent.
-                if (error == null) saved = current()
-                next = wanted()
-            }
-            error?.let { Outcome.Failure(it) } ?: Outcome.Success(saved)
-        }
 
     override suspend fun remove(spotId: SpotId): Outcome<Cached<List<Spot>>?> =
         write {
@@ -75,12 +55,6 @@ internal class SpotsRepositoryImpl(
                 }
             }
         }
-
-    /** Sends the new [drive]. A spot that is gone, deleted on another device, has none to change. */
-    private suspend fun send(
-        spotId: SpotId,
-        drive: Duration,
-    ): AppError? = shared.change(spotId) { it.copy(drive = drive) }.errorOrNull()
 
     /** Runs [block] after the writes asked for before it, and to its end even when the caller is cancelled. */
     private suspend fun <T> write(block: suspend () -> T): T = withContext(NonCancellable) { writes.withLock { block() } }

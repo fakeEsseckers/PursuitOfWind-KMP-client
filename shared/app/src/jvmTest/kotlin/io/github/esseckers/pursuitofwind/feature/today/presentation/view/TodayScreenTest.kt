@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.width
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
+import io.github.esseckers.pursuitofwind.core.resources.disclaimer
 import io.github.esseckers.pursuitofwind.core.ui.TimeRange
 import io.github.esseckers.pursuitofwind.engine.model.Reason
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
@@ -199,6 +200,27 @@ class TodayScreenTest {
                 chip.bottom <= spot.top && spot.bottom <= divider.top && divider.bottom <= button.top,
                 "$chip $spot $divider $button",
             )
+        }
+
+    @Test
+    fun `a GO card has a Share button beside Route that sends the day and does not open the spot`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(TodayPreviewData.ready)
+            scrollTo("today.share.2026-10-24")
+
+            onNodeWithTag("today.share.2026-10-24")
+                .assertIsDisplayed()
+                .assert(hasText("Share"))
+                .assert(hasContentDescription("Share Nordstrand Bay"))
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+                .performClick()
+
+            assertEquals(listOf<TodayIntent>(TodayIntent.Share(TodayPreviewData.saturdayOn)), intents)
+            val share = onNodeWithTag("today.share.2026-10-24").getUnclippedBoundsInRoot()
+            val route = onNodeWithTag("today.route.2026-10-24").getUnclippedBoundsInRoot()
+            assertTrue(share.height >= Sizes.touchTarget && share.top == route.top && route.right <= share.left, "$route $share")
+            // Nothing to share about a day off.
+            onNodeWithTag("today.share.2026-10-22").assertDoesNotExist()
         }
 
     @Test

@@ -108,7 +108,6 @@ class SpotMapViewModelTest {
                 initializer {
                     SpotMapViewModel(
                         repository = koin.get(),
-                        deviceZone = TimeZone.of("Europe/Berlin"),
                         editing = editing,
                         showing = showing,
                         settingUp = settingUp,

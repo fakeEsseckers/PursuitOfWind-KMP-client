@@ -30,6 +30,7 @@ import io.github.esseckers.pursuitofwind.core.resources.wind_single
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
 import io.github.esseckers.pursuitofwind.engine.model.Reason
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -104,5 +105,18 @@ internal fun windRangeText(
     return when (low) {
         high -> stringResource(Res.string.wind_single, low, unitLabel)
         else -> stringResource(Res.string.wind_range, low, high, unitLabel)
+    }
+}
+
+/** [windRangeText] for text the app writes outside its screens, such as a message to a friend. */
+internal suspend fun windRangeMessage(
+    low: Int,
+    high: Int,
+    unit: WindUnit,
+): String {
+    val unitLabel = getString(windUnitLabel(unit))
+    return when (low) {
+        high -> getString(Res.string.wind_single, low, unitLabel)
+        else -> getString(Res.string.wind_range, low, high, unitLabel)
     }
 }

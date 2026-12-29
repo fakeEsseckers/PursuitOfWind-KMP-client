@@ -109,6 +109,15 @@
     <string name="action_route">Route</string>
     <string name="action_route_description">Show the route to %1$s in maps</string>
     <string name="route_failed">No app could open the route</string>
+    <string name="action_share">Share</string>
+    <string name="action_share_description">Share %1$s</string>
+    <!-- A message to a friend: the spot, the day inside a sentence ("today"), the hours, the wind with its unit -->
+    <string name="share_session">Up for a session? %1$s, %2$s %3$s, wind %4$s.</string>
+    <string name="share_session_no_wind">Up for a session? %1$s, %2$s %3$s.</string>
+    <string name="share_leave_by">I’m leaving by %1$s.</string>
+    <string name="share_leave_now">I’m leaving now.</string>
+    <!-- Followed by the coordinates, so the app and any map can read the place from the message -->
+    <string name="share_place">Spot: %1$s</string>
 
     <!-- Spot detail -->
     <string name="action_back">Back</string>
@@ -174,16 +183,17 @@
     <string name="profile_title">Profile</string>
     <string name="profile_setup_title">About you</string>
     <string name="profile_setup_intro">Your weight, level and kites decide which wind works for you.</string>
+    <string name="profile_setup_later">Riding hours, wind units and notifications can be changed any time in Profile.</string>
     <string name="profile_weight">Weight</string>
     <string name="unit_kg">kg</string>
     <string name="profile_level">Level</string>
-    <string name="profile_level_hint">Sets the wind range that suits you and how gusty is too gusty.</string>
+    <string name="profile_level_hint">Decides the wind range that suits you and how gusty is too gusty.</string>
     <string name="level_beginner">Beginner</string>
     <string name="level_intermediate">Intermediate</string>
     <string name="level_advanced">Advanced</string>
     <string name="profile_kites">Your kites</string>
     <string name="profile_rental_switch">I rent kites</string>
-    <string name="profile_rental_hint">The common sizes from %1$s to %2$s m² all count as available, and each window comes with the one to take. Your own kites are kept and come back when you turn this off.</string>
+    <string name="profile_rental_hint">Counts every common size, from %1$s to %2$s m², as available</string>
     <string name="profile_kites_hint">Tap the sizes you own, up to %1$d. Every window comes with the one to take.</string>
     <string name="kite_size">%1$s m²</string>
     <string name="profile_unit">Show wind in</string>
@@ -248,16 +258,15 @@
 
     <!-- Spots tab -->
     <string name="tab_spots">Spots</string>
-    <string name="my_spots_intro">Every spot gets an answer on Today every day. Changes save as you make them.</string>
+    <string name="my_spots_title">Your spots</string>
     <string name="my_spots_forecast">Hourly forecast</string>
-    <string name="my_spots_change">Change on the map</string>
-    <string name="my_spots_change_label">Change %1$s on the map</string>
+    <string name="action_change">Change</string>
+    <string name="my_spots_change">Change %1$s</string>
     <string name="action_remove">Remove</string>
     <string name="my_spots_remove">Remove %1$s</string>
     <string name="my_spots_removed">%1$s removed</string>
     <string name="action_undo">Undo</string>
     <string name="action_add_spot">Add a spot</string>
-    <string name="my_spots_saving">Saving…</string>
     <string name="my_spots_restoring">Restoring…</string>
     <string name="my_spots_save_failed">Couldn’t save the change.</string>
     <string name="my_spots_loading">Loading your spots</string>
@@ -303,7 +312,7 @@
     <string name="action_paste">Paste</string>
     <string name="place_found">Found it. Check that it is on the beach:</string>
     <string name="place_adjust">Move the pin on the map</string>
-    <string name="place_formats">Numbers from any map work (54.6102, 8.3569 or 54°36\'37"N 8°21\'25"E), so does a link that shows the coordinates, and a whole message from “Share”.</string>
+    <string name="place_formats">Numbers from any map work (54.6102, 8.3569 or 54°36'37"N 8°21'25"E), so does a link that shows the coordinates, and a whole message from “Share”.</string>
     <string name="place_link_without_place">This short link has no coordinates in it.</string>
     <string name="place_not_found">There are no coordinates in this text.</string>
     <string name="place_nothing_to_paste">Nothing is copied yet.</string>

@@ -20,6 +20,11 @@ internal sealed interface TodayIntent {
         val destination: GeoPoint,
     ) : TodayIntent
 
+    /** "Share": send the session of [day] to a friend. */
+    data class Share(
+        val day: DayUi.Go,
+    ) : TodayIntent
+
     /** The credit under the answers: show the site of the forecast's source. */
     data object OpenForecastSource : TodayIntent
 

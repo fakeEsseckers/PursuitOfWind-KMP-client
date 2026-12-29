@@ -27,10 +27,6 @@ private fun SpotsReadyDarkPreview() = SpotsPreview(SpotsPreviewData.ready, darkT
 
 @Preview
 @Composable
-private fun SpotsSavingPreview() = SpotsPreview(SpotsPreviewData.saving)
-
-@Preview
-@Composable
 private fun SpotsRestoringPreview() = SpotsPreview(SpotsPreviewData.restoring)
 
 @Preview

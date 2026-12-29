@@ -68,6 +68,8 @@ class SpotDetailScreenTest {
     private var mapOpened = 0
     private val routes = mutableListOf<GeoPoint>()
     private val record: (GeoPoint) -> Unit = { routes += it }
+    private val shared = mutableListOf<Pair<String, GeoPoint>>()
+    private val recordShare: (String, GeoPoint) -> Unit = { name, place -> shared += name to place }
     private var sourceOpened = 0
     private val map = ScriptedSpotMap()
     private val systemLocale = Locale.getDefault()
@@ -104,6 +106,7 @@ class SpotDetailScreenTest {
                         onBack = { backs++ },
                         onOpenMap = { mapOpened++ },
                         onRoute = record,
+                        onShare = recordShare,
                         onOpenForecastSource = { sourceOpened++ },
                     )
                 }
@@ -134,6 +137,7 @@ class SpotDetailScreenTest {
                         onBack = {},
                         onOpenMap = {},
                         onRoute = {},
+                        onShare = { _, _ -> },
                         onOpenForecastSource = {},
                     )
                 }
@@ -260,6 +264,7 @@ class SpotDetailScreenTest {
                         onBack = {},
                         onOpenMap = {},
                         onRoute = {},
+                        onShare = { _, _ -> },
                         onOpenForecastSource = {},
                     )
                 }
@@ -279,7 +284,7 @@ class SpotDetailScreenTest {
         }
 
     @Test
-    fun `the content ends clear of the floating button on a phone`() =
+    fun `the content ends clear of the floating buttons on a phone`() =
         runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
             show(data.ready)
 
@@ -288,12 +293,6 @@ class SpotDetailScreenTest {
             val credit = onNodeWithTag("forecast.source").getUnclippedBoundsInRoot()
             val button = onNodeWithTag("spot.route").getUnclippedBoundsInRoot()
             assertTrue(credit.bottom <= button.top, "$credit $button")
-            // Bottom centre.
-            val buttonCentre =
-                onNodeWithTag("spot.route")
-                    .fetchSemanticsNode()
-                    .boundsInRoot.center.x
-            assertEquals(onRoot().fetchSemanticsNode().size.width / 2f, buttonCentre, 1f)
         }
 
     @Test
@@ -312,10 +311,30 @@ class SpotDetailScreenTest {
             assertEquals(GeoPoint(54.50, 8.80), routes.single())
             val button = onNodeWithTag("spot.route").getUnclippedBoundsInRoot()
             assertTrue(button.height >= Sizes.touchTarget && button.width >= Sizes.touchTarget, "$button")
-            // Bottom centre, above the bottom edge.
-            val bounds = onNodeWithTag("spot.route").fetchSemanticsNode().boundsInRoot
-            assertEquals(onRoot().fetchSemanticsNode().size.width / 2f, bounds.center.x, 1f)
-            assertTrue(bounds.bottom <= onRoot().fetchSemanticsNode().size.height)
+            // Side by side with "Share" in the bottom centre, above the bottom edge.
+            val route = onNodeWithTag("spot.route").fetchSemanticsNode().boundsInRoot
+            val share = onNodeWithTag("spot.share").fetchSemanticsNode().boundsInRoot
+            assertTrue(route.right < share.left && route.top == share.top, "$route $share")
+            assertEquals(onRoot().fetchSemanticsNode().size.width / 2f, (route.left + share.right) / 2f, 1f)
+            assertTrue(route.bottom <= onRoot().fetchSemanticsNode().size.height)
+        }
+
+    @Test
+    fun `the Share button beside it is as big and sends the spot's name and place`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
+            show(data.ready)
+
+            onNodeWithTag("spot.share")
+                .assertIsDisplayed()
+                .assert(hasText("Share"))
+                .assert(hasContentDescription("Share Nordstrand Bay"))
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+                .performClick()
+
+            assertEquals(listOf("Nordstrand Bay" to GeoPoint(54.50, 8.80)), shared)
+            assertEquals(emptyList(), routes)
+            val button = onNodeWithTag("spot.share").getUnclippedBoundsInRoot()
+            assertTrue(button.height >= Sizes.touchTarget && button.width >= Sizes.touchTarget, "$button")
         }
 
     @Test
@@ -342,15 +361,17 @@ class SpotDetailScreenTest {
         }
 
     @Test
-    fun `the Route button fits a narrow phone at twice the font size`() =
+    fun `both buttons fit a narrow phone at twice the font size`() =
         runSkikoComposeUiTest(size = Size(NARROW_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
             show(data.ready, fontScale = 2f)
 
             val width = onRoot().fetchSemanticsNode().size.width
             val height = onRoot().fetchSemanticsNode().size.height
-            val bounds = onNodeWithTag("spot.route").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-            assertTrue(bounds.left >= 0f && bounds.right <= width && bounds.bottom <= height, "$bounds")
-            onAllNodes(hasText("Route"), useUnmergedTree = true).fetchSemanticsNodes().forEach { node ->
+            for (tag in listOf("spot.route", "spot.share")) {
+                val bounds = onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                assertTrue(bounds.left >= 0f && bounds.right <= width && bounds.bottom <= height, "$tag $bounds")
+            }
+            onAllNodes(hasText("Route") or hasText("Share"), useUnmergedTree = true).fetchSemanticsNodes().forEach { node ->
                 val layouts = mutableListOf<TextLayoutResult>()
                 node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
                 assertTrue(
@@ -361,7 +382,7 @@ class SpotDetailScreenTest {
         }
 
     @Test
-    fun `a spot that is known has Route even while its forecast loads or failed, an unknown one has none`() =
+    fun `a spot that is known has Route and Share even while its forecast loads or failed, an unknown one has neither`() =
         runComposeUiTest {
             var state by mutableStateOf(data.loading)
             setContent {
@@ -373,6 +394,7 @@ class SpotDetailScreenTest {
                         onBack = {},
                         onOpenMap = {},
                         onRoute = record,
+                        onShare = recordShare,
                         onOpenForecastSource = {},
                     )
                 }
@@ -382,8 +404,11 @@ class SpotDetailScreenTest {
             state = data.error
             onNodeWithTag("spot.route").assertIsDisplayed().performClick()
             assertEquals(listOf(GeoPoint(54.5, 8.8)), routes)
+            onNodeWithTag("spot.share").assertIsDisplayed().performClick()
+            assertEquals(listOf("Nordstrand Bay" to GeoPoint(54.5, 8.8)), shared)
             state = data.notFound
             onNodeWithTag("spot.route").assertDoesNotExist()
+            onNodeWithTag("spot.share").assertDoesNotExist()
         }
 
     @Test
@@ -399,6 +424,7 @@ class SpotDetailScreenTest {
                             onBack = {},
                             onOpenMap = {},
                             onRoute = {},
+                            onShare = { _, _ -> },
                             onOpenForecastSource = {},
                         )
                     }
@@ -454,6 +480,7 @@ class SpotDetailScreenTest {
                         onBack = {},
                         onOpenMap = {},
                         onRoute = {},
+                        onShare = { _, _ -> },
                         onOpenForecastSource = {},
                     )
                 }
@@ -500,6 +527,7 @@ class SpotDetailScreenTest {
                         onBack = {},
                         onOpenMap = {},
                         onRoute = {},
+                        onShare = { _, _ -> },
                         onOpenForecastSource = {},
                     )
                 }

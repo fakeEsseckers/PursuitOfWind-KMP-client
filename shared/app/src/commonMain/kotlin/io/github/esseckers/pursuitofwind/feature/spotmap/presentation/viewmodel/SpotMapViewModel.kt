@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
-import kotlinx.datetime.TimeZone
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -33,14 +32,12 @@ import kotlin.time.Duration.Companion.minutes
  * reason. The "My location" button, and the camera going to the rider when the map opens to add a spot, follow the rules
  * of [MyLocation].
  *
- * @param deviceZone the device's time zone, which a new spot gets unless the server knows better from its place.
  * @param settingUp the map is the last step of setting up, which needs a spot. A rider whose account has one after all
  *   (this device had not fetched it yet) need not add another: the map closes.
  * @param clipboard read only when the rider asks to paste.
  */
 internal class SpotMapViewModel(
     private val repository: SpotMapRepository,
-    private val deviceZone: TimeZone,
     editing: SpotId?,
     showing: SpotId?,
     private val settingUp: Boolean,
@@ -86,15 +83,7 @@ internal class SpotMapViewModel(
     /** What an intent that only changes the state comes to; null for the ones that do work ([onIntent]). */
     private fun resultOf(intent: SpotMapIntent): SpotMapResult? =
         when (intent) {
-            is SpotMapIntent.ChooseSource -> SpotMapResult.Placing.SourceChosen(intent.source)
-            is SpotMapIntent.PlaceHere -> SpotMapResult.Placing.Placed(intent.point)
-            is SpotMapIntent.TypePlace -> SpotMapResult.Placing.Typed(intent.text)
-            SpotMapIntent.AdjustOnMap -> SpotMapResult.Placing.Adjusted
-            is SpotMapIntent.TapWater -> SpotMapResult.Shoring.Tapped(intent.point)
-            is SpotMapIntent.ChooseWater -> SpotMapResult.Shoring.SideChosen(intent.side)
-            SpotMapIntent.AddHere -> SpotMapResult.Shoring.AddedHere
-            is SpotMapIntent.Rename -> SpotMapResult.Describing.Renamed(intent.name)
-            is SpotMapIntent.ChangeDrive -> SpotMapResult.Describing.DriveChanged(intent.step)
+            is SpotMapIntent.Answer -> answered(intent)
             SpotMapIntent.Next -> SpotMapResult.Stepping.Forward
             SpotMapIntent.Back -> SpotMapResult.Stepping.Back
             SpotMapIntent.MovePlace -> SpotMapResult.Stepping.MoveStarted
@@ -104,6 +93,20 @@ internal class SpotMapViewModel(
             SpotMapIntent.RetryBaseMap -> SpotMapResult.BaseMap.Retried
             SpotMapIntent.Save, SpotMapIntent.Refresh, SpotMapIntent.PastePlace, SpotMapIntent.UseNearby -> null
             is SpotMapIntent.Location -> null
+        }
+
+    /** The answer to what a step asks for. */
+    private fun answered(answer: SpotMapIntent.Answer): SpotMapResult =
+        when (answer) {
+            is SpotMapIntent.ChooseSource -> SpotMapResult.Placing.SourceChosen(answer.source)
+            is SpotMapIntent.PlaceHere -> SpotMapResult.Placing.Placed(answer.point)
+            is SpotMapIntent.TypePlace -> SpotMapResult.Placing.Typed(answer.text)
+            SpotMapIntent.AdjustOnMap -> SpotMapResult.Placing.Adjusted
+            is SpotMapIntent.TapWater -> SpotMapResult.Shoring.Tapped(answer.point)
+            is SpotMapIntent.ChooseWater -> SpotMapResult.Shoring.SideChosen(answer.side)
+            SpotMapIntent.AddHere -> SpotMapResult.Shoring.AddedHere
+            is SpotMapIntent.Rename -> SpotMapResult.Describing.Renamed(answer.name)
+            is SpotMapIntent.ChangeDrive -> SpotMapResult.Describing.DriveChanged(answer.step)
         }
 
     override fun bind(): Flow<SpotMapResult> =
@@ -143,7 +146,7 @@ internal class SpotMapViewModel(
             unfinished = AppError.Unknown("Saving did not finish"),
             work = {
                 if (inputs.editing == null) {
-                    repository.add(spot, inputs.formDrive.minutes, deviceZone)
+                    repository.add(spot, inputs.formDrive.minutes)
                 } else {
                     repository.change(inputs.editing, spot, inputs.editedDrive?.minutes)
                 }

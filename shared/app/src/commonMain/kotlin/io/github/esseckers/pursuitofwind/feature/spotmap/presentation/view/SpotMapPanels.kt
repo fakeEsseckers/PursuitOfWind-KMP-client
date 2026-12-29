@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -20,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -44,7 +42,6 @@ import io.github.esseckers.pursuitofwind.core.resources.name_question
 import io.github.esseckers.pursuitofwind.core.resources.place_here
 import io.github.esseckers.pursuitofwind.core.resources.place_hint
 import io.github.esseckers.pursuitofwind.core.resources.place_question
-import io.github.esseckers.pursuitofwind.core.resources.place_step
 import io.github.esseckers.pursuitofwind.core.resources.place_zoom_in
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_edit
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_legend_danger
@@ -102,42 +99,6 @@ internal fun SpotMapPanelCard(
             }
         }
     }
-}
-
-/** How far the rider is on the way to a new spot: one bar for each step, those behind and the one they are on filled. */
-@Composable
-internal fun StepProgress(
-    step: SpotStep,
-    modifier: Modifier = Modifier,
-) {
-    val description = stringResource(Res.string.place_step, step.ordinal + 1, SpotStep.entries.size)
-    Row(
-        modifier = modifier.fillMaxWidth().semantics { contentDescription = description }.testTag("spotmap.progress"),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-    ) {
-        SpotStep.entries.forEach {
-            val color = if (it <= step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-            Box(modifier = Modifier.weight(1f).height(PROGRESS_HEIGHT).background(color, CircleShape))
-        }
-    }
-}
-
-/** What the step asks, announced when it changes. */
-@Composable
-internal fun StepQuestion(
-    text: StringResource,
-    modifier: Modifier = Modifier,
-) {
-    Text(
-        text = stringResource(text),
-        style = MaterialTheme.typography.titleLarge,
-        modifier =
-            modifier
-                .semantics {
-                    heading()
-                    liveRegion = LiveRegionMode.Polite
-                }.testTag("spotmap.question"),
-    )
 }
 
 /**
@@ -340,8 +301,6 @@ private fun SaveError(message: StringResource) {
  * not a stretch of coast.
  */
 private const val MIN_PLACE_ZOOM = 10.5
-
-private val PROGRESS_HEIGHT = 4.dp
 
 /** The colour dots of the legend, as wide as the ring is on the map. */
 private val LEGEND_SWATCH = 14.dp

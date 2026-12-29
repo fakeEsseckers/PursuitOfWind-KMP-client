@@ -10,8 +10,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.esseckers.pursuitofwind.core.CollectEffects
 import io.github.esseckers.pursuitofwind.core.link.rememberForecastSourceOpener
+import io.github.esseckers.pursuitofwind.core.link.rememberMessageSharer
 import io.github.esseckers.pursuitofwind.core.link.rememberRouteOpener
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
+import io.github.esseckers.pursuitofwind.feature.today.presentation.mapper.sessionMessage
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayEffect
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayIntent
 import io.github.esseckers.pursuitofwind.feature.today.presentation.view.TodayScreen
@@ -21,8 +23,8 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Connects [TodayScreen] to its [TodayViewModel]. [onOpenSpot] navigates to a spot's forecast, [onOpenProfile] to the
- * profile and [onAddSpot] to the map to add a spot. "Route" opens a maps app and, when none can, says so in a snackbar. No
- * layout here.
+ * profile and [onAddSpot] to the map to add a spot. "Route" opens a maps app and, when none can, says so in a snackbar;
+ * "Share" opens the system's share sheet. No layout here.
  */
 @Composable
 internal fun TodayRoute(
@@ -36,10 +38,12 @@ internal fun TodayRoute(
     val snackbarHostState = remember { SnackbarHostState() }
     val openRoute = rememberRouteOpener(snackbarHostState)
     val openForecastSource = rememberForecastSourceOpener(snackbarHostState)
+    val share = rememberMessageSharer()
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
             is TodayEffect.OpenSpot -> onOpenSpot(effect.spotId, effect.date)
             is TodayEffect.OpenRoute -> openRoute(effect.destination)
+            is TodayEffect.Share -> share { sessionMessage(effect.day) }
             TodayEffect.OpenForecastSource -> openForecastSource()
             TodayEffect.OpenProfile -> onOpenProfile()
             TodayEffect.AddSpot -> onAddSpot()

@@ -11,6 +11,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.esseckers.pursuitofwind.core.CollectEffects
+import io.github.esseckers.pursuitofwind.core.link.placeMessage
+import io.github.esseckers.pursuitofwind.core.link.rememberMessageSharer
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.action_undo
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_removed
@@ -26,14 +28,14 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Connects [SpotsScreen] to its [SpotsViewModel]. [onOpenSpot] navigates to a spot's forecast, [onAddSpot] to the
- * map to add one and [onChangeOnMap] to the map to change one; [onRemoved] closes what still shows a removed spot.
- * Removals and failed saves become snackbars, a removal with "Undo". No layout here.
+ * map to add one and [onChange] to the map to change one; [onRemoved] closes what still shows a removed spot.
+ * Removals and failed saves become snackbars, a removal with "Undo"; "Share" opens the system's share sheet. No layout here.
  */
 @Composable
 internal fun SpotsRoute(
     onOpenSpot: (SpotId) -> Unit,
     onAddSpot: () -> Unit,
-    onChangeOnMap: (SpotId) -> Unit,
+    onChange: (SpotId) -> Unit,
     onRemoved: (SpotId) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SpotsViewModel = koinViewModel(),
@@ -41,6 +43,7 @@ internal fun SpotsRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val share = rememberMessageSharer()
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
             is SpotsEffect.OpenSpot -> {
@@ -51,8 +54,12 @@ internal fun SpotsRoute(
                 onAddSpot()
             }
 
-            is SpotsEffect.ChangeOnMap -> {
-                onChangeOnMap(effect.spotId)
+            is SpotsEffect.Change -> {
+                onChange(effect.spotId)
+            }
+
+            is SpotsEffect.Share -> {
+                share { placeMessage(effect.spot.name, effect.spot.location) }
             }
 
             is SpotsEffect.Removed -> {
@@ -77,7 +84,7 @@ internal fun SpotsRoute(
         state = state,
         onIntent = { intent ->
             // A second tap while the screen is already leaving would wait in the ViewModel and navigate again after back.
-            val navigates = intent is SpotsIntent.OpenSpot || intent is SpotsIntent.ChangeOnMap || intent == SpotsIntent.AddSpot
+            val navigates = intent is SpotsIntent.OpenSpot || intent is SpotsIntent.Change || intent == SpotsIntent.AddSpot
             if (!navigates || lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) viewModel.onIntent(intent)
         },
         snackbarHostState = snackbarHostState,

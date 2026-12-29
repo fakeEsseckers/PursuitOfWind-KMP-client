@@ -14,11 +14,10 @@ import org.koin.dsl.module
  */
 internal val spotMapModule: Module =
     module {
-        factory<SpotMapRepository> { SpotMapRepositoryImpl(get(), get()) }
+        factory<SpotMapRepository> { SpotMapRepositoryImpl(get(), get(), get()) }
         viewModel { (editing: SpotId?, showing: SpotId?, settingUp: Boolean) ->
             SpotMapViewModel(
                 repository = get(),
-                deviceZone = get(),
                 editing = editing,
                 showing = showing,
                 settingUp = settingUp,

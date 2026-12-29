@@ -34,6 +34,7 @@ import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayI
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState.Content
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState.Missing
+import io.github.esseckers.pursuitofwind.feature.today.presentation.preview.TodayPreviewData
 import io.github.esseckers.pursuitofwind.testing.addSpot
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.testGraph
@@ -282,6 +283,18 @@ class TodayViewModelTest {
 
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
                 assertEquals(TodayEffect.OpenRoute(GeoPoint(54.5, 8.8)), awaitItem())
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `sharing a day asks the app to offer its message once`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            viewModel.onIntent(TodayIntent.Share(TodayPreviewData.saturdayOn))
+
+            viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
+                assertEquals(TodayEffect.Share(TodayPreviewData.saturdayOn), awaitItem())
                 expectNoEvents()
             }
         }

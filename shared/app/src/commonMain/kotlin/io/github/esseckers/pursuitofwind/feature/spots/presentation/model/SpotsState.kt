@@ -6,7 +6,7 @@ import org.jetbrains.compose.resources.StringResource
 import kotlin.time.Duration
 
 /**
- * The MVI state of the Spots tab: the rider's spots with their unsaved changes on top.
+ * The MVI state of the Spots tab: the rider's spots, without one being removed and with one coming back.
  *
  * @property notice why the list may not be current, shown above it.
  * @property inputs what the reducer computes the rest from. The view does not read it.
@@ -41,16 +41,10 @@ internal data class SpotsState(
     }
 }
 
-/**
- * A spot as the tab shows it. [saving] is true while a change the rider made has not reached the cache yet, [restoring]
- * while the spot comes back after "Undo"; [drive] changes in steps while [canShorten] or [canLengthen].
- */
+/** A spot as the tab shows it, with the [drive] from home. [restoring] is true while it comes back after "Undo". */
 internal data class MySpotUi(
     val id: SpotId,
     val name: String,
     val drive: Duration,
-    val canShorten: Boolean,
-    val canLengthen: Boolean,
-    val saving: Boolean,
     val restoring: Boolean,
 )

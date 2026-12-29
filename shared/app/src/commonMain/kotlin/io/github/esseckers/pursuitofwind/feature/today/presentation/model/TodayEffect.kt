@@ -17,6 +17,11 @@ internal sealed interface TodayEffect {
         val destination: GeoPoint,
     ) : TodayEffect
 
+    /** Offer the message about the session of [day] to the apps that take text. */
+    data class Share(
+        val day: DayUi.Go,
+    ) : TodayEffect
+
     /** Open the site of the forecast's source. */
     data object OpenForecastSource : TodayEffect
 

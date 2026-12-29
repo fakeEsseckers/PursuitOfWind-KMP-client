@@ -38,6 +38,7 @@ import io.github.esseckers.pursuitofwind.core.resources.action_continue
 import io.github.esseckers.pursuitofwind.core.resources.action_save
 import io.github.esseckers.pursuitofwind.core.resources.profile_fix_fields
 import io.github.esseckers.pursuitofwind.core.resources.profile_setup_intro
+import io.github.esseckers.pursuitofwind.core.resources.profile_setup_later
 import io.github.esseckers.pursuitofwind.core.resources.profile_setup_title
 import io.github.esseckers.pursuitofwind.core.resources.profile_title
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.ProfileEdit
@@ -49,7 +50,8 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The rider's profile as a form: onboarding's "About you" ([ProfileMode.SET_UP], with back and "Continue") or the
  * Profile tab ([ProfileMode.TAB], saved in place, with "Delete account" at its end and the dialog that confirms it).
- * Stateless; `ProfileRoute` connects it to its ViewModel. The form's button stands under the form and over the
+ * Onboarding asks only for what the first answer needs: the weight, the level and the kites. The rest has working
+ * defaults and is in the tab. Stateless; `ProfileRoute` connects it to its ViewModel. The form's button stands under the form and over the
  * keyboard, in reach wherever the form is scrolled to: "Continue" all through onboarding, "Save" in the tab once
  * there is something to save ([saveOffered]).
  * [snackbarHostState] shows the tab's "Profile saved". With [alertsOffered] false the form leaves out the alerts about
@@ -146,7 +148,11 @@ private fun ProfileForm(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                ProfileFields(state, alertsOffered, onIntent)
+                AboutTheRider(state, onIntent)
+                when (mode) {
+                    ProfileMode.SET_UP -> Hint(text = stringResource(Res.string.profile_setup_later))
+                    ProfileMode.TAB -> Preferences(state, alertsOffered, onIntent)
+                }
                 if (underForm == null) save?.invoke(Modifier)
                 // The last thing in the tab, and not part of onboarding.
                 if (canDelete) {
@@ -165,11 +171,10 @@ private fun ProfileForm(
     }
 }
 
-/** What the rider fills in, one section under the other. */
+/** What decides which wind works for the rider, one section under the other. */
 @Composable
-private fun ProfileFields(
+private fun AboutTheRider(
     state: ProfileState,
-    alertsOffered: Boolean,
     onIntent: (ProfileIntent) -> Unit,
 ) {
     val onEdit: (ProfileEdit) -> Unit = { onIntent(ProfileIntent.Edit(it)) }
@@ -181,6 +186,16 @@ private fun ProfileFields(
         onEdit = onEdit,
         onSetRentalKites = { onIntent(ProfileIntent.SetRentalKites(it)) },
     )
+}
+
+/** What works for most riders as it is: units, language, notifications and the settings folded away. */
+@Composable
+private fun Preferences(
+    state: ProfileState,
+    alertsOffered: Boolean,
+    onIntent: (ProfileIntent) -> Unit,
+) {
+    val onEdit: (ProfileEdit) -> Unit = { onIntent(ProfileIntent.Edit(it)) }
     UnitChoice(unit = state.form.unit, onEdit = onEdit)
     LanguageChoice(language = state.language, onChoose = { onIntent(ProfileIntent.ChooseLanguage(it)) })
     if (alertsOffered) {

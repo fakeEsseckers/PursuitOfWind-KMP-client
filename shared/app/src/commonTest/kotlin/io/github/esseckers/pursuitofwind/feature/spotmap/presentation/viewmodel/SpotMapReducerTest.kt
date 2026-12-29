@@ -41,6 +41,11 @@ import kotlin.time.Duration.Companion.minutes
 
 /** The rules of the map: how a spot is added step by step, how it is changed, and what the map and its panel show for that. */
 class SpotMapReducerTest {
+    private val byCoordinates = SpotMapResult.Placing.SourceChosen(PlaceSource.COORDINATES)
+    private val forward = SpotMapResult.Stepping.Forward
+    private val back = SpotMapResult.Stepping.Back
+    private val move = SpotMapResult.Stepping.MoveStarted
+
     private fun reduce(
         from: SpotMapState,
         vararg results: SpotMapResult,
@@ -61,11 +66,6 @@ class SpotMapReducerTest {
     private fun SpotMapState.byText(): SpotMapPanel.PlaceByText = assertIs<SpotMapPanel.PlaceByText>(panel)
 
     private fun SpotMapState.water(): SpotMapPanel.Water = assertIs<SpotMapPanel.Water>(panel)
-
-    private val byCoordinates = SpotMapResult.Placing.SourceChosen(PlaceSource.COORDINATES)
-    private val forward = SpotMapResult.Stepping.Forward
-    private val back = SpotMapResult.Stepping.Back
-    private val move = SpotMapResult.Stepping.MoveStarted
 
     // --- Step 1: where the rider launches, on the map
 

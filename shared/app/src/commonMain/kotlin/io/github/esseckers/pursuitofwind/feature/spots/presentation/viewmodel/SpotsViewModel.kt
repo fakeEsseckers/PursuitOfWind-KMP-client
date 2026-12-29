@@ -3,8 +3,6 @@ package io.github.esseckers.pursuitofwind.feature.spots.presentation.viewmodel
 import androidx.lifecycle.viewModelScope
 import io.github.esseckers.pursuitofwind.core.launchFinishing
 import io.github.esseckers.pursuitofwind.core.mvi.MviViewModel
-import io.github.esseckers.pursuitofwind.core.ui.SPOT_DRIVE_STEPS
-import io.github.esseckers.pursuitofwind.core.ui.Step
 import io.github.esseckers.pursuitofwind.core.ui.message
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Outcome
@@ -17,19 +15,16 @@ import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsS
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
-import kotlin.time.Duration.Companion.minutes
 
 /**
  * The Spots tab in MVI. While it is shown, the cached spots come in as results; the first time it shows, it fetches
- * them. Changes are saved as the rider makes them and show at once:
+ * them. A spot is changed on the map; here it is taken out and put back:
  *
- * - One save at a time per spot. Taps while it runs only change the edit in the state, and the running save sends the
- *   latest one when it is done, so quick taps cost a request or two, not one each.
- * - The repository runs the writes (saves, removals, undos) one at a time in the order they were made, and finishes
- *   each even when the rider leaves the tab meanwhile. The shared repository runs a refresh and writes from any screen
- *   one at a time, so a refresh never brings back the spots from before a write.
- * - A failed save puts the spot back as cached and says why ([SpotsEffect.SaveFailed]); a removal offers to undo
- *   ([SpotsEffect.Removed]), which adds the spot again.
+ * - The repository runs the writes (removals, undos) one at a time in the order they were made, and finishes each even
+ *   when the rider leaves the tab meanwhile. The shared repository runs a refresh and writes from any screen one at a
+ *   time, so a refresh never brings back the spots from before a write.
+ * - A removal shows at once and offers to undo ([SpotsEffect.Removed]), which adds the spot again. One that fails is
+ *   taken back on screen and says why ([SpotsEffect.SaveFailed]).
  */
 internal class SpotsViewModel(
     private val repository: SpotsRepository,
@@ -37,12 +32,12 @@ internal class SpotsViewModel(
     override fun onIntent(intent: SpotsIntent) {
         when (intent) {
             SpotsIntent.Refresh -> refresh()
-            is SpotsIntent.ChangeDrive -> changeDrive(intent.spotId, intent.step)
+            is SpotsIntent.Share -> share(intent.spotId)
             is SpotsIntent.Remove -> remove(intent.spotId)
             is SpotsIntent.Undo -> undo(intent.spot)
             is SpotsIntent.OpenSpot -> postEffect(SpotsEffect.OpenSpot(intent.spotId))
             SpotsIntent.AddSpot -> postEffect(SpotsEffect.AddSpot)
-            is SpotsIntent.ChangeOnMap -> postEffect(SpotsEffect.ChangeOnMap(intent.spotId))
+            is SpotsIntent.Change -> postEffect(SpotsEffect.Change(intent.spotId))
         }
     }
 
@@ -61,48 +56,14 @@ internal class SpotsViewModel(
         ) { error -> dispatchResult(SpotsResult.RefreshFinished(error)) }
     }
 
-    /** From the drive the rider last asked for, so taps faster than the screen still add up. */
-    private fun changeDrive(
-        spotId: SpotId,
-        step: Step,
-    ) {
-        val inputs = currentState.inputs
-        val spot = inputs.spot(spotId)
-        if (spotId in inputs.removing || spot == null) return
-        val shown = inputs.edits[spotId] ?: spot.drive.inWholeMinutes.toInt()
-        dispatchResult(SpotsResult.Edited(spotId, SPOT_DRIVE_STEPS.next(shown, step)))
-        if (spotId !in inputs.saving) save(spotId)
-    }
-
-    /**
-     * Saves the rider's edit of [spotId] until its last value is saved, or one fails. The edit is read from the state
-     * after each request: a removal drops it, which stops the save.
-     */
-    private fun save(spotId: SpotId) {
-        viewModelScope.launchFinishing(
-            unfinished = Outcome.Failure(AppError.Unknown("Saving did not finish")),
-            work = { repository.saveDrive(spotId) { currentState.inputs.edits[spotId]?.minutes } },
-        ) { outcome ->
-            when (outcome) {
-                is Outcome.Success -> {
-                    dispatchResult(SpotsResult.SaveFinished(spotId, outcome.value))
-                }
-
-                is Outcome.Failure -> {
-                    dispatchResult(SpotsResult.SaveFailed(spotId))
-                    postEffect(SpotsEffect.SaveFailed(outcome.error.message()))
-                }
-            }
-        }
+    private fun share(spotId: SpotId) {
+        currentState.inputs.spot(spotId)?.let { postEffect(SpotsEffect.Share(it)) }
     }
 
     private fun remove(spotId: SpotId) {
         val inputs = currentState.inputs
         val spot = inputs.spot(spotId)
         if (spotId in inputs.removing || spot == null) return
-        // As the rider saw it last, for "Undo".
-        val removed = inputs.edits[spotId]?.let { spot.copy(drive = it.minutes) } ?: spot
-        // Drops the unsent edit, so a save still running stops after its current request.
         dispatchResult(SpotsResult.RemoveStarted(spotId))
         viewModelScope.launchFinishing(
             unfinished = Outcome.Failure(AppError.Unknown("Removing did not finish")),
@@ -111,7 +72,7 @@ internal class SpotsViewModel(
             when (outcome) {
                 is Outcome.Success -> {
                     dispatchResult(SpotsResult.RemoveFinished(spotId, outcome.value))
-                    postEffect(SpotsEffect.Removed(removed))
+                    postEffect(SpotsEffect.Removed(spot))
                 }
 
                 is Outcome.Failure -> {

@@ -6,10 +6,9 @@ import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsI
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState
 
 /**
- * Records each result in the state's inputs and computes the tab from them. An edit stays on top of the cache until its
- * save ends, and a removed spot stays hidden until its removal ends: whatever the cache emits meanwhile, an earlier
- * value never shows. A write ends with the cache read after it, so the overlay goes even when the tab was not watching
- * the cache. Equal content keeps its instance, so unchanged cards skip recomposition.
+ * Records each result in the state's inputs and computes the tab from them. A removed spot stays hidden until its
+ * removal ends, whatever the cache emits meanwhile. A write ends with the cache read after it, so what was laid over
+ * the cache goes even when the tab was not watching it. Equal content keeps its instance, so unchanged cards skip recomposition.
  */
 internal object SpotsReducer : Reducer<SpotsState, SpotsResult> {
     override fun reduce(
@@ -31,22 +30,6 @@ internal object SpotsReducer : Reducer<SpotsState, SpotsResult> {
                     inputs.copy(refresh = inputs.refresh.finished(result.error))
                 }
 
-                is SpotsResult.Edited -> {
-                    inputs.copy(edits = inputs.edits + (result.spotId to result.driveMinutes), saving = inputs.saving + result.spotId)
-                }
-
-                is SpotsResult.SaveFinished -> {
-                    inputs.copy(
-                        cached = result.cached ?: inputs.cached,
-                        edits = inputs.edits - result.spotId,
-                        saving = inputs.saving - result.spotId,
-                    )
-                }
-
-                is SpotsResult.SaveFailed -> {
-                    inputs.copy(edits = inputs.edits - result.spotId, saving = inputs.saving - result.spotId)
-                }
-
                 is SpotsResult.Removal -> {
                     inputs.remove(result)
                 }
@@ -62,7 +45,7 @@ internal object SpotsReducer : Reducer<SpotsState, SpotsResult> {
     /** A removed spot comes back only through "Undo", with the values it had when removed. */
     private fun SpotsInputs.remove(result: SpotsResult.Removal): SpotsInputs =
         when (result) {
-            is SpotsResult.RemoveStarted -> copy(edits = edits - result.spotId, removing = removing + result.spotId)
+            is SpotsResult.RemoveStarted -> copy(removing = removing + result.spotId)
             is SpotsResult.RemoveFinished -> copy(cached = result.cached ?: cached, removing = removing - result.spotId)
             is SpotsResult.RemoveFailed -> copy(removing = removing - result.spotId)
         }

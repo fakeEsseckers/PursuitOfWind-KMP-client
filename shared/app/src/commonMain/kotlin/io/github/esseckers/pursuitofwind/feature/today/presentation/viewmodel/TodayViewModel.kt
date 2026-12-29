@@ -38,6 +38,7 @@ internal class TodayViewModel(
             TodayIntent.Refresh -> refresh()
             is TodayIntent.OpenSpot -> postEffect(TodayEffect.OpenSpot(intent.spotId, intent.date))
             is TodayIntent.OpenRoute -> postEffect(TodayEffect.OpenRoute(intent.destination))
+            is TodayIntent.Share -> postEffect(TodayEffect.Share(intent.day))
             TodayIntent.OpenForecastSource -> postEffect(TodayEffect.OpenForecastSource)
             TodayIntent.SetUpProfile -> postEffect(TodayEffect.OpenProfile)
             TodayIntent.AddSpot -> postEffect(TodayEffect.AddSpot)

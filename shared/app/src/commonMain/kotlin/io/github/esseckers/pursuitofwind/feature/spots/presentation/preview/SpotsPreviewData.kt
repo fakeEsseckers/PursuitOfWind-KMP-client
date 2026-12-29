@@ -31,9 +31,6 @@ internal object SpotsPreviewData {
     val loading = SpotsState()
     val ready = reduce(data(spots), SpotsResult.RefreshFinished(null))
 
-    /** The drive to Salt Lagoon just made a step longer, not saved yet. */
-    val saving = reduce(SpotsResult.Edited(saltLagoon.id, driveMinutes = 175), from = ready)
-
     /** Nordstrand Bay removed, and back in its place after "Undo" while it is added again. */
     val restoring =
         reduce(data(listOf(lakeWeiss, saltLagoon)), SpotsResult.RefreshFinished(null), SpotsResult.RestoreStarted(nordstrand))

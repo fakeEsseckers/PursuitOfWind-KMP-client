@@ -34,90 +34,27 @@ class SpotsReducerTest {
     private fun cache(vararg spots: Spot) = Cached(spots.toList(), fetchedAt)
 
     @Test
-    fun `a change shows at once and stays until its save ends with the cache read after it`() {
-        val id = saltLagoon.id
-        val longer = saltLagoon.copy(drive = 175.minutes)
-        val edited = reduce(SpotsResult.Edited(id, driveMinutes = 175), from = loaded)
-        val stillOld = reduce(data(nordstrand, saltLagoon), from = edited)
-        val cachedWhileSaving = reduce(data(nordstrand, longer), from = stillOld)
-        val saved = reduce(SpotsResult.SaveFinished(id, cache(nordstrand, longer)), from = cachedWhileSaving)
-
-        assertEquals(175.minutes, edited.spot("Salt Lagoon").drive)
-        assertEquals(175.minutes, stillOld.spot("Salt Lagoon").drive)
-        assertTrue(stillOld.spot("Salt Lagoon").saving)
-        assertTrue(cachedWhileSaving.spot("Salt Lagoon").saving)
-        assertEquals(175.minutes, saved.spot("Salt Lagoon").drive)
-        assertFalse(saved.spot("Salt Lagoon").saving)
-        assertTrue(saved.inputs.edits.isEmpty())
-        assertTrue(saved.inputs.saving.isEmpty())
-    }
-
-    @Test
-    fun `a change back to the cached value never shows the value of an earlier save on its way`() {
-        val id = saltLagoon.id
-        val back =
-            reduce(
-                SpotsResult.Edited(id, driveMinutes = 175),
-                SpotsResult.Edited(id, driveMinutes = 160),
-                // Another change makes the cache emit, still with the old drive.
-                data(nordstrand.copy(drive = 135.minutes), saltLagoon),
-                from = loaded,
-            )
-        val earlierSaved = reduce(data(nordstrand, saltLagoon.copy(drive = 175.minutes)), from = back)
-        val done = reduce(SpotsResult.SaveFinished(id, cache(nordstrand, saltLagoon)), from = earlierSaved)
-
-        assertEquals(160.minutes, back.spot("Salt Lagoon").drive)
-        assertTrue(back.spot("Salt Lagoon").saving)
-        assertEquals(160.minutes, earlierSaved.spot("Salt Lagoon").drive)
-        assertEquals(160.minutes, done.spot("Salt Lagoon").drive)
-        assertFalse(done.spot("Salt Lagoon").saving)
-    }
-
-    @Test
-    fun `a write that ends while the tab is not watching the cache leaves nothing behind`() {
-        val salt = saltLagoon.id
-        val nord = nordstrand.id
-        // No cache emission reaches the tab between the start and the end of either write.
+    fun `a removal that ends while the tab is not watching the cache leaves nothing behind`() {
+        // No cache emission reaches the tab between the start and the end of the removal.
         val ended =
-            reduce(
-                SpotsResult.Edited(salt, driveMinutes = 135),
-                SpotsResult.RemoveStarted(nord),
-                SpotsResult.SaveFinished(salt, cache(nordstrand, saltLagoon.copy(drive = 135.minutes))),
-                SpotsResult.RemoveFinished(nord, cache(saltLagoon.copy(drive = 135.minutes))),
-                from = loaded,
-            )
+            reduce(SpotsResult.RemoveStarted(nordstrand.id), SpotsResult.RemoveFinished(nordstrand.id, cache(saltLagoon)), from = loaded)
         // Meanwhile the map changes Salt Lagoon and adds a spot.
         val picked = reduce(data(lakeWeiss.copy(drive = 60.minutes), saltLagoon.copy(drive = 150.minutes)), from = ended)
 
         assertEquals(SpotsInputs(cached = ended.inputs.cached, refresh = ended.inputs.refresh), ended.inputs)
-        val shown = (picked.content as Content.Ready).spots
-        assertEquals(listOf(60.minutes, 150.minutes), shown.map { it.drive })
-        assertTrue(shown.none { it.saving })
+        assertEquals(listOf(60.minutes, 150.minutes), (picked.content as Content.Ready).spots.map { it.drive })
     }
 
     @Test
-    fun `a failed save shows the spot as cached again`() {
-        val failed =
-            reduce(SpotsResult.Edited(nordstrand.id, driveMinutes = 135), SpotsResult.SaveFailed(nordstrand.id), from = loaded)
+    fun `a removed spot stays hidden until its removal ends`() {
+        val removing = reduce(SpotsResult.RemoveStarted(nordstrand.id), from = loaded)
+        // A refresh that was already running writes the spot once more.
+        val refreshed = reduce(data(nordstrand, saltLagoon), from = removing)
+        val removed = reduce(SpotsResult.RemoveFinished(nordstrand.id, cache(saltLagoon)), from = refreshed)
 
-        assertEquals(nordstrand.drive, failed.spot("Nordstrand Bay").drive)
-        assertFalse(failed.spot("Nordstrand Bay").saving)
-        assertTrue(failed.inputs.saving.isEmpty())
-    }
-
-    @Test
-    fun `a removed spot drops its change and stays hidden until its removal ends`() {
-        val id = nordstrand.id
-        val removing = reduce(SpotsResult.Edited(id, driveMinutes = 135), SpotsResult.RemoveStarted(id), from = loaded)
-        // The save that was running ends first and writes the spot once more.
-        val saveEnded = reduce(SpotsResult.SaveFinished(id, cache(nordstrand.copy(drive = 135.minutes), saltLagoon)), from = removing)
-        val removed = reduce(SpotsResult.RemoveFinished(id, cache(saltLagoon)), from = saveEnded)
-
-        assertTrue(removing.inputs.edits.isEmpty())
-        assertEquals(listOf("Salt Lagoon"), (saveEnded.content as Content.Ready).spots.map { it.name })
+        assertEquals(listOf("Salt Lagoon"), (refreshed.content as Content.Ready).spots.map { it.name })
         assertEquals(listOf("Salt Lagoon"), (removed.content as Content.Ready).spots.map { it.name })
         assertTrue(removed.inputs.removing.isEmpty())
-        assertTrue(removed.inputs.saving.isEmpty())
     }
 
     @Test

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -18,13 +19,18 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
+import io.github.esseckers.pursuitofwind.core.link.PlaceReading
+import io.github.esseckers.pursuitofwind.core.link.readPlace
 import io.github.esseckers.pursuitofwind.core.platform.LinkLauncher
+import io.github.esseckers.pursuitofwind.core.platform.ShareLauncher
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.alex
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
 import io.github.esseckers.pursuitofwind.testing.RecordingLinkLauncher
+import io.github.esseckers.pursuitofwind.testing.RecordingShareLauncher
 import io.github.esseckers.pursuitofwind.testing.addSpot
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.testGraph
@@ -39,6 +45,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * The links the app hands to other apps, with the app's real screens on the real data layer. "Route": a press on a GO day
@@ -67,6 +74,7 @@ class RouteNavigationTest {
         }
     private val systemLocale = Locale.getDefault()
     private val launcher = graph.koin.get<LinkLauncher>() as RecordingLinkLauncher
+    private val sharing = graph.koin.get<ShareLauncher>() as RecordingShareLauncher
 
     @BeforeTest
     fun english() {
@@ -126,6 +134,38 @@ class RouteNavigationTest {
 
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasText("No app could open the route")).fetchSemanticsNodes().isNotEmpty() }
             assertEquals(listOf(NORDSTRAND_ROUTE, NORDSTRAND_ROUTE), launcher.opened)
+        }
+
+    @Test
+    fun `Share sends the session from Today, and the spot from its forecast and from the Spots tab`() =
+        runComposeUiTest {
+            showApp()
+            val share = "today.share.$SATURDAY"
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(share)).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("today.days").performScrollToNode(hasTestTag(share))
+            onNodeWithTag(share).performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { sharing.shared.size == 1 }
+            // The card did not open the forecast.
+            onNodeWithTag("today.header").assertIsDisplayed()
+
+            onNodeWithTag("today.day.$SATURDAY").performSemanticsAction(SemanticsActions.OnClick)
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.share")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("spot.share").performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { sharing.shared.size == 2 }
+
+            onNodeWithContentDescription("Back").performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("tab.spots")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("tab.spots").performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("myspots.share.spt_0001")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("myspots.share.spt_0001").performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { sharing.shared.size == 3 }
+
+            val (session, forecast, card) = sharing.shared
+            assertTrue(session.startsWith("Up for a session? Nordstrand Bay, "), session)
+            assertEquals("Nordstrand Bay", forecast.lines().first())
+            assertEquals(forecast, card)
+            val place = PlaceReading.Found(GeoPoint(54.4936, 8.8131))
+            assertEquals(listOf<PlaceReading>(place, place, place), sharing.shared.map(::readPlace))
         }
 
     @Test

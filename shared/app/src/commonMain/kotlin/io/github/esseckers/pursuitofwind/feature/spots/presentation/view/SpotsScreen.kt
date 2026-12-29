@@ -24,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -61,9 +60,8 @@ import io.github.esseckers.pursuitofwind.core.resources.banner_spots_offline
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_empty_body
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_empty_title
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_error_title
-import io.github.esseckers.pursuitofwind.core.resources.my_spots_intro
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_loading
-import io.github.esseckers.pursuitofwind.core.resources.tab_spots
+import io.github.esseckers.pursuitofwind.core.resources.my_spots_title
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.MySpotUi
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsIntent
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState
@@ -72,9 +70,9 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The Spots tab: the rider's spots, each changed in place and saved at once, and "Add a spot". Stateless; `SpotsRoute`
- * connects it to its ViewModel and shows [snackbarHostState]'s messages (removed, with undo; a change that could not be
- * saved). Pull to refresh, or the button by the title; screen readers get a "Refresh" action on the title too.
+ * The Spots tab: the rider's spots and "Add a spot". Stateless; `SpotsRoute`
+ * connects it to its ViewModel and shows [snackbarHostState]'s messages (removed, with undo; a removal that could not
+ * be saved). Pull to refresh, or the button by the title; screen readers get a "Refresh" action on the title too.
  */
 @Composable
 internal fun SpotsScreen(
@@ -145,7 +143,7 @@ private fun SpotsTopBar(
 ) {
     Row(verticalAlignment = Alignment.Bottom) {
         TabTitle(
-            title = stringResource(Res.string.tab_spots),
+            title = stringResource(Res.string.my_spots_title),
             modifier = Modifier.weight(1f).semantics { customActions = refreshAction },
         )
         BarIconButton(
@@ -181,13 +179,6 @@ private fun SpotList(
         contentPadding = PaddingValues(start = Spacing.m, end = Spacing.m, top = Spacing.s, bottom = Sizes.fabClearance),
         verticalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
-        item(key = "intro") {
-            Text(
-                text = stringResource(Res.string.my_spots_intro),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         notice?.let {
             item(key = "notice") {
                 RefreshNoticeBanner(
@@ -200,13 +191,7 @@ private fun SpotList(
             }
         }
         items(spots, key = { it.id.value }) { spot ->
-            SpotCard(
-                spot = spot,
-                onDrive = { step -> onIntent(SpotsIntent.ChangeDrive(spot.id, step)) },
-                onOpen = { onIntent(SpotsIntent.OpenSpot(spot.id)) },
-                onRemove = { onIntent(SpotsIntent.Remove(spot.id)) },
-                onChangeOnMap = { onIntent(SpotsIntent.ChangeOnMap(spot.id)) },
-            )
+            SpotCard(spot = spot, onIntent = onIntent)
         }
     }
 }

@@ -1,7 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.view
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -32,6 +32,8 @@ import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.action_route
 import io.github.esseckers.pursuitofwind.core.resources.action_route_description
+import io.github.esseckers.pursuitofwind.core.resources.action_share
+import io.github.esseckers.pursuitofwind.core.resources.action_share_description
 import io.github.esseckers.pursuitofwind.core.resources.decimal_separator
 import io.github.esseckers.pursuitofwind.core.resources.details_temperature
 import io.github.esseckers.pursuitofwind.core.resources.details_wind
@@ -94,33 +96,55 @@ internal fun HourDetailsLine(
 }
 
 /**
- * "Route" to the spot, floating at the bottom centre over the content, clear of the navigation bar and the cutouts. The
- * screen measures it, through [modifier], to leave the content's end clear of it.
+ * What the rider does with the spot at [location] once they have seen its forecast: the way there, and telling a friend.
+ * Two big buttons along the bottom; at large font sizes on a narrow phone they stand one above the other.
  */
 @Composable
-internal fun RouteButton(
-    destination: GeoPoint,
+internal fun SpotActions(
     spotName: String,
+    location: GeoPoint,
     onRoute: (GeoPoint) -> Unit,
+    onShare: (String, GeoPoint) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val description = stringResource(Res.string.action_route_description, spotName)
-    Box(
+    FlowRow(
         modifier =
             modifier
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                 .padding(Spacing.m)
                 .fillMaxWidth(),
-        contentAlignment = Alignment.Center,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
-        ExtendedFloatingActionButton(
-            onClick = { onRoute(destination) },
-            modifier = Modifier.semantics { contentDescription = description }.testTag("spot.route"),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
-                Icon(imageVector = AppIcons.Route, contentDescription = null, modifier = Modifier.size(Sizes.icon))
-                Text(text = stringResource(Res.string.action_route), style = MaterialTheme.typography.labelLarge)
-            }
+        FloatingAction(
+            icon = AppIcons.Route,
+            text = stringResource(Res.string.action_route),
+            description = stringResource(Res.string.action_route_description, spotName),
+            onClick = { onRoute(location) },
+            modifier = Modifier.testTag("spot.route"),
+        )
+        FloatingAction(
+            icon = AppIcons.Share,
+            text = stringResource(Res.string.action_share),
+            description = stringResource(Res.string.action_share_description, spotName),
+            onClick = { onShare(spotName, location) },
+            modifier = Modifier.testTag("spot.share"),
+        )
+    }
+}
+
+@Composable
+private fun FloatingAction(
+    icon: ImageVector,
+    text: String,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ExtendedFloatingActionButton(onClick = onClick, modifier = modifier.semantics { contentDescription = description }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(Sizes.icon))
+            Text(text = text, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

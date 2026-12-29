@@ -11,6 +11,9 @@ import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.Plac
 
 /** What happened on the map of spots, for [SpotMapReducer]. */
 internal sealed interface SpotMapResult {
+    /** Something about the spot being placed or changed. */
+    sealed interface Form : SpotMapResult
+
     data class DataChanged(
         val snapshot: SpotMapSnapshotEntity,
     ) : SpotMapResult
@@ -36,7 +39,7 @@ internal sealed interface SpotMapResult {
     }
 
     /** The rider says where the spot is. */
-    sealed interface Placing : SpotMapResult {
+    sealed interface Placing : Form {
         data class SourceChosen(
             val source: PlaceSource,
         ) : Placing
@@ -58,7 +61,7 @@ internal sealed interface SpotMapResult {
     }
 
     /** The rider says where the water is, and whether the spot is new after all. */
-    sealed interface Shoring : SpotMapResult {
+    sealed interface Shoring : Form {
         data class Tapped(
             val point: GeoPoint,
         ) : Shoring
@@ -71,7 +74,7 @@ internal sealed interface SpotMapResult {
     }
 
     /** The rider fills in the rest. These change while a save runs, too. */
-    sealed interface Describing : SpotMapResult {
+    sealed interface Describing : Form {
         data class Renamed(
             val name: String,
         ) : Describing
@@ -82,7 +85,7 @@ internal sealed interface SpotMapResult {
     }
 
     /** The rider goes between the steps. */
-    sealed interface Stepping : SpotMapResult {
+    sealed interface Stepping : Form {
         data object Forward : Stepping
 
         data object Back : Stepping
@@ -100,7 +103,7 @@ internal sealed interface SpotMapResult {
     }
 
     /** A save: started, or failed. Success closes the map. */
-    sealed interface Saving : SpotMapResult {
+    sealed interface Saving : Form {
         data object Started : Saving
 
         data class Failed(

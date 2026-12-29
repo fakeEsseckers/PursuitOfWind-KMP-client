@@ -82,8 +82,9 @@ import kotlin.time.Duration.Companion.hours
  * connects it to its ViewModel; [map] draws the preview of the spot and [onOpenMap] opens the app's map on it. The top bar
  * has a back button, so the system's back gesture is not the only way. The forecast refreshes when the screen appears
  * with an old one and when the rider pulls down; screen readers get a "Refresh" action on the title instead. "Route"
- * floats at the bottom centre, over the content, which ends clear of it; [onRoute] opens the way to the spot's place in a
- * maps app; [snackbarHostState] says when no app could. [onOpenForecastSource] opens the site of the forecast's source,
+ * and "Share" float at the bottom centre, over the content, which ends clear of them; [onRoute] opens the way to the
+ * spot's place in a maps app, and [snackbarHostState] says when no app could; [onShare] sends the spot, by its name and
+ * place, to a friend. [onOpenForecastSource] opens the site of the forecast's source,
  * from the credit under the disclaimer.
  */
 @Composable
@@ -94,6 +95,7 @@ internal fun SpotDetailScreen(
     onBack: () -> Unit,
     onOpenMap: () -> Unit,
     onRoute: (GeoPoint) -> Unit,
+    onShare: (String, GeoPoint) -> Unit,
     onOpenForecastSource: () -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
@@ -138,10 +140,11 @@ internal fun SpotDetailScreen(
             }
             NavigationBarScrim(modifier = Modifier.align(Alignment.BottomCenter))
             route?.let {
-                RouteButton(
-                    destination = it,
+                SpotActions(
                     spotName = state.header?.name.orEmpty(),
+                    location = it,
                     onRoute = onRoute,
+                    onShare = onShare,
                     modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { size -> routeHeight = size.height },
                 )
             }

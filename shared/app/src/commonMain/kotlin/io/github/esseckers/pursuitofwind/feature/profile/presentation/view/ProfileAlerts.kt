@@ -50,8 +50,8 @@ internal fun AlertsChoice(
             checked = alerts.on,
             onChange = onSet,
             modifier = Modifier.testTag("profile.alerts"),
+            hint = stringResource(Res.string.profile_alerts_hint),
         )
-        Hint(text = stringResource(Res.string.profile_alerts_hint))
         if (alerts.blocked) {
             Text(
                 text = stringResource(Res.string.profile_alerts_blocked),
@@ -69,8 +69,8 @@ internal fun AlertsChoice(
 }
 
 /**
- * A row that is one switch: the label is its name for screen readers and the whole width is the target. The row handles
- * the tap; the [Switch] only shows the state.
+ * A row that is one switch: [label], with what it means in [hint] under it, is its name for screen readers, and the whole
+ * width is the target. The row handles the tap; the [Switch] only shows the state.
  */
 @Composable
 internal fun SwitchRow(
@@ -78,6 +78,7 @@ internal fun SwitchRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    hint: String? = null,
 ) {
     Row(
         modifier =
@@ -89,7 +90,10 @@ internal fun SwitchRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = label, style = MaterialTheme.typography.bodyLarge)
+            hint?.let { Hint(text = it) }
+        }
         Switch(checked = checked, onCheckedChange = null)
     }
 }

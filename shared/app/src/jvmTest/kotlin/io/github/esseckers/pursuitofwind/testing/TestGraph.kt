@@ -27,13 +27,13 @@ import org.koin.dsl.module
 /**
  * The app's own Koin graph for [Environment.Fake] at [clock], with [STEADY_BREEZE] at every spot of the fake backend: the real
  * data layer (HTTP to the in-app server, in-memory Room, DataStore), so screen tests need no fake repositories. The
- * platform's share sheet is a [RecordingShareLauncher], its clipboard a [ScriptedClipboard], its locale a [RecordingAppLocale], its map a [ScriptedSpotMap],
- * its notifications a [RecordingLocalNotifier] behind a
- * [RecordingNotificationPermission], its location permission a [ScriptedPermission] (not allowed, and
- * refused when asked), its periodic check a [RecordingBackgroundRefreshScheduler], and the rider is in
- * Berlin, like the fixtures, whatever the machine's zone.
+ * platform's share sheet is a [RecordingShareLauncher], its clipboard a [ScriptedClipboard], its locale a
+ * [RecordingAppLocale], its map a [ScriptedSpotMap], its notifications a [RecordingLocalNotifier] behind a
+ * [RecordingNotificationPermission], its location permission a [ScriptedPermission] (not allowed, and refused when
+ * asked), its periodic check a [RecordingBackgroundRefreshScheduler], and the rider is in Berlin, like the fixtures,
+ * whatever the machine's zone.
  * [overrides] replace definitions of the graph, such as the HTTP engine with [HeldRequests.engine]. [features] is what the app ships
- * with; the tests about a part that is switched off there (deleting the account) turn it on.
+ * with; a test about a part of it can switch that part.
  */
 internal fun testGraph(
     clock: ControllableClock,

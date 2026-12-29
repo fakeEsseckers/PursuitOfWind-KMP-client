@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -33,6 +34,8 @@ import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.action_route
 import io.github.esseckers.pursuitofwind.core.resources.action_route_description
+import io.github.esseckers.pursuitofwind.core.resources.action_share
+import io.github.esseckers.pursuitofwind.core.resources.action_share_description
 import io.github.esseckers.pursuitofwind.core.resources.confidence_low_hint
 import io.github.esseckers.pursuitofwind.core.resources.confidence_unknown_hint
 import io.github.esseckers.pursuitofwind.core.resources.decimal_separator
@@ -68,6 +71,7 @@ internal fun DayCard(
     onOpenSpot: (SpotId) -> Unit,
     modifier: Modifier = Modifier,
     onOpenRoute: (GeoPoint) -> Unit = {},
+    onShare: (DayUi.Go) -> Unit = {},
 ) {
     val cardModifier =
         modifier
@@ -75,7 +79,7 @@ internal fun DayCard(
             .semantics(mergeDescendants = true) { heading() }
             .testTag("today.day.${day.date}")
     when (day) {
-        is DayUi.Go -> GoCard(day, onOpenSpot, onOpenRoute, cardModifier)
+        is DayUi.Go -> GoCard(day, onOpenSpot, onOpenRoute, onShare, cardModifier)
         is DayUi.NoGo -> NoGoCard(day, onOpenSpot, cardModifier)
     }
 }
@@ -85,6 +89,7 @@ private fun GoCard(
     day: DayUi.Go,
     onOpenSpot: (SpotId) -> Unit,
     onOpenRoute: (GeoPoint) -> Unit,
+    onShare: (DayUi.Go) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     VerdictCard(
@@ -130,29 +135,54 @@ private fun GoCard(
                 modifier = Modifier.testTag("today.divider.${day.date}"),
             )
         }
-        // Last on the card: one press from the answer to the way there.
-        RouteButton(day, onOpenRoute)
+        GoCardButtons(day, onOpenRoute, onShare)
     }
 }
 
-/** "Route": the way to the spot in a maps app. Its own press, so the card does not open the forecast. */
+/**
+ * Last on the card: one press from the answer to the way there, or to a friend. Each is its own press, so the card does
+ * not open the forecast.
+ */
 @Composable
-private fun RouteButton(
+private fun GoCardButtons(
     day: DayUi.Go,
     onOpenRoute: (GeoPoint) -> Unit,
+    onShare: (DayUi.Go) -> Unit,
 ) {
-    val description = stringResource(Res.string.action_route_description, day.spotName)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        CardButton(
+            icon = AppIcons.Route,
+            text = stringResource(Res.string.action_route),
+            description = stringResource(Res.string.action_route_description, day.spotName),
+            onClick = { onOpenRoute(day.location) },
+            modifier = Modifier.testTag("today.route.${day.date}"),
+        )
+        CardButton(
+            icon = AppIcons.Share,
+            text = stringResource(Res.string.action_share),
+            description = stringResource(Res.string.action_share_description, day.spotName),
+            onClick = { onShare(day) },
+            modifier = Modifier.testTag("today.share.${day.date}"),
+        )
+    }
+}
+
+/** A button on a card that shows [text] and reads [description], which names the spot. */
+@Composable
+private fun CardButton(
+    icon: ImageVector,
+    text: String,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     FilledTonalButton(
-        onClick = { onOpenRoute(day.location) },
-        modifier =
-            Modifier
-                .heightIn(min = Sizes.touchTarget)
-                .semantics { contentDescription = description }
-                .testTag("today.route.${day.date}"),
+        onClick = onClick,
+        modifier = modifier.heightIn(min = Sizes.touchTarget).semantics { contentDescription = description },
     ) {
-        Icon(imageVector = AppIcons.Route, contentDescription = null, modifier = Modifier.size(Sizes.icon))
+        Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(Sizes.icon))
         Spacer(Modifier.width(Spacing.s))
-        Text(text = stringResource(Res.string.action_route), style = MaterialTheme.typography.labelLarge)
+        Text(text = text, style = MaterialTheme.typography.labelLarge)
     }
 }
 

@@ -4,7 +4,6 @@ import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshStatus
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.error_network
-import io.github.esseckers.pursuitofwind.core.ui.SPOT_DRIVE_STEPS
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.Spot
@@ -39,7 +38,7 @@ class SpotsStateMapperTest {
 
         assertEquals(listOf("Lake Weiss", "Nordstrand Bay", "Salt Lagoon"), spots.map { it.name })
         assertEquals(listOf(45.minutes, 2.hours, 160.minutes), spots.map { it.drive })
-        assertTrue(spots.none { it.saving })
+        assertTrue(spots.none { it.restoring })
     }
 
     @Test
@@ -65,25 +64,20 @@ class SpotsStateMapperTest {
     }
 
     @Test
-    fun `an edit shows on top of the cache as saving and a removed spot is hidden`() {
-        val edited = inputs(nordstrand, saltLagoon).copy(edits = mapOf(saltLagoon.id to 90))
+    fun `a spot being removed is hidden`() {
         val removing = inputs(nordstrand, saltLagoon).copy(removing = setOf(nordstrand.id))
 
-        val salt = edited.spots().single { it.name == "Salt Lagoon" }
-        assertEquals(90.minutes, salt.drive)
-        assertTrue(salt.saving)
         assertEquals(listOf("Salt Lagoon"), removing.spots().map { it.name })
     }
 
     @Test
-    fun `a spot coming back after undo shows at once in its place as it was and cannot change until it is added`() {
+    fun `a spot coming back after undo shows at once in its place as it was`() {
         val spots = inputs(lakeWeiss, saltLagoon).copy(restoring = mapOf(nordstrand.id to nordstrand)).spots()
 
         assertEquals(listOf("Lake Weiss", "Nordstrand Bay", "Salt Lagoon"), spots.map { it.name })
         val returning = spots.single { it.id == nordstrand.id }
         assertTrue(returning.restoring)
         assertEquals(2.hours, returning.drive)
-        assertFalse(returning.canShorten || returning.canLengthen)
         assertTrue(spots.filter { it.id != nordstrand.id }.none { it.restoring })
     }
 
@@ -99,26 +93,6 @@ class SpotsStateMapperTest {
     @Test
     fun `the last spot removed leaves the empty state at once`() {
         assertEquals(Content.Empty, SpotsStateMapper.map(inputs(nordstrand).copy(removing = setOf(nordstrand.id))).content)
-    }
-
-    @Test
-    fun `the plus button stops at a day trip and minus at zero but a longer drive can still step down`() {
-        val bounds =
-            inputs(nordstrand, saltLagoon, lakeWeiss)
-                .copy(
-                    edits =
-                        mapOf(
-                            nordstrand.id to 0,
-                            saltLagoon.id to SPOT_DRIVE_STEPS.max,
-                            lakeWeiss.id to 900,
-                        ),
-                ).spots()
-                .associateBy { it.name }
-
-        assertFalse(bounds.getValue("Nordstrand Bay").canShorten)
-        assertFalse(bounds.getValue("Salt Lagoon").canLengthen)
-        assertTrue(bounds.getValue("Lake Weiss").canShorten)
-        assertFalse(bounds.getValue("Lake Weiss").canLengthen)
     }
 
     @Test

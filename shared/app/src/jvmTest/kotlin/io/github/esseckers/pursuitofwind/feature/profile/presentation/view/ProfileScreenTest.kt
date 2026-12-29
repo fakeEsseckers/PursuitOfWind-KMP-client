@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.profile.presentation.view
 
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.ui.Step
+import io.github.esseckers.pursuitofwind.core.ui.formatKiteSize
 import io.github.esseckers.pursuitofwind.data.model.AppLanguage
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
 import io.github.esseckers.pursuitofwind.engine.model.SkillLevel
@@ -102,7 +105,7 @@ class ProfileScreenTest {
     private fun edits(): List<ProfileEdit> = intents.filterIsInstance<ProfileIntent.Edit>().map { it.edit }
 
     @Test
-    fun `onboarding asks about the rider and every choice and continue reach the view model`() =
+    fun `onboarding asks for the weight, the level and the kites, and each answer and continue reach the view model`() =
         runComposeUiTest {
             show(ProfilePreviewData.empty, mode = ProfileMode.SET_UP)
 
@@ -110,7 +113,6 @@ class ProfileScreenTest {
             onNodeWithTag("profile.weight").performTextInput("62,5")
             onNodeWithTag("profile.level.ADVANCED").performScrollTo().performClick()
             onNodeWithTag("profile.kite.9").performScrollTo().performClick()
-            onNodeWithTag("profile.unit.METERS_PER_SECOND").performScrollTo().performClick()
             onNodeWithTag("profile.save").assert(hasText("Continue")).performClick()
             onNodeWithContentDescription("Back").performClick()
 
@@ -119,12 +121,34 @@ class ProfileScreenTest {
                     ProfileEdit.Weight("62,5"),
                     ProfileEdit.Level(SkillLevel.ADVANCED),
                     ProfileEdit.Kite(9.0, owned = true),
-                    ProfileEdit.Units(WindUnit.METERS_PER_SECOND),
                 ),
                 edits(),
             )
             assertEquals(ProfileIntent.Save, intents.last())
             assertEquals(1, backs)
+        }
+
+    @Test
+    fun `onboarding leaves the rest to the profile and says where it is`() =
+        runComposeUiTest {
+            show(ProfilePreviewData.empty, mode = ProfileMode.SET_UP)
+
+            onNodeWithText(
+                "Riding hours, wind units and notifications can be changed any time in Profile.",
+            ).performScrollTo().assertIsDisplayed()
+            for (later in listOf("unit.KNOTS", "language.SYSTEM", "alerts", "more")) onNodeWithTag("profile.$later").assertDoesNotExist()
+        }
+
+    @Test
+    fun `the tab has them all, and a unit picked there reaches the view model`() =
+        runComposeUiTest {
+            show(ProfilePreviewData.saved)
+
+            for (setting in listOf("language.SYSTEM", "alerts", "more")) onNodeWithTag("profile.$setting").assertExists()
+            onNodeWithText("can be changed any time in Profile", substring = true).assertDoesNotExist()
+            onNodeWithTag("profile.unit.METERS_PER_SECOND").performScrollTo().performClick()
+
+            assertEquals(listOf<ProfileEdit>(ProfileEdit.Units(WindUnit.METERS_PER_SECOND)), edits())
         }
 
     @Test
@@ -142,7 +166,7 @@ class ProfileScreenTest {
     @Test
     fun `errors show under their fields and hidden settings open to show theirs`() =
         runComposeUiTest {
-            show(ProfilePreviewData.invalid, mode = ProfileMode.SET_UP)
+            show(ProfilePreviewData.invalid)
 
             onNodeWithText("Between 30 and 200 kg").assertExists()
             onNodeWithText("Must be above your lowest wind").performScrollTo().assertIsDisplayed()
@@ -154,7 +178,7 @@ class ProfileScreenTest {
     fun `more settings stay open once their error is fixed`() =
         runComposeUiTest {
             var state by mutableStateOf(ProfilePreviewData.invalid)
-            setContent { PursuitOfWindTheme(darkTheme = false) { ProfileScreen(state = state, mode = ProfileMode.SET_UP, onIntent = {}) } }
+            setContent { PursuitOfWindTheme(darkTheme = false) { ProfileScreen(state = state, mode = ProfileMode.TAB, onIntent = {}) } }
 
             onNodeWithTag("profile.maxWind").performScrollTo().assertIsDisplayed()
             state = state.copy(errors = emptyMap())
@@ -177,7 +201,7 @@ class ProfileScreenTest {
     @Test
     fun `the button is in reach wherever the form is scrolled to and no field is ever behind it`() =
         runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
-            show(ProfilePreviewData.invalid, mode = ProfileMode.SET_UP)
+            show(ProfilePreviewData.invalid)
 
             // At the top of a form longer than the screen, with nothing scrolled.
             val atTop = onNodeWithTag("profile.save").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
@@ -333,22 +357,23 @@ class ProfileScreenTest {
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
                 .assertIsOff()
                 .performClick()
-            onNodeWithTag("profile.kite.9").assertIsDisplayed()
-            onNodeWithTag("profile.rental.hint").assertDoesNotExist()
+            onNodeWithTag("profile.rental").assert(hasText("Counts every common size, from 5 to 17 m², as available"))
+            onNodeWithTag("profile.kite.9").assertIsEnabled()
 
             assertEquals(listOf<ProfileIntent>(ProfileIntent.SetRentalKites(on = true)), intents)
         }
 
     @Test
-    fun `while rental kites are on the chips give way to one line and a tap turns it off`() =
+    fun `while rental kites are on the rider's own stay on the chips, which cannot be pressed, and a tap turns it off`() =
         runComposeUiTest {
             show(ProfilePreviewData.rental)
 
             onNodeWithTag("profile.rental").performScrollTo().assertIsOn()
-            onNodeWithTag("profile.rental.hint")
-                .performScrollTo()
-                .assert(hasText("The common sizes from 5 to 17 m² all count as available", substring = true))
-            onNodeWithTag("profile.kite.9").assertDoesNotExist()
+            for (kite in ProfilePreviewData.rental.kites) {
+                val chip = onNodeWithTag("profile.kite.${formatKiteSize(kite.sizeM2)}").assertIsNotEnabled()
+                if (kite.owned) chip.assertIsSelected() else chip.assertIsNotSelected()
+            }
+            assertTrue(ProfilePreviewData.rental.kites.any { it.owned })
             onNodeWithTag("profile.rental").performClick()
 
             assertEquals(listOf<ProfileIntent>(ProfileIntent.SetRentalKites(on = false)), intents)
@@ -360,10 +385,10 @@ class ProfileScreenTest {
             Locale.setDefault(Locale.forLanguageTag("ru"))
             show(ProfilePreviewData.rental)
 
-            onNodeWithTag("profile.rental").performScrollTo().assert(hasText("Беру в аренду"))
-            onNodeWithTag("profile.rental.hint")
+            onNodeWithTag("profile.rental")
                 .performScrollTo()
-                .assert(hasText("Считаем, что есть все ходовые размеры от 5 до 17 м²", substring = true))
+                .assert(hasText("Беру в аренду"))
+                .assert(hasText("Считаем, что есть все ходовые размеры, от 5 до 17 м²"))
         }
 
     @Test
@@ -463,7 +488,7 @@ class ProfileScreenTest {
     @Test
     fun `no text is cut off at twice the font size on a phone`() =
         runSkikoComposeUiTest(size = PHONE_SIZE, density = PHONE_DENSITY) {
-            show(ProfilePreviewData.invalid, mode = ProfileMode.SET_UP, fontScale = 2f)
+            show(ProfilePreviewData.invalid, fontScale = 2f)
 
             val fit = checkTexts()
 

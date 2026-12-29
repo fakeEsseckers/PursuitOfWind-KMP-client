@@ -44,7 +44,7 @@ internal fun BoxScope.CenterPin(
 
 /** A drop upside down with its tip in the middle of the bottom edge, and a shadow under the tip. */
 private fun DrawScope.drawPin(color: Color) {
-    val shadow = Size(size.width / 2, size.width / 6)
+    val shadow = Size(size.width / 2, size.width * SHADOW_HEIGHT)
     drawOval(Color.Black.copy(alpha = SHADOW_ALPHA), Offset(center.x - shadow.width / 2, size.height - shadow.height / 2), shadow)
     val radius = size.width / 2
     val drop =
@@ -64,6 +64,9 @@ private val PIN_WIDTH = 32.dp
 private val PIN_HEIGHT = 44.dp
 private val OUTLINE = 2.dp
 private const val SHADOW_ALPHA = 0.3f
+
+/** In widths of the pin. */
+private const val SHADOW_HEIGHT = 0.17f
 
 /** How wide the drop is just above its tip, and how wide the hole in its head, in radii of the head. */
 private const val TIP_SPREAD = 0.35f
