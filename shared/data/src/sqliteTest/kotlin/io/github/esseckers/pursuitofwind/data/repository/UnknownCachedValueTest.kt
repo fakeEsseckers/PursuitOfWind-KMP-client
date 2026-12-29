@@ -82,7 +82,7 @@ class UnknownCachedValueTest {
         }
 
     @Test
-    fun `a profile cached with a name, as earlier versions kept it, reads as the rest of it`() =
+    fun `a profile cached with the name that earlier versions kept still reads`() =
         runTest {
             world {
                 val alex = device()
