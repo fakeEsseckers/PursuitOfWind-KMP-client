@@ -19,12 +19,12 @@ import kotlin.time.Duration.Companion.hours
 class WindowAlertsRepositoryTest {
     private val saturday =
         NotifiedWindow(
-            spotId = SpotId("salt-lagoon"),
+            spotId = SpotId("spt_0001"),
             date = LocalDate(2026, 7, 18),
             start = THURSDAY_MORNING + 2.days + 5.hours,
             end = THURSDAY_MORNING + 2.days + 9.hours,
         )
-    private val sunday = saturday.copy(spotId = SpotId("nordstrand-bay"), date = LocalDate(2026, 7, 19), start = saturday.start + 1.days)
+    private val sunday = saturday.copy(spotId = SpotId("spt_0002"), date = LocalDate(2026, 7, 19), start = saturday.start + 1.days)
 
     @Test
     fun `alerts are off until the rider turns them on and the choice stays with the device`() =

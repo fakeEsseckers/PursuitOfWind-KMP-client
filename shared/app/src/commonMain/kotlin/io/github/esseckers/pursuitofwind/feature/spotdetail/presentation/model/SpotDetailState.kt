@@ -15,7 +15,6 @@ import kotlin.time.Duration
  * @property updatedAgo age of the forecast behind the chart; null while no chart is shown.
  * @property notice why the chart may not be current, shown above it.
  * @property baseMapFailed the map preview's base map did not load: a placeholder takes its place.
- * @property add the "Add to mine" button of a spot the rider does not follow; null when there is no such button.
  * @property route the spot's place, where the "Route" button leads; null while the spot or the rider's profile is missing.
  * @property inputs what the reducer computes the rest from. The view does not read it.
  * @property evaluation the engine's answer for the chart on screen, kept so that choosing an hour only works out that
@@ -30,7 +29,6 @@ internal data class SpotDetailState(
     val notice: RefreshNotice? = null,
     val baseMapFailed: Boolean = false,
     val evaluation: SpotEvaluationEntity? = null,
-    val add: AddUi? = null,
     val route: GeoPoint? = null,
 ) {
     sealed interface Content {
@@ -64,17 +62,7 @@ internal data class SpotDetailState(
         /** The rider's profile is not in the cache. */
         PROFILE,
 
-        /** The spot is in neither the rider's spots nor the catalog. */
+        /** The spot is not one of the rider's. */
         SPOT,
     }
 }
-
-/**
- * The "Add to mine" button: [busy] while the spot is being added, and [error] when the last attempt failed. [drive] is the
- * drive the spot is judged with and saved with.
- */
-internal data class AddUi(
-    val busy: Boolean,
-    val error: StringResource?,
-    val drive: Duration,
-)

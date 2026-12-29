@@ -157,7 +157,7 @@ class DayDecisionTest {
     }
 
     @Test
-    fun `G4 every favorite spot beyond the maximum drive gives TOO_FAR`() {
+    fun `G4 every spot beyond the maximum drive gives TOO_FAR`() {
         val far = 200.minutes
         val hours = hoursFromPattern(at("2026-07-18T10:00:00"), "G G G G")
 

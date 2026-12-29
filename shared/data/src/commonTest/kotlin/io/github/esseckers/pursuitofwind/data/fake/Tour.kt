@@ -5,13 +5,11 @@ import io.github.esseckers.pursuitofwind.contract.ApiRoute
 import io.github.esseckers.pursuitofwind.contract.AuthTokensDto
 import io.github.esseckers.pursuitofwind.contract.CreateSpotRequestDto
 import io.github.esseckers.pursuitofwind.contract.GeoPointDto
-import io.github.esseckers.pursuitofwind.contract.MySpotUpdateDto
 import io.github.esseckers.pursuitofwind.contract.PlatformDto
 import io.github.esseckers.pursuitofwind.contract.RefreshTokensRequestDto
 import io.github.esseckers.pursuitofwind.contract.RiderProfileDto
 import io.github.esseckers.pursuitofwind.contract.SkillLevelDto
 import io.github.esseckers.pursuitofwind.contract.SpotDto
-import io.github.esseckers.pursuitofwind.contract.SpotPageDto
 import io.github.esseckers.pursuitofwind.contract.SpotUpdateDto
 import io.github.esseckers.pursuitofwind.contract.WindUnitDto
 import kotlin.test.assertEquals
@@ -33,7 +31,17 @@ val SANDBANK =
         name = "Sandbank North",
         location = GeoPointDto(54.6102, 8.3569),
         waterBearingDeg = 250.0,
+        driveMinutes = 60,
         timeZone = "Europe/Berlin",
+    )
+
+/** [SANDBANK] after a move: a little further south, with its water to the south-west and a longer drive. */
+val MOVED =
+    SpotUpdateDto(
+        name = "Sandbank South",
+        location = GeoPointDto(54.6015, 8.3548),
+        waterBearingDeg = 225.0,
+        driveMinutes = 75,
     )
 
 /**
@@ -42,7 +50,7 @@ val SANDBANK =
  */
 suspend fun FakeApiDriver.tourEveryRoute() = Tour(this).run()
 
-/** Alex and Mira sign in, save a profile, add and follow spots, and try everything they should not be able to do. */
+/** Alex and Mira sign in, save a profile, add spots, and try everything they should not be able to do. */
 private class Tour(
     private val driver: FakeApiDriver,
 ) {
@@ -53,7 +61,7 @@ private class Tour(
         signIn()
         profile()
         spots()
-        riderSpots()
+        foreignSpots()
         retries()
         tokens()
         deleteAccount()
@@ -75,37 +83,39 @@ private class Tour(
         expect(200) { call(ApiRoute.GET_PROFILE, token = alex) }
     }
 
+    /** Alex adds a spot, gets its forecast, moves it and deletes it. */
     private suspend fun spots() {
-        val firstPage = expect(200) { get(ApiRoute.LIST_SPOT_CATALOG, token = alex, query = mapOf("limit" to "2")) }
-        val cursor = requireNotNull(firstPage.decode(SpotPageDto.serializer()).nextCursor)
-        expect(200) { get(ApiRoute.LIST_SPOT_CATALOG, token = alex, query = mapOf("cursor" to cursor, "limit" to "2")) }
-        expect(422) { get(ApiRoute.LIST_SPOT_CATALOG, token = alex, query = mapOf("limit" to "0")) }
-
-        val follow = MySpotUpdateDto(driveMinutes = 120, favorite = true)
-        expect(404) { send(ApiRoute.PUT_MY_SPOT, "atlantis", token = alex, value = follow) }
-        expect(422) { send(ApiRoute.PUT_MY_SPOT, "salt-lagoon", token = alex, value = follow.copy(driveMinutes = 5000)) }
-        expect(200) { send(ApiRoute.PUT_MY_SPOT, "nordstrand-bay", token = alex, value = follow) }
-        expect(200) { call(ApiRoute.LIST_MY_SPOTS, token = alex) }
-        expect(204) { call(ApiRoute.DELETE_MY_SPOT, "nordstrand-bay", token = alex, idempotencyKey = FakeApiDriver.key(1)) }
-
-        expect(200) { get(ApiRoute.GET_SPOT_FORECAST, "nordstrand-bay", token = alex, query = mapOf("hours" to "24")) }
-        expect(422) { get(ApiRoute.GET_SPOT_FORECAST, "nordstrand-bay", token = alex, query = mapOf("hours" to "500")) }
-        expect(404) { call(ApiRoute.GET_SPOT_FORECAST, "atlantis", token = alex) }
-    }
-
-    /** Alex adds a spot, gets its forecast and moves it; Mira cannot change it. */
-    private suspend fun riderSpots() {
-        val added = expect(201) { send(ApiRoute.CREATE_SPOT, token = alex, value = SANDBANK) }.decode(SpotDto.serializer())
+        val added = add(alex)
         expect(422) { send(ApiRoute.CREATE_SPOT, token = alex, value = SANDBANK.copy(waterBearingDeg = 360.0)) }
+        expect(422) { send(ApiRoute.CREATE_SPOT, token = alex, value = SANDBANK.copy(driveMinutes = 5000)) }
         expect(422) { send(ApiRoute.CREATE_SPOT, token = alex, value = SANDBANK.copy(timeZone = "Mars/Olympus")) }
         expect(422) { send(ApiRoute.CREATE_SPOT, token = alex, value = SANDBANK.copy(timeZone = "+02:00")) }
+        expect(200) { call(ApiRoute.LIST_SPOTS, token = alex) }
+
         expect(200) { get(ApiRoute.GET_SPOT_FORECAST, added.id, token = alex, query = mapOf("hours" to "24")) }
-        val moved = SpotUpdateDto(added.name, GeoPointDto(54.6115, 8.3548), waterBearingDeg = 235.0)
-        expect(200) { send(ApiRoute.UPDATE_SPOT, added.id, token = alex, value = moved) }
-        expect(403) { send(ApiRoute.UPDATE_SPOT, added.id, token = mira, value = moved) }
-        expect(404) { send(ApiRoute.UPDATE_SPOT, "atlantis", token = alex, value = moved) }
-        expect(422) { send(ApiRoute.UPDATE_SPOT, added.id, token = alex, value = moved.copy(name = " ")) }
+        expect(422) { get(ApiRoute.GET_SPOT_FORECAST, added.id, token = alex, query = mapOf("hours" to "500")) }
+        expect(404) { call(ApiRoute.GET_SPOT_FORECAST, "atlantis", token = alex) }
+
+        expect(200) { send(ApiRoute.UPDATE_SPOT, added.id, token = alex, value = MOVED) }
+        expect(404) { send(ApiRoute.UPDATE_SPOT, "atlantis", token = alex, value = MOVED) }
+        expect(422) { send(ApiRoute.UPDATE_SPOT, added.id, token = alex, value = MOVED.copy(name = " ")) }
+        expect(422) { send(ApiRoute.UPDATE_SPOT, added.id, token = alex, value = MOVED.copy(driveMinutes = -1)) }
+
+        expect(204) { call(ApiRoute.DELETE_SPOT, added.id, token = alex, idempotencyKey = FakeApiDriver.key(1)) }
+        expect(404) { call(ApiRoute.DELETE_SPOT, added.id, token = alex) }
     }
+
+    /** Mira cannot see, change or delete a spot of Alex's: for her there is none. */
+    private suspend fun foreignSpots() {
+        val added = add(alex)
+        expect(200) { call(ApiRoute.LIST_SPOTS, token = mira) }
+        expect(404) { call(ApiRoute.GET_SPOT_FORECAST, added.id, token = mira) }
+        expect(404) { send(ApiRoute.UPDATE_SPOT, added.id, token = mira, value = MOVED) }
+        expect(404) { call(ApiRoute.DELETE_SPOT, added.id, token = mira) }
+    }
+
+    private suspend fun add(token: String): SpotDto =
+        expect(201) { send(ApiRoute.CREATE_SPOT, token = token, value = SANDBANK) }.decode(SpotDto.serializer())
 
     /** A retry with the same key is replayed; the same key with another body, or a key that is not a UUID, is refused. */
     private suspend fun retries() {

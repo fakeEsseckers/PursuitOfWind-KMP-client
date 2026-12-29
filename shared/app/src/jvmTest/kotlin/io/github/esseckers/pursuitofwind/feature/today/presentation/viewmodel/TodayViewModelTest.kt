@@ -15,7 +15,6 @@ import io.github.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
 import io.github.esseckers.pursuitofwind.data.fake.NetworkMode
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
-import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
 import io.github.esseckers.pursuitofwind.engine.model.Reason
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.today.BERLIN
@@ -32,15 +31,15 @@ import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayI
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState.Content
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState.Missing
+import io.github.esseckers.pursuitofwind.testing.addSpot
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.testGraph
+import io.github.esseckers.pursuitofwind.testing.useMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.value
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import org.koin.core.Koin
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -61,8 +60,9 @@ import kotlin.time.Duration.Companion.seconds
 class TodayViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val clock = ControllableClock(THURSDAY_8AM)
-    private val lazyKoin = lazy { testGraph(clock).koin }
-    private val koin: Koin by lazyKoin
+    private val lazyGraph = lazy { testGraph(clock) }
+    private val graph by lazyGraph
+    private val koin: Koin get() = graph.koin
     private val server get() = koin.get<FakePursuitOfWindServer>()
 
     /** Owns the view models, so each test can clear its own before the database closes. */
@@ -70,13 +70,13 @@ class TodayViewModelTest {
 
     @BeforeTest
     fun setMainDispatcher() {
-        Dispatchers.setMain(dispatcher)
+        useMainDispatcher(dispatcher)
     }
 
     @AfterTest
     fun tearDown() {
         viewModels.clear()
-        if (lazyKoin.isInitialized()) koin.close()
+        if (lazyGraph.isInitialized()) koin.close()
         releaseMainDispatcher()
     }
 
@@ -88,9 +88,13 @@ class TodayViewModelTest {
             TodayViewModel::class,
         ]
 
-    private suspend fun riderWithFavorite(favorite: Boolean = true) {
+    private suspend fun rider() {
         koin.get<ProfileRepository>().save(alex()).value()
-        koin.get<SpotRepository>().follow(SpotId("nordstrand-bay"), 2.hours, favorite).value()
+    }
+
+    private suspend fun riderWithSpot() {
+        rider()
+        graph.addSpot()
     }
 
     @Test
@@ -103,25 +107,25 @@ class TodayViewModelTest {
         }
 
     @Test
-    fun `a rider who has no favorite spot is asked to pick one`() =
+    fun `a rider who has no spot is asked to add one`() =
         runTest(dispatcher) {
-            riderWithFavorite(favorite = false)
+            rider()
 
             viewModel().state.test(timeout = TURBINE_TIMEOUT) {
-                assertEquals(Content.Empty(Missing.FAVORITE_SPOTS), awaitState { it.content !is Content.Loading }.content)
+                assertEquals(Content.Empty(Missing.SPOTS), awaitState { it.content !is Content.Loading }.content)
                 cancelAndIgnoreRemainingEvents()
             }
         }
 
     @Test
-    fun `a favorite chosen while Today is shown gets its forecast at once`() =
+    fun `a spot added while Today is shown gets its forecast at once`() =
         runTest(dispatcher) {
-            riderWithFavorite(favorite = false)
+            rider()
 
             viewModel().state.test(timeout = TURBINE_TIMEOUT) {
-                awaitState { it.content == Content.Empty(Missing.FAVORITE_SPOTS) && !it.isRefreshing }
-                // As the spot picker does, while this screen stays observed below it.
-                koin.get<SpotRepository>().follow(SpotId("nordstrand-bay"), 2.hours, favorite = true).value()
+                awaitState { it.content == Content.Empty(Missing.SPOTS) && !it.isRefreshing }
+                // As the map does, while this screen stays observed below it.
+                graph.addSpot()
 
                 assertEquals(3, awaitState { it.days().size == 3 }.days().size)
                 cancelAndIgnoreRemainingEvents()
@@ -133,7 +137,7 @@ class TodayViewModelTest {
         runTest(dispatcher) {
             val noKites = alex().let { it.copy(own = it.own.copy(quiverM2 = emptyList())) }
             koin.get<ProfileRepository>().save(noKites).value()
-            koin.get<SpotRepository>().follow(SpotId("nordstrand-bay"), 2.hours, favorite = true).value()
+            graph.addSpot()
 
             viewModel().state.test(timeout = TURBINE_TIMEOUT) {
                 val without = awaitState { it.days().size == 3 }.days().map { assertIs<DayUi.Go>(it) }
@@ -148,9 +152,9 @@ class TodayViewModelTest {
         }
 
     @Test
-    fun `a favorite spot with wind gives three GO days`() =
+    fun `a spot with wind gives three GO days`() =
         runTest(dispatcher) {
-            riderWithFavorite()
+            riderWithSpot()
 
             viewModel().state.test(timeout = TURBINE_TIMEOUT) {
                 val ready = awaitState { it.days().size == 3 && !it.isRefreshing }
@@ -186,7 +190,7 @@ class TodayViewModelTest {
     @Test
     fun `cached answers stay when a refresh fails and the screen says it is offline`() =
         runTest(dispatcher) {
-            riderWithFavorite()
+            riderWithSpot()
             val viewModel = viewModel()
 
             viewModel.state.test(timeout = TURBINE_TIMEOUT) {
@@ -204,7 +208,7 @@ class TodayViewModelTest {
     @Test
     fun `answers follow the clock while the screen is open`() =
         runTest(dispatcher) {
-            riderWithFavorite()
+            riderWithSpot()
 
             viewModel().state.test(timeout = TURBINE_TIMEOUT) {
                 awaitState { it.content is Content.Ready && !it.isRefreshing }
@@ -221,7 +225,7 @@ class TodayViewModelTest {
     @Test
     fun `coming back to the screen after half an hour refreshes it`() =
         runTest(dispatcher) {
-            riderWithFavorite()
+            riderWithSpot()
             val viewModel = viewModel()
             viewModel.state.test(timeout = TURBINE_TIMEOUT) {
                 awaitState { it.content is Content.Ready && !it.isRefreshing }
@@ -279,11 +283,11 @@ class TodayViewModelTest {
         runTest(dispatcher) {
             val viewModel = viewModel()
             viewModel.onIntent(TodayIntent.SetUpProfile)
-            viewModel.onIntent(TodayIntent.PickSpots)
+            viewModel.onIntent(TodayIntent.AddSpot)
 
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
                 assertEquals(TodayEffect.OpenProfile, awaitItem())
-                assertEquals(TodayEffect.PickSpots, awaitItem())
+                assertEquals(TodayEffect.AddSpot, awaitItem())
                 expectNoEvents()
             }
         }

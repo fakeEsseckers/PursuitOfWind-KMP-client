@@ -29,16 +29,7 @@ public object ApiLimits {
     /** `CreateSpotRequest` and `SpotUpdate`. */
     public object Spot {
         public const val NAME_MAX_LENGTH: Int = 40
-    }
-
-    /** `MySpot` and `MySpotUpdate`. */
-    public object MySpot {
         public const val DRIVE_MAX_MINUTES: Int = 1440
-    }
-
-    /** The `limit` query parameter of every paged list. */
-    public object Paging {
-        public const val LIMIT_MAX: Int = 100
     }
 
     /** The `hours` query parameter of a spot's forecast. */

@@ -5,10 +5,10 @@ import io.github.esseckers.pursuitofwind.contract.ApiHeaders
 import io.github.esseckers.pursuitofwind.contract.ApiRoute
 import io.github.esseckers.pursuitofwind.contract.AuthTokensDto
 import io.github.esseckers.pursuitofwind.contract.CreateSpotRequestDto
-import io.github.esseckers.pursuitofwind.contract.MySpotUpdateDto
 import io.github.esseckers.pursuitofwind.contract.PlatformDto
 import io.github.esseckers.pursuitofwind.contract.ProblemCode
-import io.github.esseckers.pursuitofwind.contract.SpotPageDto
+import io.github.esseckers.pursuitofwind.contract.SpotDto
+import io.github.esseckers.pursuitofwind.contract.SpotListDto
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,17 +18,14 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 class IdempotencyTest {
-    private val seeded = Seed.default().spots.size
-
     private suspend fun FakeApiDriver.createSpot(
         token: String,
         key: String?,
         request: CreateSpotRequestDto = SANDBANK,
     ): FakeExchange = send(ApiRoute.CREATE_SPOT, token = token, value = request, idempotencyKey = key)
 
-    /** How many spots riders have added, whoever they are. */
     private suspend fun FakeApiDriver.spotCount(token: String): Int =
-        call(ApiRoute.LIST_SPOT_CATALOG, token = token).decode(SpotPageDto.serializer()).items.size - seeded
+        call(ApiRoute.LIST_SPOTS, token = token).decode(SpotListDto.serializer()).items.size
 
     @Test
     fun `a retried request gets the stored response and changes nothing twice`() =
@@ -67,17 +64,17 @@ class IdempotencyTest {
             val alex = driver.signIn(1)
             val mira = driver.signIn(2)
             val key = FakeApiDriver.key(4)
-            val follow = MySpotUpdateDto(driveMinutes = 60, favorite = true)
-            driver.createSpot(alex, key)
+            val spot = driver.createSpot(alex, key).decode(SpotDto.serializer())
 
             val otherUser = driver.createSpot(mira, key)
-            val otherPath = driver.send(ApiRoute.PUT_MY_SPOT, "salt-lagoon", token = alex, value = follow, idempotencyKey = key)
-            val otherMethod = driver.call(ApiRoute.DELETE_MY_SPOT, "salt-lagoon", token = alex, idempotencyKey = key)
+            val otherPath = driver.send(ApiRoute.UPDATE_SPOT, spot.id, token = alex, value = MOVED, idempotencyKey = key)
+            val otherMethod = driver.call(ApiRoute.DELETE_SPOT, spot.id, token = alex, idempotencyKey = key)
 
             val answers = listOf(otherUser, otherPath, otherMethod)
             assertEquals(listOf(201, 200, 204), answers.map { it.status })
             assertEquals(emptyList(), answers.mapNotNull { it.headers[ApiHeaders.IDEMPOTENT_REPLAYED] })
-            assertEquals(2, driver.spotCount(alex))
+            assertEquals(0, driver.spotCount(alex))
+            assertEquals(1, driver.spotCount(mira))
         }
 
     @Test

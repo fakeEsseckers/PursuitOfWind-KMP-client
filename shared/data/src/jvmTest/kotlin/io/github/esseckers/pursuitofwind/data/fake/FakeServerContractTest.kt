@@ -52,7 +52,7 @@ class FakeServerContractTest {
     private suspend fun FakeApiDriver.recordFlakyFailure() {
         val token = signIn()
         server.networkMode = NetworkMode.FLAKY
-        val failed = (1..MAX_ATTEMPTS).any { call(ApiRoute.LIST_MY_SPOTS, token = token).status == SERVICE_UNAVAILABLE }
+        val failed = (1..MAX_ATTEMPTS).any { call(ApiRoute.LIST_SPOTS, token = token).status == SERVICE_UNAVAILABLE }
         server.networkMode = NetworkMode.NORMAL
         check(failed) { "FLAKY did not fail once in $MAX_ATTEMPTS requests" }
     }

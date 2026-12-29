@@ -1,10 +1,10 @@
 package io.github.esseckers.pursuitofwind.feature.alerts.data.repository
 
 import co.touchlab.kermit.Logger
-import io.github.esseckers.pursuitofwind.data.model.MySpot
 import io.github.esseckers.pursuitofwind.data.model.NotifiedWindow
 import io.github.esseckers.pursuitofwind.data.model.Outcome
 import io.github.esseckers.pursuitofwind.data.model.Profile
+import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.data.model.errorOrNull
 import io.github.esseckers.pursuitofwind.data.model.outcomeOf
 import io.github.esseckers.pursuitofwind.data.model.valueOrNull
@@ -27,7 +27,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * [AlertsRepository] over the app's shared repositories. The profile and the followed spots come from the cache: only
+ * [AlertsRepository] over the app's shared repositories. The profile and the spots come from the cache: only
  * this device changes them, and it caches what it saves. Only the forecasts are fetched, which keeps a check small.
  */
 internal class AlertsRepositoryImpl(
@@ -53,7 +53,7 @@ internal class AlertsRepositoryImpl(
             }
 
             is Outcome.Success -> {
-                cached.value?.let { (profile, favorites) -> outcomeOf { fetch(profile, favorites) } }
+                cached.value?.let { (profile, spots) -> outcomeOf { fetch(profile, spots) } }
                     ?: Outcome.Success(null)
             }
         }
@@ -62,26 +62,22 @@ internal class AlertsRepositoryImpl(
 
     override suspend fun saveNotified(windows: List<NotifiedWindow>): Outcome<Unit> = alerts.saveNotified(windows)
 
-    /** The cached profile and favorite spots, or null when either is missing. */
-    private suspend fun cached(): Pair<Profile, List<MySpot>>? {
+    /** The cached profile and spots, or null when either is missing. */
+    private suspend fun cached(): Pair<Profile, List<Spot>>? {
         val profile = profiles.profile.first().value
-        val favorites =
-            spots.mySpots
-                .first()
-                .value
-                .filter { it.favorite }
-        return if (profile == null || favorites.isEmpty()) null else profile to favorites
+        val listed = spots.spots.first().value
+        return if (profile == null || listed.isEmpty()) null else profile to listed
     }
 
     /**
-     * Fetches every favorite's forecast at the same time. One that fails (a spot the server no longer has, a server
+     * Fetches every spot's forecast at the same time. One that fails (a spot the server no longer has, a server
      * error) costs the rider that spot only, not the alerts for all the others.
      */
     private suspend fun fetch(
         profile: Profile,
-        favorites: List<MySpot>,
+        spots: List<Spot>,
     ): AlertsSnapshotEntity {
-        val refreshed = coroutineScope { favorites.map { spot -> async { spot to forecasts.refresh(spot.spot.id) } }.awaitAll() }
+        val refreshed = coroutineScope { spots.map { spot -> async { spot to forecasts.refresh(spot.id) } }.awaitAll() }
         val fetched = refreshed.filter { (_, outcome) -> outcome is Outcome.Success }.map { (spot, _) -> spot }
         return AlertsSnapshotEntity(
             profile = profile,
@@ -90,7 +86,7 @@ internal class AlertsRepositoryImpl(
         )
     }
 
-    private suspend fun hoursOf(spot: MySpot) = forecasts.forecast(spot.spot.id).first().value
+    private suspend fun hoursOf(spot: Spot) = forecasts.forecast(spot.id).first().value
 
     private companion object {
         const val MAX_DOUBLINGS = 6L

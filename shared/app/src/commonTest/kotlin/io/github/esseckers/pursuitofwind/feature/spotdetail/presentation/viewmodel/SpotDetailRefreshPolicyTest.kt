@@ -28,7 +28,7 @@ class SpotDetailRefreshPolicyTest {
     @Test
     fun `a spot the cache does not know is looked up which the repository answers`() {
         // What a link from outside the app can ask for: any spot id at all. The refresh itself fetches no forecast of a
-        // spot the catalog does not have.
+        // spot that is not the rider's.
         val unknown = snapshot(spot = null, hours = emptyList()).let { it.copy(forecast = it.forecast.copy(updatedAt = null)) }
 
         assertTrue(due(unknown))
@@ -39,7 +39,7 @@ class SpotDetailRefreshPolicyTest {
         val unknown = snapshot(spot = null, hours = emptyList()).let { it.copy(forecast = it.forecast.copy(updatedAt = null)) }
 
         assertTrue(due(unknown, refresh = RefreshStatus(finished = true, error = AppError.Network)))
-        // A lookup that found nothing is no error either: the repository asks the catalog again only when it is stale.
+        // A lookup that found nothing is no error either, and the spot may have been added on another device since.
         assertTrue(due(unknown, refresh = RefreshStatus(finished = true)))
     }
 

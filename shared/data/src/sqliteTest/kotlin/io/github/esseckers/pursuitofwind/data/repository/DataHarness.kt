@@ -1,6 +1,7 @@
 package io.github.esseckers.pursuitofwind.data.repository
 
 import androidx.room3.RoomDatabase
+import androidx.room3.useReaderConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.internal.local.LocalSettings
@@ -53,3 +54,18 @@ internal class DataHarness(
         scope.cancel()
     }
 }
+
+private suspend fun DataHarness.query(sql: String): List<String> =
+    database.useReaderConnection { connection ->
+        connection.usePrepared(sql) { statement ->
+            buildList { while (statement.step()) add(statement.getText(0)) }
+        }
+    }
+
+/** The tables of the cache, without those SQLite, Room and Android keep for themselves. */
+internal suspend fun DataHarness.tables(): Set<String> =
+    query("SELECT name FROM sqlite_master WHERE type = 'table'")
+        .filterNot { it.startsWith("sqlite_") || it == "room_master_table" || it == "android_metadata" }
+        .toSet()
+
+internal suspend fun DataHarness.rows(table: String): Int = query("SELECT COUNT(*) FROM $table").single().toInt()

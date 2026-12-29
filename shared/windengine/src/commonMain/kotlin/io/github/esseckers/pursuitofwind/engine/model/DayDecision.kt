@@ -14,7 +14,7 @@ public data class SpotForecast(
     }
 }
 
-/** Answer to "should I go riding on [date]?" across the rider's favorite spots. [date] is local to the spots. */
+/** Answer to "should I go riding on [date]?" across the rider's spots. [date] is local to the spots. */
 public sealed interface DayDecision {
     public val date: LocalDate
 
@@ -32,7 +32,7 @@ public sealed interface DayDecision {
     }
 
     /**
-     * No-go, with the main reason across all favorite spots and one reason per spot.
+     * No-go, with the main reason across all spots and one reason per spot.
      *
      * @property nextGoDay the earliest later date in the forecast with a [Go], if any.
      */

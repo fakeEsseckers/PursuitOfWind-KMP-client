@@ -21,25 +21,26 @@ import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
+import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.model.AppLanguage
 import io.github.esseckers.pursuitofwind.data.repository.AccountRepository
 import io.github.esseckers.pursuitofwind.data.repository.PreferencesRepository
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
 import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
-import io.github.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.alex
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
+import io.github.esseckers.pursuitofwind.testing.ScriptedSpotMap
+import io.github.esseckers.pursuitofwind.testing.addSpot
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
-import io.github.esseckers.pursuitofwind.testing.showList
 import io.github.esseckers.pursuitofwind.testing.testGraph
+import io.github.esseckers.pursuitofwind.testing.useMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.value
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.setMain
 import org.koin.compose.KoinIsolatedContext
 import java.util.Locale
 import kotlin.test.AfterTest
@@ -49,7 +50,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.time.Duration.Companion.hours
 
 /**
  * Deleting the account from the Profile tab, through the real screens and data layer: the app starts over at Welcome,
@@ -69,7 +69,7 @@ class AccountDeletionNavigationTest {
         }
     private val systemLocale = Locale.getDefault()
 
-    /** The app of a rider who has a profile and follows a spot, with [features] as they are when it is first used. */
+    /** The app of a rider who has a profile and a spot, with [features] as they are when it is first used. */
     private fun signedInGraph() =
         testGraph(clock, features = features).also { graph ->
             // See AppNavigationTest: the desktop test runtime has no main dispatcher.
@@ -78,16 +78,13 @@ class AccountDeletionNavigationTest {
                     .get<ProfileRepository>()
                     .save(alex())
                     .value()
-                graph.koin
-                    .get<SpotRepository>()
-                    .follow(NORDSTRAND, 2.hours, favorite = true)
-                    .value()
             }
+            graph.addSpot()
         }
 
     @BeforeTest
     fun english() {
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        useMainDispatcher(Dispatchers.Unconfined)
         Locale.setDefault(Locale.ENGLISH)
     }
 
@@ -170,16 +167,17 @@ class AccountDeletionNavigationTest {
             onNodeWithTag("profile.weight").performTextInput("70")
             onNodeWithTag("profile.save").performClick()
 
-            showList("spots")
-            waitFor("spots.toggle.nordstrand-bay")
-            // Nothing is followed: Alex's Nordstrand Bay is gone, so there is no way on yet.
-            onNodeWithTag("spots.done").assertDoesNotExist()
+            // The first step again, the map with nothing on it: Alex's Nordstrand Bay is gone.
+            waitFor("map")
+            onNodeWithTag("today.header").assertDoesNotExist()
+            val map = graph.koin.get<SpotMap>() as ScriptedSpotMap
+            assertEquals(emptyList(), runOnIdle { map.shown?.markers })
             runBlocking {
                 assertEquals(
                     emptyList(),
                     graph.koin
                         .get<SpotRepository>()
-                        .mySpots
+                        .spots
                         .first()
                         .value,
                 )

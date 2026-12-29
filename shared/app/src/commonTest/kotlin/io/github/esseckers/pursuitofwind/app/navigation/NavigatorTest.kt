@@ -2,14 +2,18 @@ package io.github.esseckers.pursuitofwind.app.navigation
 
 import androidx.navigation3.runtime.NavKey
 import io.github.esseckers.pursuitofwind.core.link.AppLink
+import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.Profile
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
 import io.github.esseckers.pursuitofwind.engine.model.RiderProfile
 import io.github.esseckers.pursuitofwind.engine.model.SkillLevel
+import io.github.esseckers.pursuitofwind.feature.spotdetail.nordstrand
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class NavigatorTest {
     private val saturday = Destination.SpotDetail("nordstrand-bay", LocalDate(2026, 10, 24))
@@ -92,7 +96,7 @@ class NavigatorTest {
         val navigator = Navigator(stack)
 
         navigator.open(Destination.SetUpProfile)
-        navigator.open(Destination.PickSpots)
+        navigator.open(Destination.SpotMap())
         navigator.finishSetup()
         assertEquals(listOf<NavKey>(Destination.Today), stack)
         navigator.back()
@@ -100,40 +104,45 @@ class NavigatorTest {
     }
 
     @Test
-    fun `the spot picker returns to where it was opened when done`() {
-        val fromToday = mutableListOf<NavKey>(Destination.Today)
-        val fromSpots = mutableListOf<NavKey>(Destination.Today, Destination.Spots)
+    fun `the map returns to where it was opened once a spot is added or changed`() {
+        val change = Destination.SpotMap(editing = "spt_0001")
+        val fromToday = mutableListOf<NavKey>(Destination.Today, Destination.SpotMap())
+        val fromSpots = mutableListOf<NavKey>(Destination.Today, Destination.Spots, change)
+        val fromForecast = mutableListOf<NavKey>(Destination.Today, saturday, Destination.SpotMap(showing = "nordstrand-bay"))
 
-        Navigator(fromToday).apply {
-            open(Destination.PickSpots)
-            finishPicking()
-        }
-        Navigator(fromSpots).apply {
-            open(Destination.PickSpots)
-            finishPicking()
-        }
+        Navigator(fromToday).finishMap(Destination.SpotMap())
+        Navigator(fromSpots).finishMap(change)
+        Navigator(fromForecast).finishMap(Destination.SpotMap(showing = "nordstrand-bay"))
 
         assertEquals(listOf<NavKey>(Destination.Today), fromToday)
         assertEquals(listOf<NavKey>(Destination.Today, Destination.Spots), fromSpots)
+        assertEquals(listOf<NavKey>(Destination.Today, saturday), fromForecast)
     }
 
     @Test
-    fun `the spot picker at the end of onboarding goes on to Today`() {
-        val stack = mutableListOf<NavKey>(Destination.Welcome, Destination.SetUpProfile, Destination.PickSpots)
+    fun `the map at the end of onboarding goes on to Today`() {
+        val throughOnboarding = mutableListOf<NavKey>(Destination.Welcome, Destination.SetUpProfile, Destination.SpotMap())
+        // A rider who left the app at that step starts there.
+        val startedThere = mutableListOf<NavKey>(Destination.SpotMap())
 
-        Navigator(stack).finishPicking()
-
-        assertEquals(listOf<NavKey>(Destination.Today), stack)
+        listOf(throughOnboarding, startedThere).forEach { stack ->
+            val navigator = Navigator(stack)
+            assertTrue(navigator.mapEndsSetup)
+            navigator.finishMap(Destination.SpotMap())
+            assertEquals(listOf<NavKey>(Destination.Today), stack)
+        }
+        assertFalse(Navigator(mutableListOf(Destination.Today, Destination.SpotMap())).mapEndsSetup)
+        assertFalse(Navigator(mutableListOf(Destination.Today, Destination.Spots, Destination.SpotMap())).mapEndsSetup)
     }
 
     @Test
-    fun `a second Done after the picker closed leaves the screen below open`() {
+    fun `finishing the map twice leaves the screen below open`() {
         val stack = mutableListOf<NavKey>(Destination.Today, Destination.Spots)
 
         Navigator(stack).apply {
-            open(Destination.PickSpots)
-            finishPicking()
-            finishPicking()
+            open(Destination.SpotMap())
+            finishMap(Destination.SpotMap())
+            finishMap(Destination.SpotMap())
         }
 
         assertEquals(listOf<NavKey>(Destination.Today, Destination.Spots), stack)
@@ -164,12 +173,15 @@ class NavigatorTest {
     }
 
     @Test
-    fun `a rider without a profile starts at Welcome and one without a spot at the spot picker and everyone else at Today`() {
+    fun `a rider without a profile starts at Welcome and one without a spot at the map and everyone else at Today`() {
         val profile = Profile(RiderProfile(80.0, SkillLevel.INTERMEDIATE, listOf(9.0)), WindUnit.KNOTS)
+        val fetched = Instant.parse("2026-10-24T06:00:00Z")
 
-        assertEquals(Destination.Welcome, startDestination(null, followsSpots = false))
-        assertEquals(Destination.PickSpots, startDestination(profile, followsSpots = false))
-        assertEquals(Destination.Today, startDestination(profile, followsSpots = true))
+        assertEquals(Destination.Welcome, startDestination(null, Cached(emptyList(), fetched)))
+        assertEquals(Destination.SpotMap(), startDestination(profile, Cached(emptyList(), fetched)))
+        assertEquals(Destination.Today, startDestination(profile, Cached(listOf(nordstrand()), fetched)))
+        // Never fetched, as after an update that emptied the cache: Today finds out whether there are spots.
+        assertEquals(Destination.Today, startDestination(profile, Cached(emptyList(), updatedAt = null)))
     }
 
     @Test
@@ -177,7 +189,7 @@ class NavigatorTest {
         listOf(
             listOf(Destination.Today, Destination.Profile),
             listOf(Destination.Today, Destination.Spots, saturday),
-            listOf(Destination.Welcome, Destination.SetUpProfile, Destination.PickSpots),
+            listOf(Destination.Welcome, Destination.SetUpProfile, Destination.SpotMap()),
             listOf(Destination.Welcome),
         ).forEach { before ->
             val stack = mutableListOf<NavKey>().apply { addAll(before) }

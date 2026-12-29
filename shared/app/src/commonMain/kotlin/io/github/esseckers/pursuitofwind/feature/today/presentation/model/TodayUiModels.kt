@@ -36,7 +36,7 @@ internal sealed interface DayUi {
     ) : DayUi
 
     /**
-     * [spots] holds every favorite spot, each shown as a chip when there are several. [rentalKites] is the rider's
+     * [spots] holds every spot, each shown as a chip when there are several. [rentalKites] is the rider's
      * choice to rent kites, which changes how a reason about kites reads.
      */
     data class NoGo(
@@ -58,7 +58,7 @@ internal data class WindRange(
 
 /**
  * A spot a day card offers as a chip, by its name only; its forecast is one press away. On a GO day these are the other
- * spots with a window that day, on a NO-GO day every favorite spot.
+ * spots with a window that day, on a NO-GO day every spot.
  */
 internal data class SpotChipUi(
     val spotId: SpotId,

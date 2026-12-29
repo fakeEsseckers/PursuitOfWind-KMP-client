@@ -7,12 +7,12 @@ import kotlin.time.Instant
 
 /**
  * What [TodayState] is computed from: the cached [snapshot], the time [now], and how the refresh is going. [snapshot]
- * and [now] are null until they first arrive. [refreshedFavorites] are the favorite spots the latest refresh was for, so a
- * spot chosen since then is fetched at once.
+ * and [now] are null until they first arrive. [refreshedSpots] are the spots the latest refresh was for, so a spot added
+ * since then is fetched at once.
  */
 internal data class TodayInputs(
     val snapshot: TodaySnapshotEntity? = null,
     val now: Instant? = null,
     val refresh: RefreshStatus = RefreshStatus(),
-    val refreshedFavorites: Set<SpotId> = emptySet(),
+    val refreshedSpots: Set<SpotId> = emptySet(),
 )

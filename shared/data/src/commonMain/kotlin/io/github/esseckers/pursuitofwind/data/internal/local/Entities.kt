@@ -1,16 +1,12 @@
 package io.github.esseckers.pursuitofwind.data.internal.local
 
-import androidx.room3.Embedded
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 
 // Cache tables. Instants are epoch milliseconds; nested lists are JSON in the contract's format (ContractJson), which
 // keeps the schema flat without type converters.
 
-/**
- * A spot from the catalog or from the rider's followed spots. Sectors are JSON lists of `SectorDto`; [createdBy] is a
- * user id, [createdAtMillis] when the spot was added.
- */
+/** A spot of the rider. Sectors are JSON lists of `SectorDto`. */
 @Entity(tableName = "spots")
 internal data class SpotEntity(
     @PrimaryKey val id: String,
@@ -21,22 +17,7 @@ internal data class SpotEntity(
     val rideableSectors: String,
     val dangerSectors: String,
     val waterBearingDeg: Double,
-    val createdBy: String,
-    val createdAtMillis: Long,
-)
-
-@Entity(tableName = "my_spots")
-internal data class MySpotEntity(
-    @PrimaryKey val spotId: String,
     val driveMinutes: Int,
-    val favorite: Boolean,
-)
-
-/** A followed spot joined with its details. */
-internal data class MySpotRow(
-    @Embedded val spot: SpotEntity,
-    val driveMinutes: Int,
-    val favorite: Boolean,
 )
 
 /** One forecast hour of one spot; [models] is a JSON list of `ModelWindDto`. */
@@ -60,8 +41,7 @@ internal data class SyncStateEntity(
 
 /** Keys of [SyncStateEntity]. */
 internal object SyncKeys {
-    const val CATALOG = "catalog"
-    const val MY_SPOTS = "my_spots"
+    const val SPOTS = "spots"
     const val FORECAST_PREFIX = "forecast/"
 
     fun forecast(spotId: String): String = "$FORECAST_PREFIX$spotId"

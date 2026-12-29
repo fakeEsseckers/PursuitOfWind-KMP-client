@@ -3,14 +3,10 @@ package io.github.esseckers.pursuitofwind.data.fake
 import io.github.esseckers.pursuitofwind.contract.AnonymousSignInRequestDto
 import io.github.esseckers.pursuitofwind.contract.ApiRoute
 import io.github.esseckers.pursuitofwind.contract.AuthTokensDto
-import io.github.esseckers.pursuitofwind.contract.MySpotListDto
-import io.github.esseckers.pursuitofwind.contract.MySpotUpdateDto
 import io.github.esseckers.pursuitofwind.contract.PlatformDto
-import io.github.esseckers.pursuitofwind.contract.ProblemCode
 import io.github.esseckers.pursuitofwind.contract.RefreshTokensRequestDto
 import io.github.esseckers.pursuitofwind.contract.SpotDto
-import io.github.esseckers.pursuitofwind.contract.SpotPageDto
-import io.github.esseckers.pursuitofwind.contract.SpotUpdateDto
+import io.github.esseckers.pursuitofwind.contract.SpotListDto
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -74,12 +70,7 @@ class AccountDeletionTest {
             val driver = fakeDriver(clock)
             val old = driver.tokensOf(1)
             driver.send(ApiRoute.PUT_PROFILE, token = old.accessToken, value = ALEX_PROFILE)
-            driver.send(
-                ApiRoute.PUT_MY_SPOT,
-                "nordstrand-bay",
-                token = old.accessToken,
-                value = MySpotUpdateDto(driveMinutes = 60, favorite = true),
-            )
+            driver.send(ApiRoute.CREATE_SPOT, token = old.accessToken, value = SANDBANK)
             driver.delete(old.accessToken)
 
             val again =
@@ -93,8 +84,8 @@ class AccountDeletionTest {
             assertEquals(201, again.status)
             assertNotEquals(old.userId, fresh.userId)
             assertEquals(404, driver.call(ApiRoute.GET_PROFILE, token = fresh.accessToken).status)
-            val followed = driver.call(ApiRoute.LIST_MY_SPOTS, token = fresh.accessToken).decode(MySpotListDto.serializer())
-            assertEquals(emptyList(), followed.items)
+            val spots = driver.call(ApiRoute.LIST_SPOTS, token = fresh.accessToken).decode(SpotListDto.serializer())
+            assertEquals(emptyList(), spots.items)
         }
 
     @Test
@@ -113,24 +104,18 @@ class AccountDeletionTest {
         }
 
     @Test
-    fun `a spot the rider added stays with its creator and nobody can change it`() =
+    fun `the spots of a deleted rider are gone and those of others stay`() =
         runTest {
             val driver = fakeDriver(clock)
             val alex = driver.tokensOf(1)
-            val added = driver.send(ApiRoute.CREATE_SPOT, token = alex.accessToken, value = SANDBANK).decode(SpotDto.serializer())
+            val jonas = driver.tokensOf(2).accessToken
+            val deleted = driver.send(ApiRoute.CREATE_SPOT, token = alex.accessToken, value = SANDBANK).decode(SpotDto.serializer())
+            val kept = driver.send(ApiRoute.CREATE_SPOT, token = jonas, value = SANDBANK).decode(SpotDto.serializer())
+
             driver.delete(alex.accessToken)
+
             val fresh = driver.tokensOf(1).accessToken
-            val other = driver.tokensOf(2).accessToken
-
-            val catalog = driver.get(ApiRoute.LIST_SPOT_CATALOG, token = fresh, query = mapOf("limit" to "100"))
-            val kept = catalog.decode(SpotPageDto.serializer()).items.single { it.id == added.id }
-
-            assertEquals(alex.userId, kept.createdBy)
-            val update = SpotUpdateDto("Renamed", added.location, added.waterBearingDeg)
-            listOf(fresh, other).forEach { token ->
-                val refused = driver.send(ApiRoute.UPDATE_SPOT, added.id, token = token, value = update)
-                assertEquals(403, refused.status)
-                assertEquals(ProblemCode.NOT_THE_CREATOR, refused.problem().code)
-            }
+            assertEquals(404, driver.call(ApiRoute.GET_SPOT_FORECAST, deleted.id, token = fresh).status)
+            assertEquals(200, driver.call(ApiRoute.GET_SPOT_FORECAST, kept.id, token = jonas).status)
         }
 }

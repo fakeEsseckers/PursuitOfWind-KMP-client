@@ -10,23 +10,17 @@ internal interface SpotDao {
     @Query("SELECT * FROM spots ORDER BY name")
     fun spots(): Flow<List<SpotEntity>>
 
-    @Query(
-        "SELECT spots.*, my_spots.driveMinutes, my_spots.favorite FROM my_spots " +
-            "JOIN spots ON spots.id = my_spots.spotId ORDER BY spots.name",
-    )
-    fun mySpots(): Flow<List<MySpotRow>>
+    @Query("SELECT * FROM spots")
+    suspend fun all(): List<SpotEntity>
 
     @Upsert
-    suspend fun upsertSpots(spots: List<SpotEntity>)
+    suspend fun upsert(spots: List<SpotEntity>)
 
-    @Upsert
-    suspend fun upsertMySpots(mySpots: List<MySpotEntity>)
+    @Query("DELETE FROM spots WHERE id = :spotId")
+    suspend fun delete(spotId: String)
 
-    @Query("DELETE FROM my_spots WHERE spotId = :spotId")
-    suspend fun deleteMySpot(spotId: String)
-
-    @Query("DELETE FROM my_spots")
-    suspend fun deleteMySpots()
+    @Query("DELETE FROM spots")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -39,6 +33,13 @@ internal interface ForecastDao {
 
     @Query("DELETE FROM forecast_hours WHERE spotId = :spotId")
     suspend fun deleteSpot(spotId: String)
+
+    /** The hours of spots the rider no longer has. */
+    @Query("DELETE FROM forecast_hours WHERE spotId NOT IN (SELECT id FROM spots)")
+    suspend fun deleteWithoutSpot()
+
+    @Query("DELETE FROM forecast_hours")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -55,7 +56,13 @@ internal interface SyncStateDao {
     @Query("DELETE FROM sync_state WHERE `key` = :key")
     suspend fun delete(key: String)
 
-    /** Every key that belongs to the user: all but those of the catalog and forecasts (`CacheOwnershipTest` checks it). */
-    @Query("DELETE FROM sync_state WHERE `key` != '${SyncKeys.CATALOG}' AND `key` NOT LIKE '${SyncKeys.FORECAST_PREFIX}%'")
-    suspend fun deleteUserState()
+    /** The fetch times of the forecasts of spots the rider no longer has. */
+    @Query(
+        "DELETE FROM sync_state WHERE `key` LIKE '${SyncKeys.FORECAST_PREFIX}%' " +
+            "AND `key` NOT IN (SELECT '${SyncKeys.FORECAST_PREFIX}' || id FROM spots)",
+    )
+    suspend fun deleteForecastsWithoutSpot()
+
+    @Query("DELETE FROM sync_state")
+    suspend fun deleteAll()
 }

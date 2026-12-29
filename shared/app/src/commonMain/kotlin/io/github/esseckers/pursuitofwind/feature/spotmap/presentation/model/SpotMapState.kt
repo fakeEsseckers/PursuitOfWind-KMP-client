@@ -28,7 +28,7 @@ internal data class SpotMapState(
 
 /** The panel under the map: what the rider does next. */
 internal sealed interface SpotMapPanel {
-    /** Nothing placed or selected: how to add a spot, or follow one. */
+    /** Nothing placed or selected: how to add a spot. */
     data object Hint : SpotMapPanel
 
     /** The pin is [meters] from [name]: is it that spot, or a new one after all? */
@@ -39,16 +39,15 @@ internal sealed interface SpotMapPanel {
     ) : SpotMapPanel
 
     /**
-     * A spot being placed or changed. [water] is null until the rider taps the water; [drive] is null when [editing] a
-     * spot the rider does not follow (the drive belongs to following; a followed spot shows the rider's drive to it, and
-     * "Save" sets it, with the name and the place, once the rider moved it). [canSave] once there is water and a name;
-     * [cancellable] unless the map was opened to change this spot.
+     * A spot being placed or changed ([editing]). [water] is null until the rider taps the water; [drive] is the drive to
+     * the spot from home. [canSave] once there is water and a name; [cancellable] unless the map was opened to change
+     * this spot.
      */
     data class Draft(
         val name: String,
         val nameVersion: Int,
         val water: Compass?,
-        val drive: StepperUi?,
+        val drive: StepperUi,
         val editing: Boolean,
         val cancellable: Boolean,
         val canSave: Boolean,
@@ -56,13 +55,8 @@ internal sealed interface SpotMapPanel {
         val error: StringResource?,
     ) : SpotMapPanel
 
-    /** The spot whose marker the rider tapped: follow it as a favorite, unless it is one ([followed]), or change it when [mine]. */
+    /** The spot whose marker the rider tapped, with the way to change it. */
     data class Selected(
         val name: String,
-        val followed: Boolean,
-        val mine: Boolean,
-        val drive: StepperUi,
-        val saving: Boolean,
-        val error: StringResource?,
     ) : SpotMapPanel
 }

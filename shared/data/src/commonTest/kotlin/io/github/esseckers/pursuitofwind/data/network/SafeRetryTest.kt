@@ -82,7 +82,13 @@ class SafeRetryTest {
 
             assertIs<Outcome.Success<*>>(created)
             assertEquals(2, device.apiSends.count { it == "POST /v1/spots" })
-            assertEquals(1, device.catalog().count { it.name == "Retried" })
+            assertEquals(
+                1,
+                device.api
+                    .spots()
+                    .items
+                    .count { it.name == "Retried" },
+            )
         }
 
     @Test
@@ -97,7 +103,7 @@ class SafeRetryTest {
                 )
             device.session.tokens()
 
-            val result = outcome { device.api.mySpots() }
+            val result = outcome { device.api.spots() }
 
             assertEquals(AppError.Server(503), result.errorOrNull())
             assertEquals(1, device.authPaths.count { it == "/v1/auth/refresh" })
@@ -113,10 +119,10 @@ class SafeRetryTest {
             greedy.session.tokens()
 
             val politeStart = testTimeSource.markNow()
-            outcome { polite.api.mySpots() }
+            outcome { polite.api.spots() }
             val politeWait = politeStart.elapsedNow()
             val greedyStart = testTimeSource.markNow()
-            outcome { greedy.api.mySpots() }
+            outcome { greedy.api.spots() }
             val greedyWait = greedyStart.elapsedNow()
 
             assertEquals(9.seconds, politeWait)

@@ -40,7 +40,6 @@ import io.github.esseckers.pursuitofwind.core.designsystem.component.NavigationB
 import io.github.esseckers.pursuitofwind.core.designsystem.component.RefreshNoticeBanner
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ScreenTopBar
 import io.github.esseckers.pursuitofwind.core.designsystem.component.Skeleton
-import io.github.esseckers.pursuitofwind.core.designsystem.component.StatusBanner
 import io.github.esseckers.pursuitofwind.core.designsystem.component.contentEndInsets
 import io.github.esseckers.pursuitofwind.core.designsystem.component.screenInsets
 import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
@@ -78,11 +77,10 @@ import kotlin.time.Duration
  * One spot on one day: its map, the wind chart and the chosen hour in a line under it. Stateless; `SpotDetailRoute`
  * connects it to its ViewModel; [map] draws the preview of the spot and [onOpenMap] opens the app's map on it. The top bar
  * has a back button, so the system's back gesture is not the only way. The forecast refreshes when the screen appears
- * with an old one and when the rider pulls down; screen readers get a "Refresh" action on the title instead. A spot the
- * rider does not follow has "Add to mine" floating at the bottom centre, over the content, and every known spot
- * has "Route" there, under it; the content ends clear of both. [onRoute] opens the way to the spot's place in a maps app;
- * [snackbarHostState] says when no app could. [onOpenForecastSource] opens the site of the forecast's source, from the
- * credit under the disclaimer.
+ * with an old one and when the rider pulls down; screen readers get a "Refresh" action on the title instead. "Route"
+ * floats at the bottom centre, over the content, which ends clear of it; [onRoute] opens the way to the spot's place in a
+ * maps app; [snackbarHostState] says when no app could. [onOpenForecastSource] opens the site of the forecast's source,
+ * from the credit under the disclaimer.
  */
 @Composable
 internal fun SpotDetailScreen(
@@ -107,20 +105,20 @@ internal fun SpotDetailScreen(
                 },
             )
         }
-    // What the floating buttons and the navigation bar cover at the bottom: the content and the snackbars end clear of it.
-    val hasActions = state.add != null || state.route != null
-    var actionsHeight by remember { mutableIntStateOf(0) }
-    // The height last measured is not read while no button shows, so nothing has to reset it.
-    val actionsClear = if (hasActions) with(LocalDensity.current) { actionsHeight.toDp() } else 0.dp
+    // What the floating button and the navigation bar cover at the bottom: the content and the snackbars end clear of it.
+    val route = state.route
+    var routeHeight by remember { mutableIntStateOf(0) }
+    // The height last measured is not read while the button does not show, so nothing has to reset it.
+    val routeClear = if (route != null) with(LocalDensity.current) { routeHeight.toDp() } else 0.dp
     Scaffold(
         modifier = modifier,
         topBar = { SpotTopBar(state.header, state.updatedAgo, onBack, refreshAction) },
-        snackbarHost = { AppSnackbarHost(snackbarHostState, modifier = Modifier.padding(bottom = actionsClear)) },
+        snackbarHost = { AppSnackbarHost(snackbarHostState, modifier = Modifier.padding(bottom = routeClear)) },
         contentWindowInsets = screenInsets(),
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             val navigationBar = contentEndInsets().asPaddingValues().calculateBottomPadding()
-            val bottomClear = if (hasActions) maxOf(actionsClear, navigationBar + Sizes.fabClearance) else Spacing.xs
+            val bottomClear = if (route != null) maxOf(routeClear, navigationBar + Sizes.fabClearance) else Spacing.xs
             PullToRefreshBox(
                 // While nothing is shown yet, the placeholders are the progress indicator.
                 isRefreshing = state.isRefreshing && state.content != Content.Loading,
@@ -135,14 +133,12 @@ internal fun SpotDetailScreen(
                 }
             }
             NavigationBarScrim(modifier = Modifier.align(Alignment.BottomCenter))
-            if (hasActions) {
-                SpotActions(
-                    add = state.add,
-                    route = state.route,
+            route?.let {
+                RouteButton(
+                    destination = it,
                     spotName = state.header?.name.orEmpty(),
-                    onAdd = { onIntent(SpotDetailIntent.Add) },
                     onRoute = onRoute,
-                    modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { size -> actionsHeight = size.height },
+                    modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { size -> routeHeight = size.height },
                 )
             }
         }

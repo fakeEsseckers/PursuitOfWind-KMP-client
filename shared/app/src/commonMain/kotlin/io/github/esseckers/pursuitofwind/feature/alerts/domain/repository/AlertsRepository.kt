@@ -14,8 +14,8 @@ internal interface AlertsRepository {
     suspend fun enabled(): Boolean
 
     /**
-     * Fetches the forecasts of the rider's favorite spots and returns them with the profile, or null when there is
-     * nothing to decide on: no profile, or no favorite spot. A favorite whose forecast cannot be fetched is left out
+     * Fetches the forecasts of the rider's spots and returns them with the profile, or null when there is
+     * nothing to decide on: no profile, or no spot. A spot whose forecast cannot be fetched is left out
      * and reported in the snapshot: the check goes on with the others, and never decides on a forecast it could not
      * bring up to date. Only a cache that cannot be read fails the call.
      */

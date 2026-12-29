@@ -32,11 +32,4 @@ internal sealed interface SpotDetailResult {
     data class BaseMapLoaded(
         val loaded: Boolean,
     ) : SpotDetailResult
-
-    data object AddStarted : SpotDetailResult
-
-    /** Adding the spot to the rider's own ended; [error] is null when it worked. */
-    data class AddFinished(
-        val error: AppError?,
-    ) : SpotDetailResult
 }

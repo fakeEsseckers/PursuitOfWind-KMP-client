@@ -56,7 +56,6 @@ import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.Prof
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.navigation.ProfileRoute
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.navigation.SpotDetailRoute
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.navigation.SpotMapRoute
-import io.github.esseckers.pursuitofwind.feature.spotpicker.presentation.navigation.SpotPickerRoute
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.navigation.SpotsRoute
 import io.github.esseckers.pursuitofwind.feature.today.presentation.navigation.TodayRoute
 import io.github.esseckers.pursuitofwind.feature.welcome.presentation.view.WelcomeScreen
@@ -66,10 +65,10 @@ import org.koin.compose.koinInject
 
 /**
  * The app's screens and how they connect (Navigation 3). A rider without a profile starts at Welcome and goes through
- * onboarding (profile, then spots) to Today; a rider with a profile but no spot starts at the spot picker; everyone else
- * starts at Today. Today, Spots and Profile are tabs ([AppTab]): each tab's screen carries the tabs (a bar, or a rail on a
- * wide window). A screen takes the place of another at once, tabs included: nothing slides or fades ([noTransition]).
- * Everything shows in the rider's language (`AppLanguage`).
+ * onboarding (profile, then the first spot) to Today; a rider with a profile but no spot starts at the map to add one;
+ * everyone else starts at Today. Today, Spots and Profile are tabs ([AppTab]): each tab's screen carries the tabs (a
+ * bar, or a rail on a wide window). A screen takes the place of another at once, tabs included: nothing slides or fades
+ * ([noTransition]). Everything shows in the rider's language (`AppLanguage`).
  *
  * The back stack is a list of [Destination]s in saved state; every entry gets its own ViewModel store, so a screen's
  * ViewModel lives exactly as long as the screen is on the stack. Features do not know each other: this is the only
@@ -139,10 +138,7 @@ private fun entries(navigator: Navigator): (NavKey) -> NavEntry<NavKey> =
         screensOnTop(navigator)
     }
 
-/**
- * Welcome, the rider's profile and the spot picker, which Today and the Spots tab open too, and the map the picker opens
- * to add a spot that is not in the catalog.
- */
+/** Welcome, the rider's profile, and the map to add the first spot, which the screens that show spots open too. */
 private fun EntryProviderScope<NavKey>.onboarding(navigator: Navigator) {
     entry<Destination.Welcome> {
         WelcomeScreen(onGetStarted = { navigator.open(Destination.SetUpProfile) })
@@ -150,22 +146,19 @@ private fun EntryProviderScope<NavKey>.onboarding(navigator: Navigator) {
     entry<Destination.SetUpProfile> { key ->
         ProfileRoute(
             mode = ProfileMode.SET_UP,
-            onContinue = { navigator.open(Destination.PickSpots) },
+            onContinue = { navigator.open(Destination.SpotMap()) },
             onBack = { navigator.back(from = key) },
-        )
-    }
-    entry<Destination.PickSpots> { key ->
-        SpotPickerRoute(
-            // Read once: leaving the picker changes what is under it.
-            settingUp = remember { navigator.pickingEndsSetup },
-            onFinished = navigator::finishPicking,
-            onBack = { navigator.back(from = key) },
-            onOpenMap = { navigator.open(Destination.SpotMap()) },
         )
     }
     entry<Destination.SpotMap> { key ->
-        val leave = { navigator.back(from = key) }
-        SpotMapRoute(editing = key.editing?.let(::SpotId), showing = key.showing?.let(::SpotId), onFinished = leave, onBack = leave)
+        SpotMapRoute(
+            editing = key.editing?.let(::SpotId),
+            showing = key.showing?.let(::SpotId),
+            // Read once: leaving the map changes what is under it.
+            settingUp = remember { navigator.mapEndsSetup },
+            onFinished = { navigator.finishMap(key) },
+            onBack = { navigator.back(from = key) },
+        )
     }
 }
 
@@ -176,7 +169,7 @@ private fun EntryProviderScope<NavKey>.tabs(navigator: Navigator) {
             TodayRoute(
                 onOpenSpot = { spotId, date -> navigator.open(Destination.SpotDetail(spotId.value, date)) },
                 onOpenProfile = { navigator.selectTab(AppTab.PROFILE) },
-                onPickSpots = { navigator.open(Destination.PickSpots) },
+                onAddSpot = { navigator.open(Destination.SpotMap()) },
             )
         }
     }
@@ -185,7 +178,7 @@ private fun EntryProviderScope<NavKey>.tabs(navigator: Navigator) {
             TabScreen(AppTab.SPOTS, navigator) {
                 SpotsRoute(
                     onOpenSpot = { spotId -> navigator.openBesideList(Destination.SpotDetail(spotId.value, besideList = true)) },
-                    onAddSpots = { navigator.open(Destination.PickSpots) },
+                    onAddSpot = { navigator.open(Destination.SpotMap()) },
                     onChangeOnMap = { spotId -> navigator.open(Destination.SpotMap(editing = spotId.value)) },
                 )
             }

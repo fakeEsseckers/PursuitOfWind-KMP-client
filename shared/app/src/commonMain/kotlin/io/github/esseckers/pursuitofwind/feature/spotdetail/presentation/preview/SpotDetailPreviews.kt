@@ -49,22 +49,6 @@ private fun SpotDetailMapOfflinePreview() = SpotDetailPreview(SpotDetailPreviewD
 
 @Preview
 @Composable
-private fun SpotDetailCatalogSpotPreview() = SpotDetailPreview(SpotDetailPreviewData.catalogSpot)
-
-@Preview
-@Composable
-private fun SpotDetailCatalogSpotDarkPreview() = SpotDetailPreview(SpotDetailPreviewData.catalogSpot, darkTheme = true)
-
-@Preview
-@Composable
-private fun SpotDetailAddingPreview() = SpotDetailPreview(SpotDetailPreviewData.adding)
-
-@Preview
-@Composable
-private fun SpotDetailAddFailedPreview() = SpotDetailPreview(SpotDetailPreviewData.addFailed)
-
-@Preview
-@Composable
 private fun SpotDetailNotFoundPreview() = SpotDetailPreview(SpotDetailPreviewData.notFound)
 
 @Preview

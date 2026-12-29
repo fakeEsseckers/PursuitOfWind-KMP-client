@@ -12,7 +12,6 @@ import io.github.esseckers.pursuitofwind.feature.alerts.presentation.AlertsSched
 import io.github.esseckers.pursuitofwind.feature.profile.di.profileModule
 import io.github.esseckers.pursuitofwind.feature.spotdetail.di.spotDetailModule
 import io.github.esseckers.pursuitofwind.feature.spotmap.di.spotMapModule
-import io.github.esseckers.pursuitofwind.feature.spotpicker.di.spotPickerModule
 import io.github.esseckers.pursuitofwind.feature.spots.di.spotsModule
 import io.github.esseckers.pursuitofwind.feature.today.di.todayModule
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -49,7 +48,6 @@ internal fun appModules(
         todayModule,
         spotDetailModule,
         profileModule,
-        spotPickerModule,
         spotMapModule,
         spotsModule,
         alertsModule,

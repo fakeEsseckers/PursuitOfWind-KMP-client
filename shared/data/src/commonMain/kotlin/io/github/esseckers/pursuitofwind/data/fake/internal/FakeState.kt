@@ -1,9 +1,9 @@
 package io.github.esseckers.pursuitofwind.data.fake.internal
 
-import io.github.esseckers.pursuitofwind.contract.MySpotUpdateDto
 import io.github.esseckers.pursuitofwind.contract.RiderProfileDto
+import io.github.esseckers.pursuitofwind.contract.SpotDto
+import io.github.esseckers.pursuitofwind.data.fake.ForecastProfile
 import io.github.esseckers.pursuitofwind.data.fake.Seed
-import io.github.esseckers.pursuitofwind.data.fake.SeedSpot
 import kotlin.random.Random
 import kotlin.time.Instant
 
@@ -25,6 +25,13 @@ internal data class StoredResponse(
     val storedAt: Instant,
 )
 
+/** A spot, whose it is, and the weather the fake makes for it. */
+internal data class RiderSpot(
+    val userId: String,
+    val spot: SpotDto,
+    val weather: ForecastProfile,
+)
+
 /**
  * Everything the fake server knows. Not thread-safe on its own: [io.github.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer]
  * handles one request at a time under a mutex.
@@ -32,15 +39,12 @@ internal data class StoredResponse(
 internal class FakeState(
     seed: Seed,
 ) {
-    /** The catalog: the seeded spots, then the ones riders add. */
-    val spots: MutableMap<String, SeedSpot> = seed.spots.associateByTo(LinkedHashMap()) { it.spot.id }
-
     /** The user of each installation id. */
     val installations = mutableMapOf<String, String>()
     val accessTokens = mutableMapOf<String, AccessGrant>()
     val refreshTokens = mutableMapOf<String, String>()
     val profiles = mutableMapOf<String, RiderProfileDto>()
-    val followedSpots = mutableMapOf<String, MutableMap<String, MySpotUpdateDto>>()
+    val spots = mutableMapOf<String, RiderSpot>()
     val idempotency = mutableMapOf<IdempotencyScope, StoredResponse>()
 
     /** The model run last served per spot: each forecast request is the next one. */

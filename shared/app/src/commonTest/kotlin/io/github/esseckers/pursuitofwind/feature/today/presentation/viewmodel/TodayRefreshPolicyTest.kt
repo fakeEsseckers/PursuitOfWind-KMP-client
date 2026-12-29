@@ -29,7 +29,7 @@ class TodayRefreshPolicyTest {
     }
 
     @Test
-    fun `coming back refreshes after a failed refresh or for a favorite without a forecast`() {
+    fun `coming back refreshes after a failed refresh or for a spot without a forecast`() {
         val failed = refreshedAgo(1).copy(error = AppError.Network)
 
         assertTrue(TodayRefreshPolicy.isDue(todaySnapshot(), failed, now))
@@ -42,24 +42,24 @@ class TodayRefreshPolicyTest {
     }
 
     @Test
-    fun `a favorite chosen since the last refresh is fetched at once`() {
-        val chosen = todaySnapshot(forecasts = emptyMap())
+    fun `a spot added since the last refresh is fetched at once`() {
+        val added = todaySnapshot(forecasts = emptyMap())
         val nordstrand = SpotId("nordstrand-bay")
 
-        assertTrue(TodayRefreshPolicy.hasNewFavorite(chosen, TodayInputs(refresh = refreshedAgo(1))))
-        assertFalse(TodayRefreshPolicy.hasNewFavorite(chosen, TodayInputs(refresh = refreshedAgo(1).copy(refreshing = true))))
-        assertFalse(TodayRefreshPolicy.hasNewFavorite(todaySnapshot(), TodayInputs(refresh = refreshedAgo(1))))
-        assertEquals(setOf(nordstrand), TodayRefreshPolicy.favorites(chosen))
+        assertTrue(TodayRefreshPolicy.hasNewSpot(added, TodayInputs(refresh = refreshedAgo(1))))
+        assertFalse(TodayRefreshPolicy.hasNewSpot(added, TodayInputs(refresh = refreshedAgo(1).copy(refreshing = true))))
+        assertFalse(TodayRefreshPolicy.hasNewSpot(todaySnapshot(), TodayInputs(refresh = refreshedAgo(1))))
+        assertEquals(setOf(nordstrand), TodayRefreshPolicy.spots(added))
     }
 
     @Test
-    fun `a favorite the last refresh could not fetch waits so offline does not refresh in a loop`() {
+    fun `a spot the last refresh could not fetch waits so offline does not refresh in a loop`() {
         val failed =
             TodayInputs(
                 refresh = refreshedAgo(1).copy(error = AppError.Network),
-                refreshedFavorites = setOf(SpotId("nordstrand-bay")),
+                refreshedSpots = setOf(SpotId("nordstrand-bay")),
             )
 
-        assertFalse(TodayRefreshPolicy.hasNewFavorite(todaySnapshot(forecasts = emptyMap()), failed))
+        assertFalse(TodayRefreshPolicy.hasNewSpot(todaySnapshot(forecasts = emptyMap()), failed))
     }
 }

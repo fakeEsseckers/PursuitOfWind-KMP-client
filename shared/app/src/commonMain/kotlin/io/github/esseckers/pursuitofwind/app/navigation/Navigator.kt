@@ -2,7 +2,9 @@ package io.github.esseckers.pursuitofwind.app.navigation
 
 import androidx.navigation3.runtime.NavKey
 import io.github.esseckers.pursuitofwind.core.link.AppLink
+import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.Profile
+import io.github.esseckers.pursuitofwind.data.model.Spot
 
 /**
  * Moves through the [backStack]. Screens never touch it: each one gets lambdas such as `onOpenSpot` and `onBack`, which
@@ -15,12 +17,12 @@ internal class Navigator(
     private val backStack: MutableList<NavKey>,
 ) {
     /**
-     * Whether the spot picker is the last step of onboarding, which the rider goes on from, and not a visit from a tab:
-     * nothing is under it, or what onboarding puts there.
+     * Whether the map to add a spot is the last step of onboarding, which the rider goes on from, and not a visit from a
+     * tab: nothing is under it, or what onboarding puts there.
      */
-    val pickingEndsSetup: Boolean
+    val mapEndsSetup: Boolean
         get() {
-            val below = backStack.getOrNull(backStack.lastIndexOf(Destination.PickSpots) - 1)
+            val below = backStack.getOrNull(backStack.indexOfLast { it is Destination.SpotMap } - 1)
             return below == null || below == Destination.Welcome || below == Destination.SetUpProfile
         }
 
@@ -84,12 +86,12 @@ internal class Navigator(
     }
 
     /**
-     * Leaves the spot picker: back to where it was opened, or on to Today at the end of onboarding. Does nothing once the
-     * picker is gone, so a second "Done" during the exit animation cannot also close the screen below.
+     * Leaves [map] once its work is done: back to where it was opened, or on to Today at the end of onboarding. Does
+     * nothing when it is no longer on top, so finishing twice cannot also close the screen below.
      */
-    fun finishPicking() {
-        if (backStack.lastOrNull() != Destination.PickSpots) return
-        if (pickingEndsSetup) finishSetup() else back()
+    fun finishMap(map: Destination.SpotMap) {
+        if (backStack.lastOrNull() != map) return
+        if (mapEndsSetup) finishSetup() else back()
     }
 
     /**
@@ -105,16 +107,16 @@ internal class Navigator(
 }
 
 /**
- * Where the app starts on a fresh launch: Welcome for a rider without a profile; the spot picker, as the last step of
- * onboarding, for a rider with a profile who follows no spot yet (there is no way on without a spot); Today for everyone
- * else. [followsSpots] is whether the cached list of followed spots is not empty.
+ * Where the app starts on a fresh launch: Welcome for a rider without a profile; the map, to add the first spot as the
+ * last step of onboarding, for a rider with a profile and no spot; Today for everyone else. [spots] is the cached list: one
+ * that was never fetched says nothing about the rider's spots, so Today fetches it and asks for a spot if there is none.
  */
 internal fun startDestination(
     profile: Profile?,
-    followsSpots: Boolean,
+    spots: Cached<List<Spot>>,
 ): Destination =
     when {
         profile == null -> Destination.Welcome
-        !followsSpots -> Destination.PickSpots
+        spots.value.isEmpty() && spots.updatedAt != null -> Destination.SpotMap()
         else -> Destination.Today
     }

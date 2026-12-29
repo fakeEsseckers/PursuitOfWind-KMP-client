@@ -90,6 +90,6 @@ internal object TodayPreviewData {
     val offline = ready.copy(updatedAgo = 5.hours, notice = RefreshNotice.OFFLINE)
     val loading = TodayState(isRefreshing = true)
     val noProfile = TodayState(Content.Empty(TodayState.Missing.PROFILE))
-    val noSpots = TodayState(Content.Empty(TodayState.Missing.FAVORITE_SPOTS))
+    val noSpots = TodayState(Content.Empty(TodayState.Missing.SPOTS))
     val error = TodayState(Content.Error(Res.string.error_network))
 }

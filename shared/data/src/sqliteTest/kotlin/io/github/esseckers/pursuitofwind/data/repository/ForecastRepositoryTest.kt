@@ -4,7 +4,6 @@ import io.github.esseckers.pursuitofwind.data.fake.THURSDAY_MORNING
 import io.github.esseckers.pursuitofwind.engine.DecisionEngine
 import io.github.esseckers.pursuitofwind.engine.model.ModelId
 import io.github.esseckers.pursuitofwind.engine.model.SpotForecast
-import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -20,10 +19,11 @@ class ForecastRepositoryTest {
         runTest {
             world {
                 val alex = device()
+                val spot = alex.addSpot()
                 clock.advanceBy(20.minutes)
 
-                alex.forecasts.refresh(SpotId("nordstrand-bay")).value()
-                val cached = alex.forecasts.forecast(SpotId("nordstrand-bay")).first()
+                alex.forecasts.refresh(spot.id).value()
+                val cached = alex.forecasts.forecast(spot.id).first()
 
                 assertEquals(72, cached.value.size)
                 assertEquals(THURSDAY_MORNING, cached.value.first().start)
@@ -43,13 +43,13 @@ class ForecastRepositoryTest {
         runTest {
             world {
                 val alex = device()
-                val nordstrand = SpotId("nordstrand-bay")
+                val spot = alex.addSpot()
 
-                alex.forecasts.refresh(nordstrand).value()
-                val first = alex.forecasts.forecast(nordstrand).first()
+                alex.forecasts.refresh(spot.id).value()
+                val first = alex.forecasts.forecast(spot.id).first()
                 clock.advanceBy(1.minutes)
-                alex.forecasts.refresh(nordstrand).value()
-                val second = alex.forecasts.forecast(nordstrand).first()
+                alex.forecasts.refresh(spot.id).value()
+                val second = alex.forecasts.forecast(spot.id).first()
 
                 assertEquals(first.value.map { it.start }, second.value.map { it.start })
                 assertNotEquals(first.value, second.value)
@@ -63,10 +63,7 @@ class ForecastRepositoryTest {
             world {
                 val alex = device()
                 alex.profiles.save(ALEX).value()
-                listOf("nordstrand-bay", "salt-lagoon").forEach { id ->
-                    alex.spots.follow(SpotId(id), drive = 90.minutes, favorite = true).value()
-                    alex.forecasts.refresh(SpotId(id)).value()
-                }
+                listOf("Nordstrand Bay", "Salt Lagoon").forEach { alex.forecasts.refresh(alex.addSpot(it).id).value() }
 
                 val rider =
                     requireNotNull(
@@ -75,11 +72,11 @@ class ForecastRepositoryTest {
                             .value,
                     ).rider
                 val forecasts =
-                    alex.spots.mySpots.first().value.map { mySpot ->
+                    alex.cachedSpots().map { spot ->
                         SpotForecast(
-                            mySpot.toSpotConfig(),
+                            spot.toSpotConfig(),
                             alex.forecasts
-                                .forecast(mySpot.spot.id)
+                                .forecast(spot.id)
                                 .first()
                                 .value,
                         )

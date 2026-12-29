@@ -4,37 +4,28 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.esseckers.pursuitofwind.core.designsystem.component.ActionButton
-import io.github.esseckers.pursuitofwind.core.designsystem.component.IconLine
 import io.github.esseckers.pursuitofwind.core.designsystem.component.LinkRow
 import io.github.esseckers.pursuitofwind.core.designsystem.component.Stepper
-import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
-import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.action_remove
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_change
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_change_label
-import io.github.esseckers.pursuitofwind.core.resources.my_spots_favorite
-import io.github.esseckers.pursuitofwind.core.resources.my_spots_favorite_hint
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_forecast
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_remove
 import io.github.esseckers.pursuitofwind.core.resources.my_spots_restoring
@@ -49,14 +40,14 @@ import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.MySpot
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * One followed spot: its name as a heading, a favorite switch, the drive from home, a link to change it on the map when
- * the rider added it, and links to its forecast and to remove it. Each control is its own node for screen readers, named
- * after the spot where it would otherwise be ambiguous.
+ * One of the rider's spots: its name as a heading, the drive from home, and links to change it on the map, to its
+ * forecast and to remove it. A spot coming back after "Undo" has no links yet: there is nothing to open or change until
+ * it is added again. Each control is its own node for screen readers, named after the spot where it would otherwise be
+ * ambiguous.
  */
 @Composable
 internal fun SpotCard(
     spot: MySpotUi,
-    onToggleFavorite: () -> Unit,
     onDrive: (Step) -> Unit,
     onOpen: () -> Unit,
     onRemove: () -> Unit,
@@ -69,7 +60,6 @@ internal fun SpotCard(
             verticalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
             Header(spot)
-            FavoriteRow(favorite = spot.favorite, onToggle = onToggleFavorite, tag = "myspots.favorite.${spot.id.value}")
             Stepper(
                 label = stringResource(Res.string.spots_drive),
                 value = durationText(spot.drive),
@@ -81,29 +71,37 @@ internal fun SpotCard(
                 canIncrease = spot.canLengthen,
                 modifier = Modifier.testTag("myspots.drive.${spot.id.value}"),
             )
-            if (spot.mine) {
-                LinkRow(
-                    text = stringResource(Res.string.my_spots_change),
-                    onClickLabel = stringResource(Res.string.my_spots_change_label, spot.name),
-                    onClick = onChangeOnMap,
-                    modifier = Modifier.testTag("myspots.change.${spot.id.value}"),
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                LinkRow(
-                    text = stringResource(Res.string.my_spots_forecast),
-                    onClickLabel = stringResource(Res.string.open_spot, spot.name),
-                    onClick = onOpen,
-                    modifier = Modifier.weight(1f).testTag("myspots.open.${spot.id.value}"),
-                )
-                val removeLabel = stringResource(Res.string.my_spots_remove, spot.name)
-                ActionButton(
-                    text = stringResource(Res.string.action_remove),
-                    onClick = onRemove,
-                    modifier = Modifier.semantics { contentDescription = removeLabel }.testTag("myspots.remove.${spot.id.value}"),
-                )
-            }
+            if (!spot.restoring) Links(spot, onOpen, onRemove, onChangeOnMap)
         }
+    }
+}
+
+@Composable
+private fun Links(
+    spot: MySpotUi,
+    onOpen: () -> Unit,
+    onRemove: () -> Unit,
+    onChangeOnMap: () -> Unit,
+) {
+    LinkRow(
+        text = stringResource(Res.string.my_spots_change),
+        onClickLabel = stringResource(Res.string.my_spots_change_label, spot.name),
+        onClick = onChangeOnMap,
+        modifier = Modifier.testTag("myspots.change.${spot.id.value}"),
+    )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        LinkRow(
+            text = stringResource(Res.string.my_spots_forecast),
+            onClickLabel = stringResource(Res.string.open_spot, spot.name),
+            onClick = onOpen,
+            modifier = Modifier.weight(1f).testTag("myspots.open.${spot.id.value}"),
+        )
+        val removeLabel = stringResource(Res.string.my_spots_remove, spot.name)
+        ActionButton(
+            text = stringResource(Res.string.action_remove),
+            onClick = onRemove,
+            modifier = Modifier.semantics { contentDescription = removeLabel }.testTag("myspots.remove.${spot.id.value}"),
+        )
     }
 }
 
@@ -131,36 +129,6 @@ private fun Header(spot: MySpotUi) {
                         .testTag("myspots.saving.${spot.id.value}"),
             )
         }
-    }
-}
-
-/** "Favorite" with what it means, and a switch; the whole row toggles it. */
-@Composable
-private fun FavoriteRow(
-    favorite: Boolean,
-    onToggle: () -> Unit,
-    tag: String,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = Sizes.touchTarget)
-                .toggleable(value = favorite, role = Role.Switch, onValueChange = { onToggle() })
-                .testTag(tag),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = stringResource(Res.string.my_spots_favorite), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                text = stringResource(Res.string.my_spots_favorite_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        // The row handles the tap, so the switch itself is only a picture of the state.
-        Switch(checked = favorite, onCheckedChange = null, modifier = Modifier.padding(end = Spacing.s))
     }
 }
 

@@ -11,14 +11,12 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.ViewModelStore
@@ -33,15 +31,17 @@ import io.github.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.alex
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
+import io.github.esseckers.pursuitofwind.testing.addSpot
+import io.github.esseckers.pursuitofwind.testing.addSpotOnMap
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
-import io.github.esseckers.pursuitofwind.testing.showList
 import io.github.esseckers.pursuitofwind.testing.testGraph
+import io.github.esseckers.pursuitofwind.testing.useMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.value
+import io.github.esseckers.pursuitofwind.testing.waitForTag
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.setMain
 import org.koin.compose.KoinIsolatedContext
 import java.util.Locale
 import kotlin.test.AfterTest
@@ -49,11 +49,10 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * A new rider's first launch on the real screens and data layer: Welcome, the profile, the spots, and Today with an
+ * A new rider's first launch on the real screens and data layer: Welcome, the profile, the first spot, and Today with an
  * answer, the whole way through the in-app fake backend.
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
@@ -71,7 +70,7 @@ class OnboardingNavigationTest {
     @BeforeTest
     fun setUp() {
         // See AppNavigationTest: the desktop test runtime has no main dispatcher.
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        useMainDispatcher(Dispatchers.Unconfined)
         Locale.setDefault(Locale.ENGLISH)
     }
 
@@ -83,38 +82,39 @@ class OnboardingNavigationTest {
         Locale.setDefault(systemLocale)
     }
 
-    private fun ComposeUiTest.waitFor(tag: String) {
-        waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
+    private fun ComposeUiTest.showApp() {
+        setContent {
+            KoinIsolatedContext(graph) {
+                CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
+            }
+        }
+    }
+
+    /** From Welcome through the form with a weight in it, the least a profile needs. */
+    private fun ComposeUiTest.setUpProfile() {
+        waitForTag("welcome")
+        onNodeWithTag("welcome.start").performScrollTo().performClick()
+        waitForTag("profile.form")
+        onNodeWithTag("profile.weight").performTextInput("70")
+        onNodeWithTag("profile.save").performClick()
     }
 
     @Test
-    fun `a new rider goes from welcome through the profile and the spots to an answer on Today`() =
+    fun `a new rider goes from welcome through the profile and the first spot to an answer on Today`() =
         runComposeUiTest {
-            setContent {
-                KoinIsolatedContext(graph) {
-                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
-                }
-            }
-
-            waitFor("welcome")
+            showApp()
+            waitForTag("welcome")
             onNodeWithTag("tab.today").assertDoesNotExist()
-            onNodeWithTag("welcome.start").performScrollTo().performClick()
 
-            waitFor("profile.form")
-            onNodeWithTag("profile.weight").performTextInput("70")
-            onNodeWithTag("profile.save").performClick()
+            setUpProfile()
 
-            showList("spots")
+            // Straight to the map: the first spot is added there, and nothing else leads on.
+            waitForTag("map")
+            onNode(isHeading() and hasText("Add a spot")).assertIsDisplayed()
+            onNodeWithTag("spotmap.save").assertDoesNotExist()
+            addSpotOnMap(graph, name = "Sand Spit")
 
-            waitFor("spots.toggle.nordstrand-bay")
-            // No spot is chosen yet: there is no way on.
-            onNodeWithTag("spots.done").assertDoesNotExist()
-            onNodeWithTag("spots.list").performScrollToNode(hasTestTag("spots.toggle.nordstrand-bay"))
-            onNodeWithTag("spots.toggle.nordstrand-bay").performClick()
-            onNodeWithTag("spots.done").assertIsDisplayed().performClick()
-
-            val saturday = "today.day.$SATURDAY"
-            waitFor(saturday)
+            waitForTag("today.day.$SATURDAY")
             onNodeWithTag("today.header").assertIsDisplayed()
             onNodeWithTag("tab.today").assertIsSelected()
 
@@ -129,43 +129,32 @@ class OnboardingNavigationTest {
                         ?.own
                         ?.weightKg,
                 )
-                val followed =
+                val added =
                     graph.koin
                         .get<SpotRepository>()
-                        .mySpots
+                        .spots
                         .first()
                         .value
                         .single()
-                assertEquals(NORDSTRAND, followed.spot.id)
-                assertEquals(60.minutes, followed.drive)
+                assertEquals("Sand Spit" to 60.minutes, added.name to added.drive)
             }
         }
 
     @Test
     fun `a link to a spot opened by a new rider waits through onboarding and then opens the forecast`() =
         runComposeUiTest {
-            setContent {
-                KoinIsolatedContext(graph) {
-                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
-                }
-            }
-            waitFor("welcome")
+            showApp()
+            waitForTag("welcome")
 
-            assertTrue(graph.koin.get<PendingLinks>().open("pursuitofwind://spot/nordstrand-bay"))
+            // The spot the rider is about to add: the first one of the server.
+            assertTrue(graph.koin.get<PendingLinks>().open("pursuitofwind://spot/${NORDSTRAND.value}"))
             // Nothing moves: there is no forecast to judge for a rider without a profile.
             onNodeWithTag("welcome").assertIsDisplayed()
-            onNodeWithTag("welcome.start").performScrollTo().performClick()
-            waitFor("profile.form")
-            onNodeWithTag("profile.weight").performTextInput("70")
-            onNodeWithTag("profile.save").performClick()
-            showList("spots")
-            waitFor("spots.toggle.nordstrand-bay")
-            onNodeWithTag("spots.list").performScrollToNode(hasTestTag("spots.toggle.nordstrand-bay"))
-            onNodeWithTag("spots.toggle.nordstrand-bay").performClick()
-            onNodeWithTag("spots.done").performClick()
+            setUpProfile()
+            addSpotOnMap(graph, name = "Sand Spit")
 
-            waitFor("spot.ready")
-            onNode(isHeading() and hasText("Nordstrand Bay")).assertIsDisplayed()
+            waitForTag("spot.ready")
+            onNode(isHeading() and hasText("Sand Spit")).assertIsDisplayed()
         }
 
     @Test
@@ -182,118 +171,76 @@ class OnboardingNavigationTest {
                     }
                 }
             }
-            waitFor("welcome")
+            waitForTag("welcome")
             val links = graph.koin.get<PendingLinks>()
-            assertTrue(links.open("pursuitofwind://spot/nordstrand-bay"))
+            assertTrue(links.open("pursuitofwind://spot/spt_0001"))
             onNodeWithTag("welcome.start").performScrollTo().performClick()
-            waitFor("profile.form")
+            waitForTag("profile.form")
 
             // The system ends the process while the rider is away: what was in memory is gone, the saved state is not.
             val saved = runOnIdle { registry.performSave() }
             shown = false
             waitForIdle()
             runOnIdle { viewModels.clear() }
-            links.opened(AppLink.Spot("nordstrand-bay"))
+            links.opened(AppLink.Spot("spt_0001"))
             registry = SaveableStateRegistry(restoredValues = saved) { true }
             shown = true
 
-            waitFor("profile.form")
-            waitUntil(timeoutMillis = TIMEOUT_MS) { links.link.value == AppLink.Spot("nordstrand-bay") }
+            waitForTag("profile.form")
+            waitUntil(timeoutMillis = TIMEOUT_MS) { links.link.value == AppLink.Spot("spt_0001") }
         }
 
     @Test
-    fun `a rider whose spots came back with the account goes on from the picker without choosing again`() =
+    fun `a rider whose spots came back with the account goes on without adding one again`() =
         runComposeUiTest {
-            // The same phone after a reinstall: the server still has the rider's spots, the app has no profile yet.
-            runBlocking {
-                graph.koin
-                    .get<SpotRepository>()
-                    .follow(NORDSTRAND, 2.hours, favorite = true)
-                    .value()
-            }
-            setContent {
-                KoinIsolatedContext(graph) {
-                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
-                }
-            }
+            // The same phone after a reinstall: the server still has the rider's spot, the app has no profile yet.
+            graph.addSpot()
+            showApp()
 
-            waitFor("welcome")
-            onNodeWithTag("welcome.start").performScrollTo().performClick()
-            waitFor("profile.form")
-            onNodeWithTag("profile.weight").performTextInput("70")
-            onNodeWithTag("profile.save").performClick()
-            showList("spots")
-            waitFor("spots.toggle.nordstrand-bay")
+            setUpProfile()
 
-            // Nothing is changed, and "Done" is there all the same: it is the only way on.
-            waitFor("spots.done")
-            onNodeWithTag("spots.done").performClick()
-
-            waitFor("today.header")
+            waitForTag("today.header")
             onNodeWithTag("tab.today").assertIsSelected()
         }
 
     @Test
-    fun `a rider who comes back to the picker from the Spots tab gets done only while the choice differs from the saved one`() =
+    fun `back from the first spot returns to the profile with what was saved`() =
         runComposeUiTest {
-            runBlocking {
-                graph.koin
-                    .get<ProfileRepository>()
-                    .save(alex())
-                    .value()
-                graph.koin
-                    .get<SpotRepository>()
-                    .follow(NORDSTRAND, 2.hours, favorite = true)
-                    .value()
-            }
-            setContent {
-                KoinIsolatedContext(graph) {
-                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
-                }
-            }
-            waitFor("today.header")
-            onNodeWithTag("tab.spots").performClick()
-            showList("myspots")
-            waitFor("myspots.add")
-            onNodeWithTag("myspots.add").performClick()
-            showList("spots")
-            val dune = "spots.toggle.dune-point"
-            waitFor(dune)
-
-            // Nordstrand Bay is followed, and nothing was touched here.
-            onNodeWithTag("spots.done").assertDoesNotExist()
-            onNodeWithTag("spots.list").performScrollToNode(hasTestTag(dune))
-            onNodeWithTag(dune).performClick()
-            onNodeWithTag("spots.done").assertIsDisplayed()
-            onNodeWithTag(dune).performClick()
-            onNodeWithTag("spots.done").assertDoesNotExist()
-        }
-
-    @Test
-    fun `back from the spots returns to the profile with what was saved`() =
-        runComposeUiTest {
-            setContent {
-                KoinIsolatedContext(graph) {
-                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
-                }
-            }
-
-            waitFor("welcome")
-            onNodeWithTag("welcome.start").performScrollTo().performClick()
-            waitFor("profile.form")
-            onNodeWithTag("profile.weight").performTextInput("70")
-            onNodeWithTag("profile.save").performClick()
-            showList("spots")
-            // Nothing is chosen: there is no way on, only back.
-            onNodeWithTag("spots.done").assertDoesNotExist()
+            showApp()
+            setUpProfile()
+            waitForTag("map")
 
             onNodeWithContentDescription("Back").performClick()
-            waitFor("profile.form")
+
+            waitForTag("profile.form")
             onNodeWithTag("profile.weight").assert(hasText("70"))
         }
 
     @Test
-    fun `a rider with a profile but no spot starts on the spot picker, not on Today`() =
+    fun `a rider who left before adding a spot starts at the map and goes on to Today`() =
+        runComposeUiTest {
+            runBlocking {
+                graph.koin
+                    .get<ProfileRepository>()
+                    .save(alex())
+                    .value()
+                graph.koin
+                    .get<SpotRepository>()
+                    .refresh()
+                    .value()
+            }
+            showApp()
+
+            waitForTag("map")
+            onNodeWithTag("today.header").assertDoesNotExist()
+            addSpotOnMap(graph)
+
+            waitForTag("today.header")
+            onNodeWithTag("tab.today").assertIsSelected()
+        }
+
+    @Test
+    fun `a rider with a profile whose spots were never fetched starts at Today which finds them`() =
         runComposeUiTest {
             runBlocking {
                 graph.koin
@@ -301,23 +248,10 @@ class OnboardingNavigationTest {
                     .save(alex())
                     .value()
             }
-            setContent {
-                KoinIsolatedContext(graph) {
-                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
-                }
-            }
+            showApp()
 
-            showList("spots")
-
-            waitFor("spots.toggle.nordstrand-bay")
-            onNodeWithTag("today.header").assertDoesNotExist()
-            onNodeWithTag("spots.done").assertDoesNotExist()
-            onNodeWithTag("spots.list").performScrollToNode(hasTestTag("spots.toggle.nordstrand-bay"))
-            onNodeWithTag("spots.toggle.nordstrand-bay").performClick()
-            onNodeWithTag("spots.done").performClick()
-
-            waitFor("today.header")
-            onNodeWithTag("tab.today").assertIsSelected()
+            waitForTag("today.addSpot")
+            onNodeWithTag("map").assertDoesNotExist()
         }
 
     private companion object {

@@ -17,11 +17,10 @@ import kotlin.coroutines.CoroutineContext
 @Database(
     entities = [
         SpotEntity::class,
-        MySpotEntity::class,
         ForecastHourEntity::class,
         SyncStateEntity::class,
     ],
-    version = 5,
+    version = 6,
 )
 @ConstructedBy(PursuitOfWindDatabaseConstructor::class)
 internal abstract class PursuitOfWindDatabase : RoomDatabase() {

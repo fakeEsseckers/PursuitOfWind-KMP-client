@@ -32,8 +32,8 @@ internal class DayCardsMapper(
     private val now: Instant,
     private val riderZone: TimeZone,
 ) {
-    private val configs: Map<SpotId, SpotConfig> = spots.associate { it.spot.spot.id to it.spot.toSpotConfig() }
-    private val locations: Map<SpotId, GeoPoint> = spots.associate { it.spot.spot.id to it.spot.spot.location }
+    private val configs: Map<SpotId, SpotConfig> = spots.associate { it.spot.id to it.spot.toSpotConfig() }
+    private val locations: Map<SpotId, GeoPoint> = spots.associate { it.spot.id to it.spot.location }
     private val today: LocalDate = now.toLocalDateTime(riderZone).date
 
     fun map(days: List<DayEvaluationEntity>): List<DayUi> =

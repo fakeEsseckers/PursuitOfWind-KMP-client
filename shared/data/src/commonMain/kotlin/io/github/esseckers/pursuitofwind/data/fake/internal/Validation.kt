@@ -13,7 +13,7 @@ internal object Validation {
     private val UUID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
     private val SESSION_MINUTES = ApiLimits.RiderProfile.MIN_SESSION_MIN_MINUTES..ApiLimits.RiderProfile.MIN_SESSION_MAX_MINUTES
     private val PROFILE_DRIVE_MINUTES = 0..ApiLimits.RiderProfile.MAX_DRIVE_MAX_MINUTES
-    private val SPOT_DRIVE_MINUTES = 0..ApiLimits.MySpot.DRIVE_MAX_MINUTES
+    private val SPOT_DRIVE_MINUTES = 0..ApiLimits.Spot.DRIVE_MAX_MINUTES
     private val LATITUDES = -90.0..90.0
     private val LONGITUDES = -180.0..180.0
     private const val FULL_TURN_DEG = 360.0
@@ -39,6 +39,7 @@ internal object Validation {
         name: String,
         location: GeoPointDto,
         waterBearingDeg: Double,
+        driveMinutes: Int,
         timeZone: String? = null,
     ) {
         requireText(name, "name", ApiLimits.Spot.NAME_MAX_LENGTH)
@@ -46,11 +47,11 @@ internal object Validation {
             "location must have a latitude from -90 to 90 and a longitude from -180 to 180"
         }
         check422(waterBearingDeg >= 0.0 && waterBearingDeg < FULL_TURN_DEG) { "waterBearingDeg must be from 0 up to 360" }
+        check422(driveMinutes in SPOT_DRIVE_MINUTES) {
+            "driveMinutes must be from 0 to ${SPOT_DRIVE_MINUTES.last}, was $driveMinutes"
+        }
         check422(timeZone == null || isRegionZone(timeZone)) { "timeZone '$timeZone' is not an IANA time zone this server knows" }
     }
-
-    fun requireDriveMinutes(value: Int) =
-        check422(value in SPOT_DRIVE_MINUTES) { "driveMinutes must be from 0 to ${SPOT_DRIVE_MINUTES.last}, was $value" }
 
     fun profile(profile: RiderProfileDto) {
         val limits = ApiLimits.RiderProfile

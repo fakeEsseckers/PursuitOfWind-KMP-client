@@ -37,12 +37,12 @@ internal class TodayRepositoryImpl(
     private val forecasts: ForecastRepository,
 ) : TodayRepository {
     override val snapshot: Flow<TodaySnapshotEntity> =
-        combine(profiles.profile, spots.mySpots, favoriteForecasts(), ::TodaySnapshotEntity)
+        combine(profiles.profile, spots.spots, spotForecasts(), ::TodaySnapshotEntity)
 
     private val log = Logger.withTag("Today")
 
     /**
-     * Fetches the profile, the followed spots and the favorites' forecasts. Never throws, apart from cancellation: a
+     * Fetches the profile, the spots and their forecasts. Never throws, apart from cancellation: a
      * failure to read the cache is reported as its [AppError], such as [AppError.Storage].
      */
     override suspend fun refresh(): RefreshResultEntity =
@@ -60,21 +60,21 @@ internal class TodayRepositoryImpl(
     private suspend fun refreshAll(): RefreshResultEntity =
         coroutineScope {
             val profile = async { profiles.refresh() }
-            val followed = spots.refreshMySpots()
-            val favorites =
-                spots.mySpots
+            val listed = spots.refresh()
+            val forecastResults =
+                spots.spots
                     .first()
                     .value
-                    .filter { it.favorite }
-            val forecastResults = favorites.map { async { forecasts.refresh(it.spot.id) } }.awaitAll()
-            val errors = (listOf(profile.await(), followed) + forecastResults).mapNotNull { it.errorOrNull() }
+                    .map { async { forecasts.refresh(it.id) } }
+                    .awaitAll()
+            val errors = (listOf(profile.await(), listed) + forecastResults).mapNotNull { it.errorOrNull() }
             RefreshResultEntity(RefreshErrorMapper.mainError(errors))
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun favoriteForecasts(): Flow<Map<SpotId, Cached<List<ForecastHour>>>> =
-        spots.mySpots
-            .map { cached -> cached.value.filter { it.favorite }.map { it.spot.id } }
+    private fun spotForecasts(): Flow<Map<SpotId, Cached<List<ForecastHour>>>> =
+        spots.spots
+            .map { cached -> cached.value.map { it.id } }
             .distinctUntilChanged()
             .flatMapLatest { ids ->
                 if (ids.isEmpty()) {

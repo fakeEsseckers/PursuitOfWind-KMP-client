@@ -104,13 +104,10 @@ paths:
       description: |
         Deletes the user for good; there is no undo.
 
-        Removed: the rider profile, the list of followed spots, every session (the access token of this call and every
-        refresh token stop working at once), the user's stored `Idempotency-Key`s, and the link between the installation
-        id and the user. A later `POST /v1/auth/anonymous` with the same `installationId` creates a new,
-        empty user (`201`).
-
-        Kept: the spots the rider added to the catalog. `Spot.createdBy` keeps the id of the user, who no longer exists,
-        and nobody can change such a spot any more: `PUT /v1/spots/{spotId}` is `403 NOT_THE_CREATOR` for everyone.
+        Removed: the rider profile, the rider's spots, every session (the access token of this call and every refresh
+        token stop working at once), the user's stored `Idempotency-Key`s, and the link between the installation id and
+        the user. Nothing of the user is kept. A later `POST /v1/auth/anonymous` with the same `installationId` creates
+        a new, empty user (`201`).
 
         Idempotency: `Idempotency-Key` is accepted as on every mutation, but nothing is stored under it, because keys
         are scoped to the user and the user is gone. The call cannot be replayed: the token no longer works, so a repeat
@@ -186,38 +183,33 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
-  /v1/spots/catalog:
+  /v1/spots:
     get:
       tags: [Spots]
-      operationId: listSpotCatalog
-      summary: All known spots, page by page
-      parameters:
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Limit'
+      operationId: listSpots
+      summary: The rider's own spots
+      description: |
+        Every spot the rider added, in no particular order; nobody else sees them, and the rider sees nobody else's. A
+        rider keeps a handful of spots, so the list has no pages.
       responses:
         '200':
-          description: One page of spots.
+          description: The rider's spots.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpotPage'
+                $ref: '#/components/schemas/SpotList'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
         default:
           $ref: '#/components/responses/Problem'
-
-  /v1/spots:
     post:
       tags: [Spots]
       operationId: createSpot
-      summary: Add a spot to the catalog
+      summary: Add a spot to the rider's own
       description: |
-        The spot is in the catalog for every rider at once, and only its creator can change it. The server works out its
-        sectors from `waterBearingDeg` (the decision engine's `sectorsFacing`: rideable within 100° of the water,
-        dangerous within 60° of the land) and may correct `timeZone` from the location. The rider does not follow the
-        spot yet; `PUT /v1/me/spots/{spotId}` does that.
+        The server works out the spot's sectors from `waterBearingDeg` (the decision engine's `sectorsFacing`: rideable
+        within 100° of the water, dangerous within 60° of the land) and its time zone from the location. It takes the
+        `timeZone` sent only when it cannot work one out.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -249,11 +241,11 @@ paths:
     put:
       tags: [Spots]
       operationId: updateSpot
-      summary: Rename or move a spot the rider added, or change where its water is
+      summary: Rename or move a spot, or change where its water is or how long the drive is
       description: |
-        Only the spot's creator can change it. The sectors are worked out again from `waterBearingDeg`; when the spot
-        moves, the server may work its time zone out again from the new location. Riders who follow the spot see the
-        change with their next list of spots.
+        Replaces all four. The sectors are worked out again from `waterBearingDeg`; when the spot moves, the server works
+        its time zone out again from the new location, and keeps the one it had when it cannot. A spot of another rider
+        is `404`, like one that does not exist.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -274,68 +266,6 @@ paths:
                 $ref: '#/components/schemas/Spot'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Someone else added the spot (`NOT_THE_CREATOR`).
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-              example:
-                type: /problems/not-the-creator
-                title: Only the rider who added this spot can change it
-                status: 403
-                code: NOT_THE_CREATOR
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
-        default:
-          $ref: '#/components/responses/Problem'
-
-  /v1/me/spots:
-    get:
-      tags: [Spots]
-      operationId: listMySpots
-      summary: Spots the rider follows, with their drive time
-      responses:
-        '200':
-          description: The rider's spots.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MySpotList'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        default:
-          $ref: '#/components/responses/Problem'
-
-  /v1/me/spots/{spotId}:
-    parameters:
-      - $ref: '#/components/parameters/SpotId'
-    put:
-      tags: [Spots]
-      operationId: putMySpot
-      summary: Follow a spot or update its drive time and favorite flag
-      parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/MySpotUpdate'
-      responses:
-        '200':
-          description: The followed spot.
-          headers:
-            Idempotent-Replayed:
-              $ref: '#/components/headers/IdempotentReplayed'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MySpot'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
@@ -344,19 +274,23 @@ paths:
           $ref: '#/components/responses/Problem'
     delete:
       tags: [Spots]
-      operationId: deleteMySpot
-      summary: Stop following a spot
-      description: Succeeds also when the rider does not follow the spot.
+      operationId: deleteSpot
+      summary: Delete a spot
+      description: |
+        Erases the spot; there is no undo on the server, so an app that offers one adds the spot again, under a new id.
+        A spot of another rider is `404`, like one that does not exist or is deleted already.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       responses:
         '204':
-          description: Not followed any more.
+          description: The spot is deleted.
           headers:
             Idempotent-Replayed:
               $ref: '#/components/headers/IdempotentReplayed'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationFailed'
         default:
@@ -373,7 +307,8 @@ paths:
         Hours start on the full hour; a `from` inside an hour starts with that hour. Each hour carries every available
         model's wind, each model at most once; the client combines them. Near the models' horizon fewer hours than
         requested may come back. `isDaylight` is false when the hour starts before sunrise or ends later than
-        30 minutes before sunset.
+        30 minutes before sunset. Only for the rider's own spots: a spot of another rider is `404`, like one that does
+        not exist.
       parameters:
         - name: from
           in: query
@@ -430,21 +365,6 @@ components:
         type: string
         pattern: '^[A-Za-z0-9_-]+$'
       example: nordstrand-bay
-    Cursor:
-      name: cursor
-      in: query
-      description: '`nextCursor` from the previous page. Omit for the first page.'
-      schema:
-        type: string
-    Limit:
-      name: limit
-      in: query
-      description: Maximum number of items.
-      schema:
-        type: integer
-        minimum: 1
-        maximum: 100
-        default: 50
 
   headers:
     WwwAuthenticate:
@@ -530,8 +450,8 @@ components:
       type: object
       description: |
         Error body (RFC 9457). Clients branch on `code`, never on `title` or `detail`.
-        Known codes: `UNAUTHORIZED`, `NOT_FOUND`, `VALIDATION_FAILED`, `NOT_THE_CREATOR`,
-        `IDEMPOTENCY_KEY_REUSED`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL`. New codes may be added; treat unknown ones by `status`.
+        Known codes: `UNAUTHORIZED`, `NOT_FOUND`, `VALIDATION_FAILED`, `IDEMPOTENCY_KEY_REUSED`,
+        `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL`. New codes may be added; treat unknown ones by `status`.
       required: [type, title, status, code]
       properties:
         type:
@@ -732,8 +652,8 @@ components:
 
     Spot:
       type: object
-      description: A spot of the catalog. Riders add spots themselves; every rider sees every spot.
-      required: [id, name, location, timeZone, rideableSectors, dangerSectors, waterBearingDeg, createdBy, createdAt]
+      description: A spot the rider added. Only they see it.
+      required: [id, name, location, timeZone, rideableSectors, dangerSectors, waterBearingDeg, driveMinutes]
       properties:
         id:
           type: string
@@ -745,12 +665,10 @@ components:
           $ref: '#/components/schemas/GeoPoint'
         timeZone:
           type: string
-          description: IANA time zone of the spot.
+          description: IANA time zone of the spot, which the server works out from the location.
         rideableSectors:
           type: array
-          description: |
-            Wind directions that work here. For a spot a rider adds or changes, the server works them out from
-            `waterBearingDeg`.
+          description: Wind directions that work here, which the server works out from `waterBearingDeg`.
           minItems: 1
           items:
             $ref: '#/components/schemas/Sector'
@@ -764,14 +682,11 @@ components:
           minimum: 0
           exclusiveMaximum: 360
           description: Direction from the beach to open water, clockwise from true north; wind from there blows onshore.
-        createdBy:
-          type: string
-          minLength: 1
-          description: Id of the user who added the spot; only they can change it.
-        createdAt:
-          type: string
-          format: date-time
-          description: When the spot was added to the catalog; changing the spot keeps it.
+        driveMinutes:
+          type: integer
+          minimum: 0
+          maximum: 1440
+          description: One-way drive from the rider's home.
       examples:
         - id: nordstrand-bay
           name: Nordstrand Bay
@@ -780,18 +695,17 @@ components:
             lon: 8.8131
           timeZone: Europe/Berlin
           rideableSectors:
-            - fromDeg: 180
-              toDeg: 300
+            - fromDeg: 140
+              toDeg: 340
           dangerSectors:
-            - fromDeg: 60
-              toDeg: 150
+            - fromDeg: 0
+              toDeg: 120
           waterBearingDeg: 240
-          createdBy: usr_andrei
-          createdAt: '2026-06-14T08:30:00Z'
+          driveMinutes: 120
 
     CreateSpotRequest:
       type: object
-      required: [name, location, waterBearingDeg, timeZone]
+      required: [name, location, waterBearingDeg, driveMinutes, timeZone]
       properties:
         name:
           type: string
@@ -806,24 +720,30 @@ components:
           minimum: 0
           exclusiveMaximum: 360
           description: Direction from the beach to open water, clockwise from true north; wind from there blows onshore.
+        driveMinutes:
+          type: integer
+          minimum: 0
+          maximum: 1440
+          description: One-way drive from the rider's home.
         timeZone:
           type: string
           minLength: 1
           description: |
-            IANA time zone of the rider's device as a region id (`Europe/Berlin`) or `UTC`, a first guess for the
-            spot's; the server may correct it from the location. A fixed offset (`+02:00`, `GMT+1`) or a zone the server
-            does not know fails with `422`.
+            IANA time zone of the rider's device as a region id (`Europe/Berlin`) or `UTC`. The server works the spot's
+            zone out from the location and takes this one only when it cannot. A fixed offset (`+02:00`, `GMT+1`) or a
+            zone the server does not know fails with `422`.
       examples:
         - name: Sandbank North
           location:
             lat: 54.6102
             lon: 8.3569
           waterBearingDeg: 250
+          driveMinutes: 90
           timeZone: Europe/Berlin
 
     SpotUpdate:
       type: object
-      required: [name, location, waterBearingDeg]
+      required: [name, location, waterBearingDeg, driveMinutes]
       properties:
         name:
           type: string
@@ -838,14 +758,20 @@ components:
           minimum: 0
           exclusiveMaximum: 360
           description: Direction from the beach to open water, clockwise from true north; wind from there blows onshore.
+        driveMinutes:
+          type: integer
+          minimum: 0
+          maximum: 1440
+          description: One-way drive from the rider's home.
       examples:
         - name: Sandbank North
           location:
             lat: 54.6115
             lon: 8.3548
           waterBearingDeg: 235
+          driveMinutes: 95
 
-    SpotPage:
+    SpotList:
       type: object
       required: [items]
       properties:
@@ -853,9 +779,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Spot'
-        nextCursor:
-          type: string
-          description: Present when more spots follow.
       examples:
         - items:
             - id: lake-weiss
@@ -865,69 +788,13 @@ components:
                 lon: 11.6274
               timeZone: Europe/Berlin
               rideableSectors:
-                - fromDeg: 220
-                  toDeg: 320
-              dangerSectors: []
+                - fromDeg: 170
+                  toDeg: 10
+              dangerSectors:
+                - fromDeg: 30
+                  toDeg: 150
               waterBearingDeg: 270
-              createdBy: usr_jonas
-              createdAt: '2026-07-02T17:05:00Z'
-          nextCursor: c_lake-weiss
-
-    MySpotUpdate:
-      type: object
-      required: [driveMinutes, favorite]
-      properties:
-        driveMinutes:
-          type: integer
-          minimum: 0
-          maximum: 1440
-          description: One-way drive from the rider's home.
-        favorite:
-          type: boolean
-          description: Favorite spots take part in the daily GO / NO-GO decision.
-      examples:
-        - driveMinutes: 120
-          favorite: true
-
-    MySpot:
-      type: object
-      required: [spot, driveMinutes, favorite]
-      properties:
-        spot:
-          $ref: '#/components/schemas/Spot'
-        driveMinutes:
-          type: integer
-          minimum: 0
-          maximum: 1440
-        favorite:
-          type: boolean
-      examples:
-        - spot:
-            id: salt-lagoon
-            name: Salt Lagoon
-            location:
-              lat: 53.0712
-              lon: 8.2156
-            timeZone: Europe/Berlin
-            rideableSectors:
-              - fromDeg: 200
-                toDeg: 340
-            dangerSectors: []
-            waterBearingDeg: 270
-            createdBy: usr_mira
-            createdAt: '2026-08-21T12:40:00Z'
-          driveMinutes: 160
-          favorite: true
-
-    MySpotList:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/MySpot'
-      examples:
+              driveMinutes: 45
         - items: []
 
     ThunderRisk:

@@ -1,14 +1,12 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.viewmodel
 
-import io.github.esseckers.pursuitofwind.core.map.CatalogView
 import io.github.esseckers.pursuitofwind.data.model.Cached
-import io.github.esseckers.pursuitofwind.data.model.MySpot
-import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.RemovedSpot
-import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotEdit
+import io.github.esseckers.pursuitofwind.data.model.Spot
+import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsInputs
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState.Content
-import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.SpotsPreviewData.dunePoint
+import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.SpotsPreviewData.lakeWeiss
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.SpotsPreviewData.nordstrand
 import io.github.esseckers.pursuitofwind.feature.spots.presentation.preview.SpotsPreviewData.saltLagoon
 import kotlin.test.Test
@@ -24,17 +22,7 @@ class SpotsReducerTest {
 
     private val loaded = reduce(data(nordstrand, saltLagoon), SpotsResult.RefreshFinished(null))
 
-    private val withCatalog =
-        reduce(
-            SpotsResult.DataChanged(
-                cache(nordstrand, saltLagoon),
-                riderId = null,
-                catalog = listOf(nordstrand.spot, saltLagoon.spot, dunePoint),
-            ),
-            SpotsResult.RefreshFinished(null),
-        )
-
-    private fun data(vararg spots: MySpot) = SpotsResult.DataChanged(Cached(spots.toList(), fetchedAt), riderId = null)
+    private fun data(vararg spots: Spot) = SpotsResult.DataChanged(cache(*spots))
 
     private fun reduce(
         vararg results: SpotsResult,
@@ -43,21 +31,22 @@ class SpotsReducerTest {
 
     private fun SpotsState.spot(name: String) = (content as Content.Ready).spots.single { it.name == name }
 
-    private fun cache(vararg spots: MySpot) = Cached(spots.toList(), fetchedAt)
+    private fun cache(vararg spots: Spot) = Cached(spots.toList(), fetchedAt)
 
     @Test
     fun `a change shows at once and stays until its save ends with the cache read after it`() {
-        val id = saltLagoon.spot.id
-        val edited = reduce(SpotsResult.Edited(id, SpotEdit(driveMinutes = 160, favorite = true)), from = loaded)
+        val id = saltLagoon.id
+        val longer = saltLagoon.copy(drive = 175.minutes)
+        val edited = reduce(SpotsResult.Edited(id, driveMinutes = 175), from = loaded)
         val stillOld = reduce(data(nordstrand, saltLagoon), from = edited)
-        val cachedWhileSaving = reduce(data(nordstrand, saltLagoon.copy(favorite = true)), from = stillOld)
-        val saved = reduce(SpotsResult.SaveFinished(id, cache(nordstrand, saltLagoon.copy(favorite = true))), from = cachedWhileSaving)
+        val cachedWhileSaving = reduce(data(nordstrand, longer), from = stillOld)
+        val saved = reduce(SpotsResult.SaveFinished(id, cache(nordstrand, longer)), from = cachedWhileSaving)
 
-        assertTrue(edited.spot("Salt Lagoon").favorite)
-        assertTrue(stillOld.spot("Salt Lagoon").favorite)
+        assertEquals(175.minutes, edited.spot("Salt Lagoon").drive)
+        assertEquals(175.minutes, stillOld.spot("Salt Lagoon").drive)
         assertTrue(stillOld.spot("Salt Lagoon").saving)
         assertTrue(cachedWhileSaving.spot("Salt Lagoon").saving)
-        assertTrue(saved.spot("Salt Lagoon").favorite)
+        assertEquals(175.minutes, saved.spot("Salt Lagoon").drive)
         assertFalse(saved.spot("Salt Lagoon").saving)
         assertTrue(saved.inputs.edits.isEmpty())
         assertTrue(saved.inputs.saving.isEmpty())
@@ -65,40 +54,40 @@ class SpotsReducerTest {
 
     @Test
     fun `a change back to the cached value never shows the value of an earlier save on its way`() {
-        val id = saltLagoon.spot.id
+        val id = saltLagoon.id
         val back =
             reduce(
-                SpotsResult.Edited(id, SpotEdit(driveMinutes = 160, favorite = true)),
-                SpotsResult.Edited(id, SpotEdit(driveMinutes = 160, favorite = false)),
-                // Another change makes the cache emit, still with the old flag.
+                SpotsResult.Edited(id, driveMinutes = 175),
+                SpotsResult.Edited(id, driveMinutes = 160),
+                // Another change makes the cache emit, still with the old drive.
                 data(nordstrand.copy(drive = 135.minutes), saltLagoon),
                 from = loaded,
             )
-        val earlierSaved = reduce(data(nordstrand, saltLagoon.copy(favorite = true)), from = back)
+        val earlierSaved = reduce(data(nordstrand, saltLagoon.copy(drive = 175.minutes)), from = back)
         val done = reduce(SpotsResult.SaveFinished(id, cache(nordstrand, saltLagoon)), from = earlierSaved)
 
-        assertFalse(back.spot("Salt Lagoon").favorite)
+        assertEquals(160.minutes, back.spot("Salt Lagoon").drive)
         assertTrue(back.spot("Salt Lagoon").saving)
-        assertFalse(earlierSaved.spot("Salt Lagoon").favorite)
-        assertFalse(done.spot("Salt Lagoon").favorite)
+        assertEquals(160.minutes, earlierSaved.spot("Salt Lagoon").drive)
+        assertEquals(160.minutes, done.spot("Salt Lagoon").drive)
         assertFalse(done.spot("Salt Lagoon").saving)
     }
 
     @Test
     fun `a write that ends while the tab is not watching the cache leaves nothing behind`() {
-        val salt = saltLagoon.spot.id
-        val nord = nordstrand.spot.id
+        val salt = saltLagoon.id
+        val nord = nordstrand.id
         // No cache emission reaches the tab between the start and the end of either write.
         val ended =
             reduce(
-                SpotsResult.Edited(salt, SpotEdit(135, true)),
+                SpotsResult.Edited(salt, driveMinutes = 135),
                 SpotsResult.RemoveStarted(nord),
-                SpotsResult.SaveFinished(salt, cache(nordstrand, saltLagoon.copy(drive = 135.minutes, favorite = true))),
-                SpotsResult.RemoveFinished(nord, cache(saltLagoon.copy(drive = 135.minutes, favorite = true))),
+                SpotsResult.SaveFinished(salt, cache(nordstrand, saltLagoon.copy(drive = 135.minutes))),
+                SpotsResult.RemoveFinished(nord, cache(saltLagoon.copy(drive = 135.minutes))),
                 from = loaded,
             )
-        // Meanwhile the picker follows Nordstrand Bay again and changes Salt Lagoon.
-        val picked = reduce(data(nordstrand.copy(drive = 60.minutes), saltLagoon.copy(drive = 150.minutes)), from = ended)
+        // Meanwhile the map changes Salt Lagoon and adds a spot.
+        val picked = reduce(data(lakeWeiss.copy(drive = 60.minutes), saltLagoon.copy(drive = 150.minutes)), from = ended)
 
         assertEquals(SpotsInputs(cached = ended.inputs.cached, refresh = ended.inputs.refresh), ended.inputs)
         val shown = (picked.content as Content.Ready).spots
@@ -109,7 +98,7 @@ class SpotsReducerTest {
     @Test
     fun `a failed save shows the spot as cached again`() {
         val failed =
-            reduce(SpotsResult.Edited(nordstrand.spot.id, SpotEdit(135, true)), SpotsResult.SaveFailed(nordstrand.spot.id), from = loaded)
+            reduce(SpotsResult.Edited(nordstrand.id, driveMinutes = 135), SpotsResult.SaveFailed(nordstrand.id), from = loaded)
 
         assertEquals(nordstrand.drive, failed.spot("Nordstrand Bay").drive)
         assertFalse(failed.spot("Nordstrand Bay").saving)
@@ -118,8 +107,8 @@ class SpotsReducerTest {
 
     @Test
     fun `a removed spot drops its change and stays hidden until its removal ends`() {
-        val id = nordstrand.spot.id
-        val removing = reduce(SpotsResult.Edited(id, SpotEdit(135, false)), SpotsResult.RemoveStarted(id), from = loaded)
+        val id = nordstrand.id
+        val removing = reduce(SpotsResult.Edited(id, driveMinutes = 135), SpotsResult.RemoveStarted(id), from = loaded)
         // The save that was running ends first and writes the spot once more.
         val saveEnded = reduce(SpotsResult.SaveFinished(id, cache(nordstrand.copy(drive = 135.minutes), saltLagoon)), from = removing)
         val removed = reduce(SpotsResult.RemoveFinished(id, cache(saltLagoon)), from = saveEnded)
@@ -133,26 +122,30 @@ class SpotsReducerTest {
 
     @Test
     fun `a spot that cannot be removed comes back`() {
-        val failed = reduce(SpotsResult.RemoveStarted(nordstrand.spot.id), SpotsResult.RemoveFailed(nordstrand.spot.id), from = loaded)
+        val failed = reduce(SpotsResult.RemoveStarted(nordstrand.id), SpotsResult.RemoveFailed(nordstrand.id), from = loaded)
 
         assertEquals(listOf("Nordstrand Bay", "Salt Lagoon"), (failed.content as Content.Ready).spots.map { it.name })
     }
 
     @Test
-    fun `a spot comes back at once after undo and the cache read after its restore takes over`() {
-        val back = RemovedSpot(nordstrand.spot.id, "Nordstrand Bay", nordstrand.drive, nordstrand.favorite)
-        val restoring = reduce(data(saltLagoon), SpotsResult.RestoreStarted(back), from = loaded)
-        val restored = reduce(SpotsResult.RestoreFinished(back.id, cache(nordstrand, saltLagoon)), from = restoring)
+    fun `a spot comes back at once after undo and the one added in its place takes over`() {
+        val again = nordstrand.copy(id = SpotId("spt_0002"))
+        val restoring = reduce(data(saltLagoon), SpotsResult.RestoreStarted(nordstrand), from = loaded)
+        // The cache can show the new spot before the restore says it ended: never both.
+        val cached = reduce(data(again, saltLagoon), from = restoring)
+        val restored = reduce(SpotsResult.RestoreFinished(nordstrand.id, cache(again, saltLagoon)), from = cached)
 
         assertTrue(restoring.spot("Nordstrand Bay").restoring)
+        assertEquals(again.id, cached.spot("Nordstrand Bay").id)
+        assertEquals(again.id, restored.spot("Nordstrand Bay").id)
         assertFalse(restored.spot("Nordstrand Bay").restoring)
         assertTrue(restored.inputs.restoring.isEmpty())
     }
 
     @Test
-    fun `a spot that cannot be followed again goes away again`() {
-        val back = RemovedSpot(nordstrand.spot.id, "Nordstrand Bay", nordstrand.drive, nordstrand.favorite)
-        val failed = reduce(data(saltLagoon), SpotsResult.RestoreStarted(back), SpotsResult.RestoreFailed(back.id), from = loaded)
+    fun `a spot that cannot be added again goes away again`() {
+        val failed =
+            reduce(data(saltLagoon), SpotsResult.RestoreStarted(nordstrand), SpotsResult.RestoreFailed(nordstrand.id), from = loaded)
 
         assertEquals(listOf("Salt Lagoon"), (failed.content as Content.Ready).spots.map { it.name })
         assertTrue(failed.inputs.restoring.isEmpty())
@@ -165,55 +158,5 @@ class SpotsReducerTest {
         assertSame(loaded.content, refreshing.content)
         assertTrue(refreshing.isRefreshing)
         assertEquals(160.minutes, refreshing.spot("Salt Lagoon").drive)
-    }
-
-    @Test
-    fun `the tab opens on the map with the whole catalog`() {
-        assertEquals(CatalogView.MAP, withCatalog.view)
-        assertEquals(3, withCatalog.map!!.markers.size)
-        assertFalse(withCatalog.baseMapFailed)
-    }
-
-    @Test
-    fun `a base map that fails before the rider chose a view puts the list on screen by itself`() {
-        val failed = reduce(SpotsResult.MapChange.BaseMapLoaded(loaded = false), from = withCatalog)
-
-        assertEquals(CatalogView.LIST, failed.view)
-        assertTrue(failed.baseMapFailed)
-    }
-
-    @Test
-    fun `the rider can still choose the map after it failed and it stays with its notice`() {
-        val failed = reduce(SpotsResult.MapChange.BaseMapLoaded(loaded = false), from = withCatalog)
-        val chosen = reduce(SpotsResult.MapChange.ViewChosen(CatalogView.MAP), from = failed)
-        val failedAgain = reduce(SpotsResult.MapChange.BaseMapLoaded(loaded = false), from = chosen)
-
-        assertEquals(CatalogView.MAP, chosen.view)
-        assertEquals(CatalogView.MAP, failedAgain.view)
-        assertTrue(failedAgain.baseMapFailed)
-    }
-
-    @Test
-    fun `a rider who chose the map is not moved to the list when it fails`() {
-        val chosen =
-            reduce(
-                SpotsResult.MapChange.ViewChosen(CatalogView.MAP),
-                SpotsResult.MapChange.BaseMapLoaded(loaded = false),
-                from = withCatalog,
-            )
-
-        assertEquals(CatalogView.MAP, chosen.view)
-    }
-
-    @Test
-    fun `another attempt clears the failure and starts the map over and a loaded map is left alone`() {
-        val failed = reduce(SpotsResult.MapChange.BaseMapLoaded(loaded = false), from = withCatalog)
-        val retried = reduce(SpotsResult.MapChange.BaseMapRetried, from = failed)
-        val loadedMap = reduce(SpotsResult.MapChange.BaseMapLoaded(loaded = true), from = withCatalog)
-        val refreshed = reduce(SpotsResult.MapChange.BaseMapRetried, from = loadedMap)
-
-        assertFalse(retried.baseMapFailed)
-        assertEquals(1, retried.map!!.attempt)
-        assertEquals(0, refreshed.map!!.attempt)
     }
 }

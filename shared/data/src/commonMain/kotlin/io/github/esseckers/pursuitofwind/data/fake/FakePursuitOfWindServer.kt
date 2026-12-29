@@ -36,7 +36,7 @@ import kotlin.time.Duration.Companion.seconds
  */
 public class FakePursuitOfWindServer(
     private val clock: Clock,
-    seed: Seed = Seed.default(),
+    seed: Seed = Seed(),
     dispatcher: CoroutineDispatcher? = null,
 ) {
     /** Can be switched at any time, for example by a test while the app runs. */

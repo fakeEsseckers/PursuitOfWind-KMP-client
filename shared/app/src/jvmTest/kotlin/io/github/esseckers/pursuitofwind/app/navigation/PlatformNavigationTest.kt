@@ -25,7 +25,6 @@ import io.github.esseckers.pursuitofwind.core.platform.NotificationPermission
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
-import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
 import io.github.esseckers.pursuitofwind.data.repository.WindowAlertsRepository
 import io.github.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
@@ -34,15 +33,16 @@ import io.github.esseckers.pursuitofwind.feature.spotdetail.at
 import io.github.esseckers.pursuitofwind.testing.HeldRequests
 import io.github.esseckers.pursuitofwind.testing.RecordingBackgroundRefreshScheduler
 import io.github.esseckers.pursuitofwind.testing.RecordingNotificationPermission
+import io.github.esseckers.pursuitofwind.testing.addSpot
 import io.github.esseckers.pursuitofwind.testing.releaseMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.testGraph
+import io.github.esseckers.pursuitofwind.testing.useMainDispatcher
 import io.github.esseckers.pursuitofwind.testing.value
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.setMain
 import org.koin.compose.KoinIsolatedContext
 import org.koin.dsl.module
 import java.util.Locale
@@ -52,8 +52,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
 
 /**
  * The app's navigation with what comes in from the platform, on the real screens and the real data layer: links the
@@ -74,11 +72,8 @@ class PlatformNavigationTest {
                         .get<ProfileRepository>()
                         .save(alex())
                         .value()
-                    graph.koin
-                        .get<SpotRepository>()
-                        .follow(NORDSTRAND, 2.hours, favorite = true)
-                        .value()
                 }
+                graph.addSpot()
             }
         }
     private val graph by lazyGraph
@@ -91,9 +86,9 @@ class PlatformNavigationTest {
     private val systemLocale = Locale.getDefault()
 
     @BeforeTest
-    fun riderFollowingNordstrand() {
+    fun english() {
         // See AppNavigationTest: the desktop test runtime has no main dispatcher.
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        useMainDispatcher(Dispatchers.Unconfined)
         Locale.setDefault(Locale.ENGLISH)
     }
 
@@ -198,7 +193,7 @@ class PlatformNavigationTest {
             onNodeWithTag("tab.profile").performClick()
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("profile.form")).fetchSemanticsNodes().isNotEmpty() }
 
-            assertTrue(graph.koin.get<PendingLinks>().open("pursuitofwind://spot/nordstrand-bay?date=$SATURDAY"))
+            assertTrue(graph.koin.get<PendingLinks>().open("pursuitofwind://spot/${NORDSTRAND.value}?date=$SATURDAY"))
 
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.ready")).fetchSemanticsNodes().isNotEmpty() }
             onNode(isHeading() and hasText("Nordstrand Bay")).assertIsDisplayed()
@@ -214,7 +209,7 @@ class PlatformNavigationTest {
         }
 
     @Test
-    fun `a link to a spot that is in no list says it is not found and fetches no forecast of it`() =
+    fun `a link to a spot that is not the rider's says it is not found and fetches no forecast of it`() =
         runComposeUiTest {
             showApp()
 
@@ -222,40 +217,10 @@ class PlatformNavigationTest {
 
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.missing")).fetchSemanticsNodes().isNotEmpty() }
             onNode(hasText("Spot not found")).assertIsDisplayed()
-            onNodeWithTag("spot.add").assertDoesNotExist()
             onNodeWithContentDescription("Back").performClick()
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
-            // The catalog is asked about the spot first; with no such spot there is nothing to fetch a forecast for.
+            // The rider's spots are asked about it first; it is not among them, so there is no forecast to fetch.
             assertEquals(0, elsewhereForecast.sent)
-        }
-
-    @Test
-    fun `a link to a spot of the catalog shows its forecast and Add to mine follows it`() =
-        runComposeUiTest {
-            showApp()
-
-            assertTrue(links.open("pursuitofwind://spot/salt-lagoon"))
-
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.ready")).fetchSemanticsNodes().isNotEmpty() }
-            onNode(isHeading() and hasText("Salt Lagoon")).assertIsDisplayed()
-            onNodeWithTag("spot.chart").assertIsDisplayed()
-            onNodeWithTag("spot.add").assertIsDisplayed().performClick()
-
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.add")).fetchSemanticsNodes().isEmpty() }
-            // The drive reaches the header with the next snapshot, a moment after the button goes.
-            val drive = isHeading() and hasText("Salt Lagoon") and hasText("1 h drive", substring = true)
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(drive).fetchSemanticsNodes().isNotEmpty() }
-            val followed =
-                runBlocking {
-                    graph.koin
-                        .get<SpotRepository>()
-                        .mySpots
-                        .first()
-                        .value
-                        .single { it.spot.id.value == "salt-lagoon" }
-                }
-            assertEquals(60.minutes, followed.drive)
-            assertTrue(followed.favorite)
         }
 
     private fun ComposeUiTest.showApp() {

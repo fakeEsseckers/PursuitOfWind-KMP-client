@@ -10,12 +10,19 @@ import org.koin.dsl.module
 
 /**
  * The map of spots: its repository over the shared data layer, and its ViewModel, which takes the spot to change and the
- * spot to show, if any.
+ * spot to show, if any, and whether the map is the last step of setting up.
  */
 internal val spotMapModule: Module =
     module {
-        factory<SpotMapRepository> { SpotMapRepositoryImpl(get(), get(), get()) }
-        viewModel { (editing: SpotId?, showing: SpotId?) ->
-            SpotMapViewModel(repository = get(), deviceZone = get(), editing = editing, showing = showing, myLocation = get())
+        factory<SpotMapRepository> { SpotMapRepositoryImpl(get(), get()) }
+        viewModel { (editing: SpotId?, showing: SpotId?, settingUp: Boolean) ->
+            SpotMapViewModel(
+                repository = get(),
+                deviceZone = get(),
+                editing = editing,
+                showing = showing,
+                settingUp = settingUp,
+                myLocation = get(),
+            )
         }
     }

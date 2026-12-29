@@ -2,10 +2,11 @@ package io.github.esseckers.pursuitofwind.data.fake
 
 import io.github.esseckers.pursuitofwind.contract.ApiRoute
 import io.github.esseckers.pursuitofwind.contract.GeoPointDto
+import io.github.esseckers.pursuitofwind.contract.ProblemCode
 import io.github.esseckers.pursuitofwind.contract.SectorDto
 import io.github.esseckers.pursuitofwind.contract.SpotDto
 import io.github.esseckers.pursuitofwind.contract.SpotForecastDto
-import io.github.esseckers.pursuitofwind.contract.SpotPageDto
+import io.github.esseckers.pursuitofwind.contract.SpotListDto
 import io.github.esseckers.pursuitofwind.contract.SpotUpdateDto
 import io.github.esseckers.pursuitofwind.data.fake.internal.PlaceForecasts
 import io.github.esseckers.pursuitofwind.engine.DecisionEngine
@@ -17,25 +18,63 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 
-/** Spots riders add: in the catalog for everyone, with weather of their own place. */
+/** Spots riders add: each rider has their own, with the weather of its place. */
 class RiderSpotsTest {
     @Test
-    fun `a spot a rider adds is in everyone's catalog and has a forecast`() =
+    fun `a new rider has no spots and one they add is theirs with a forecast`() =
+        runTest {
+            val driver = fakeDriver()
+            val alex = driver.signIn()
+
+            assertEquals(emptyList(), driver.spots(alex))
+            val added = driver.add(alex)
+            val forecast =
+                driver
+                    .get(ApiRoute.GET_SPOT_FORECAST, added.id, token = alex, query = mapOf("hours" to "24"))
+                    .decode(SpotForecastDto.serializer())
+
+            assertEquals(listOf(added), driver.spots(alex))
+            assertEquals("Europe/Berlin", added.timeZone)
+            assertEquals(SANDBANK.driveMinutes, added.driveMinutes)
+            assertEquals(24, forecast.hours.size)
+        }
+
+    @Test
+    fun `a spot of another rider is not there to see or change or delete`() =
         runTest {
             val driver = fakeDriver()
             val alex = driver.signIn(installation = 1)
             val jonas = driver.signIn(installation = 2)
+            val added = driver.add(alex)
 
-            val added = driver.send(ApiRoute.CREATE_SPOT, token = alex, value = SANDBANK).decode(SpotDto.serializer())
-            val catalog = driver.call(ApiRoute.LIST_SPOT_CATALOG, token = jonas).decode(SpotPageDto.serializer())
-            val forecast =
-                driver
-                    .get(ApiRoute.GET_SPOT_FORECAST, added.id, token = jonas, query = mapOf("hours" to "24"))
-                    .decode(SpotForecastDto.serializer())
+            val answers =
+                listOf(
+                    driver.call(ApiRoute.GET_SPOT_FORECAST, added.id, token = jonas),
+                    driver.send(ApiRoute.UPDATE_SPOT, added.id, token = jonas, value = MOVED),
+                    driver.call(ApiRoute.DELETE_SPOT, added.id, token = jonas),
+                )
 
-            assertEquals(added, catalog.items.single { it.id == added.id })
-            assertEquals("Europe/Berlin", added.timeZone)
-            assertEquals(24, forecast.hours.size)
+            assertEquals(emptyList(), driver.spots(jonas))
+            assertEquals(listOf(404, 404, 404), answers.map { it.status })
+            assertEquals(setOf(ProblemCode.NOT_FOUND), answers.map { it.problem().code }.toSet())
+            assertEquals(listOf(added), driver.spots(alex))
+        }
+
+    @Test
+    fun `a deleted spot is gone with its forecast and its id is not given out again`() =
+        runTest {
+            val driver = fakeDriver()
+            val alex = driver.signIn()
+            val added = driver.add(alex)
+
+            val deleted = driver.call(ApiRoute.DELETE_SPOT, added.id, token = alex)
+            val again = driver.add(alex)
+
+            assertEquals(204, deleted.status)
+            assertEquals(404, driver.call(ApiRoute.GET_SPOT_FORECAST, added.id, token = alex).status)
+            assertEquals(404, driver.call(ApiRoute.DELETE_SPOT, added.id, token = alex).status)
+            assertNotEquals(added.id, again.id)
+            assertEquals(listOf(again), driver.spots(alex))
         }
 
     @Test
@@ -43,10 +82,10 @@ class RiderSpotsTest {
         runTest {
             val driver = fakeDriver()
             val alex = driver.signIn()
-            val added = driver.send(ApiRoute.CREATE_SPOT, token = alex, value = SANDBANK).decode(SpotDto.serializer())
+            val added = driver.add(alex)
             val northern = driver.meanTemperature(added.id, alex)
 
-            val update = SpotUpdateDto("Mistral Beach", MEDITERRANEAN, EAST)
+            val update = SpotUpdateDto("Mistral Beach", MEDITERRANEAN, EAST, driveMinutes = 90)
             val moved = driver.send(ApiRoute.UPDATE_SPOT, added.id, token = alex, value = update).decode(SpotDto.serializer())
             val southern = driver.meanTemperature(added.id, alex)
 
@@ -54,6 +93,7 @@ class RiderSpotsTest {
             assertEquals(added.id, moved.id)
             assertEquals(added.timeZone, moved.timeZone)
             assertEquals(EAST, moved.waterBearingDeg)
+            assertEquals(90, moved.driveMinutes)
             assertEquals(listOf(SectorDto(sectors.rideable.from.degrees, sectors.rideable.to.degrees)), moved.rideableSectors)
             assertEquals(listOf(SectorDto(sectors.danger.from.degrees, sectors.danger.to.degrees)), moved.dangerSectors)
             assertTrue(southern > northern + 2.0, "$northern °C in the north, $southern °C in the south")
@@ -85,6 +125,12 @@ class RiderSpotsTest {
         assertNotEquals(PlaceForecasts.profile(sandbank, seed = 1), PlaceForecasts.profile(MEDITERRANEAN, seed = 1))
         assertTrue(PlaceForecasts.profile(MEDITERRANEAN, seed = 1).temperatureC > PlaceForecasts.profile(sandbank, seed = 1).temperatureC)
     }
+
+    private suspend fun FakeApiDriver.add(token: String): SpotDto =
+        send(ApiRoute.CREATE_SPOT, token = token, value = SANDBANK).decode(SpotDto.serializer())
+
+    private suspend fun FakeApiDriver.spots(token: String): List<SpotDto> =
+        call(ApiRoute.LIST_SPOTS, token = token).decode(SpotListDto.serializer()).items
 
     /** The mean temperature of the next day at [spotId], as the fake forecasts it. */
     private suspend fun FakeApiDriver.meanTemperature(

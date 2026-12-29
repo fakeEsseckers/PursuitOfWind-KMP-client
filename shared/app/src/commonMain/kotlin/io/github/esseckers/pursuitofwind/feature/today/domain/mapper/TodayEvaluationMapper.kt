@@ -17,7 +17,7 @@ import kotlin.time.Instant
 /** Today and the next two days. */
 internal const val DAYS_SHOWN = DAYS_DECIDED
 
-/** The engine's answer for Today over the favorite spots' cached forecasts. */
+/** The engine's answer for Today over the spots' cached forecasts. */
 internal object TodayEvaluationMapper {
     /** The days from the rider's today in [riderZone] on, at most [days] of them ([DayDecisionsMapper]). */
     fun evaluate(
@@ -27,8 +27,8 @@ internal object TodayEvaluationMapper {
         riderZone: TimeZone,
         days: Int = DAYS_SHOWN,
     ): List<DayEvaluationEntity> {
-        val configs = spots.associate { it.spot.spot.id to it.spot.toSpotConfig() }
-        val hours = spots.associate { it.spot.spot.id to it.hours }
+        val configs = spots.associate { it.spot.id to it.spot.toSpotConfig() }
+        val hours = spots.associate { it.spot.id to it.hours }
         val forecasts = configs.map { (id, config) -> SpotForecast(config, hours.getValue(id)) }
         return DayDecisionsMapper
             .decide(forecasts, profile.rider, now, riderZone, days)

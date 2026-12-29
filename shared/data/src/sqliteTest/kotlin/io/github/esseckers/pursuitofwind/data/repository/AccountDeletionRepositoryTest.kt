@@ -1,6 +1,5 @@
 package io.github.esseckers.pursuitofwind.data.repository
 
-import androidx.room3.useReaderConnection
 import io.github.esseckers.pursuitofwind.contract.AnonymousSignInRequestDto
 import io.github.esseckers.pursuitofwind.contract.ApiRoute
 import io.github.esseckers.pursuitofwind.contract.PlatformDto
@@ -12,7 +11,6 @@ import io.github.esseckers.pursuitofwind.data.model.NotifiedWindow
 import io.github.esseckers.pursuitofwind.data.model.Outcome
 import io.github.esseckers.pursuitofwind.data.network.answerLost
 import io.github.esseckers.pursuitofwind.data.network.forwardingEngine
-import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -25,32 +23,21 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
 
 /** `AccountRepository.deleteAccount()` on the real data layer over the fake backend. */
 class AccountDeletionRepositoryTest {
-    private val saltLagoon = SpotId("salt-lagoon")
-
-    private suspend fun DataHarness.rows(table: String): Int =
-        database.useReaderConnection { connection ->
-            connection.usePrepared("SELECT COUNT(*) FROM $table") { statement ->
-                statement.step()
-                statement.getLong(0).toInt()
-            }
-        }
-
-    /** A rider with a profile, a followed spot, announced windows, a language and the alerts on. */
+    /** A rider with a profile, a spot, announced windows, a language and the alerts on. */
     private suspend fun DataHarness.settleIn() {
         profiles.save(ALEX).value()
-        spots.refreshCatalog().value()
-        spots.follow(saltLagoon, drive = 160.minutes, favorite = true).value()
-        forecasts.refresh(saltLagoon).value()
+        val spot = addSpot()
+        spots.refresh().value()
+        forecasts.refresh(spot.id).value()
         preferences.setLanguage(AppLanguage.RUSSIAN).value()
         alerts.setEnabled(true).value()
         val start = clock.now() + 5.hours
-        alerts.saveNotified(listOf(NotifiedWindow(saltLagoon, LocalDate(2026, 7, 16), start, start + 3.hours))).value()
+        alerts.saveNotified(listOf(NotifiedWindow(spot.id, LocalDate(2026, 7, 16), start, start + 3.hours))).value()
         assertTrue(preferences.claimLocationAsk().value())
-        CacheOwnership.USER_TABLES.forEach { assertTrue(rows(it) > 0, it) }
+        tables().forEach { assertTrue(rows(it) > 0, it) }
     }
 
     @Test
@@ -67,8 +54,7 @@ class AccountDeletionRepositoryTest {
                 assertNull(alex.account.userId.value)
                 assertNull(alex.network.tokens.read("session"))
                 assertNull(alex.network.tokens.read("installation_id"))
-                CacheOwnership.USER_TABLES.forEach { assertEquals(0, alex.rows(it), it) }
-                CacheOwnership.SHARED_TABLES.forEach { assertTrue(alex.rows(it) > 0, it) }
+                alex.tables().forEach { assertEquals(0, alex.rows(it), it) }
                 assertNull(
                     alex.profiles.profile
                         .first()
@@ -79,12 +65,7 @@ class AccountDeletionRepositoryTest {
                         .first()
                         .updatedAt,
                 )
-                assertEquals(
-                    emptyList(),
-                    alex.spots.mySpots
-                        .first()
-                        .value,
-                )
+                assertEquals(emptyList(), alex.cachedSpots())
                 assertFalse(alex.alerts.enabled.first())
                 assertEquals(emptyList(), alex.alerts.notified().value())
                 assertEquals(AppLanguage.RUSSIAN, alex.preferences.language.first())
@@ -106,14 +87,9 @@ class AccountDeletionRepositoryTest {
 
                 assertNotEquals(oldUser, newUser)
                 assertEquals(newUser, alex.account.userId.value)
-                alex.spots.refreshMySpots().value()
+                alex.spots.refresh().value()
                 alex.profiles.refresh().value()
-                assertEquals(
-                    emptyList(),
-                    alex.spots.mySpots
-                        .first()
-                        .value,
-                )
+                assertEquals(emptyList(), alex.cachedSpots())
                 assertNull(
                     alex.profiles.profile
                         .first()
@@ -138,7 +114,7 @@ class AccountDeletionRepositoryTest {
                 assertEquals(user, alex.account.userId.value)
                 assertNotNull(alex.network.tokens.read("session"))
                 assertNotNull(alex.network.tokens.read("installation_id"))
-                CacheOwnership.USER_TABLES.forEach { assertTrue(alex.rows(it) > 0, it) }
+                alex.tables().forEach { assertTrue(alex.rows(it) > 0, it) }
                 assertEquals(
                     ALEX.own.weightKg,
                     alex.profiles.profile
@@ -219,7 +195,7 @@ class AccountDeletionRepositoryTest {
                         .first()
                         .value,
                 )
-                CacheOwnership.USER_TABLES.forEach { assertEquals(0, alex.rows(it), it) }
+                alex.tables().forEach { assertEquals(0, alex.rows(it), it) }
             }
         }
 }

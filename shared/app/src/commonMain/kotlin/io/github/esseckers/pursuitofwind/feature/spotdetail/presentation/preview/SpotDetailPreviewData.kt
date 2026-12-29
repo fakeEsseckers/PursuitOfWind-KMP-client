@@ -4,7 +4,6 @@ import io.github.esseckers.pursuitofwind.core.refresh.RefreshStatus
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
-import io.github.esseckers.pursuitofwind.data.model.MySpot
 import io.github.esseckers.pursuitofwind.data.model.Profile
 import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
@@ -19,7 +18,6 @@ import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.engine.model.ThunderRisk
 import io.github.esseckers.pursuitofwind.engine.model.WindSpeed
 import io.github.esseckers.pursuitofwind.feature.spotdetail.domain.entity.SpotDetailSnapshotEntity
-import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.Selection
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailInputs
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.viewmodel.SpotDetailReducer
@@ -38,8 +36,7 @@ import kotlin.time.Instant
  * Nordstrand Bay from Saturday 08:00. Saturday builds to 18–22 kn from the southwest between 13:00 and 17:00, Sunday is
  * windy but gusty, Monday turns offshore. The models disagree a little everywhere, so the band shows. The states are
  * computed by the real mapper and engine, so they are what the app would show for this forecast. [ready] is today
- * (Saturday, from 08:00); [tomorrow] is Sunday; [catalogSpot] is a spot of the catalog that the rider does not follow,
- * with "Add to mine".
+ * (Saturday, from 08:00); [tomorrow] is Sunday.
  */
 internal object SpotDetailPreviewData {
     val zone: TimeZone = TimeZone.of("Europe/Berlin")
@@ -55,7 +52,7 @@ internal object SpotDetailPreviewData {
     val loading: SpotDetailState = state(hours = emptyList(), refresh = RefreshStatus(refreshing = true, startedAt = saturday8am))
     val error: SpotDetailState = state(hours = emptyList(), refresh = RefreshStatus(finished = true, error = AppError.Network))
     val notFound: SpotDetailState =
-        state(spot = null, catalogSpot = null, refresh = RefreshStatus(finished = true, startedAt = saturday8am))
+        state(spot = null, refresh = RefreshStatus(finished = true, startedAt = saturday8am))
 
     /** 16:11 on Saturday: the forecast starts at the current hour, so eight hours of the day are left. */
     val lateToday: SpotDetailState = leftAt(hoursGone = 8)
@@ -65,41 +62,30 @@ internal object SpotDetailPreviewData {
 
     val tomorrow: SpotDetailState = state { it.copy(date = LocalDate(2026, 10, 25)) }
     val mapOffline: SpotDetailState = state { it.copy(baseMapFailed = true) }
-    val catalogSpot: SpotDetailState = state(spot = null, catalogSpot = spot().spot)
-    val adding: SpotDetailState = state(spot = null, catalogSpot = spot().spot) { it.copy(adding = true) }
-    val addFailed: SpotDetailState = state(spot = null, catalogSpot = spot().spot) { it.copy(addError = AppError.Network) }
 
     private fun leftAt(hoursGone: Int): SpotDetailState =
         state(hours = hours.drop(hoursGone)) { it.copy(now = saturday8am + hoursGone.hours + 11.minutes) }
 
-    fun spot(): MySpot =
-        MySpot(
-            spot =
-                Spot(
-                    spotId,
-                    "Nordstrand Bay",
-                    GeoPoint(54.5, 8.8),
-                    zone,
-                    listOf(Sector.of(180.0, 300.0)),
-                    emptyList(),
-                    Bearing(240.0),
-                    "usr_andrei",
-                    Instant.parse("2026-04-11T09:20:00Z"),
-                ),
+    fun spot(): Spot =
+        Spot(
+            id = spotId,
+            name = "Nordstrand Bay",
+            location = GeoPoint(54.5, 8.8),
+            timeZone = zone,
+            rideableSectors = listOf(Sector.of(180.0, 300.0)),
+            dangerSectors = emptyList(),
+            water = Bearing(240.0),
             drive = 2.hours,
-            favorite = true,
         )
 
     fun state(
-        spot: MySpot? = spot(),
-        catalogSpot: Spot? = spot?.spot,
+        spot: Spot? = spot(),
         hours: List<ForecastHour> = this.hours,
         refresh: RefreshStatus = RefreshStatus(finished = true, startedAt = saturday8am - 5.minutes),
         adjust: (SpotDetailInputs) -> SpotDetailInputs = { it },
     ): SpotDetailState {
         val fetched = saturday8am - 5.minutes
-        val snapshot =
-            SpotDetailSnapshotEntity(Cached(profile, fetched), Cached(spot, fetched), Cached(hours, fetched), Cached(catalogSpot, fetched))
+        val snapshot = SpotDetailSnapshotEntity(Cached(profile, fetched), Cached(spot, fetched), Cached(hours, fetched))
         // Through the real reducer, as the screen gets it: the selection result maps these inputs.
         val inputs =
             adjust(SpotDetailInputs(spotId = spotId, snapshot = snapshot, now = saturday8am + 20.minutes, refresh = refresh))

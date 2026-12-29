@@ -3,13 +3,10 @@ package io.github.esseckers.pursuitofwind.data.internal.network
 import io.github.esseckers.pursuitofwind.contract.ApiHeaders
 import io.github.esseckers.pursuitofwind.contract.ApiRoute
 import io.github.esseckers.pursuitofwind.contract.CreateSpotRequestDto
-import io.github.esseckers.pursuitofwind.contract.MySpotDto
-import io.github.esseckers.pursuitofwind.contract.MySpotListDto
-import io.github.esseckers.pursuitofwind.contract.MySpotUpdateDto
 import io.github.esseckers.pursuitofwind.contract.RiderProfileDto
 import io.github.esseckers.pursuitofwind.contract.SpotDto
 import io.github.esseckers.pursuitofwind.contract.SpotForecastDto
-import io.github.esseckers.pursuitofwind.contract.SpotPageDto
+import io.github.esseckers.pursuitofwind.contract.SpotListDto
 import io.github.esseckers.pursuitofwind.contract.SpotUpdateDto
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -54,14 +51,7 @@ internal class PursuitOfWindApi(
         key: String,
     ): RiderProfileDto = send(ApiRoute.PUT_PROFILE, key = key) { json(profile) }.ok().body()
 
-    suspend fun spotCatalogPage(
-        cursor: String?,
-        limit: Int,
-    ): SpotPageDto =
-        send(ApiRoute.LIST_SPOT_CATALOG) {
-            cursor?.let { parameter("cursor", it) }
-            parameter("limit", limit)
-        }.ok().body()
+    suspend fun spots(): SpotListDto = send(ApiRoute.LIST_SPOTS).ok().body()
 
     suspend fun createSpot(
         request: CreateSpotRequestDto,
@@ -74,19 +64,11 @@ internal class PursuitOfWindApi(
         key: String,
     ): SpotDto = send(ApiRoute.UPDATE_SPOT, spotId, key = key) { json(update) }.ok().body()
 
-    suspend fun mySpots(): MySpotListDto = send(ApiRoute.LIST_MY_SPOTS).ok().body()
-
-    suspend fun putMySpot(
-        spotId: String,
-        update: MySpotUpdateDto,
-        key: String,
-    ): MySpotDto = send(ApiRoute.PUT_MY_SPOT, spotId, key = key) { json(update) }.ok().body()
-
-    suspend fun deleteMySpot(
+    suspend fun deleteSpot(
         spotId: String,
         key: String,
     ) {
-        send(ApiRoute.DELETE_MY_SPOT, spotId, key = key).ok()
+        send(ApiRoute.DELETE_SPOT, spotId, key = key).ok()
     }
 
     suspend fun forecast(

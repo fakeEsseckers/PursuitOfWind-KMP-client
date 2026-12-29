@@ -15,8 +15,8 @@ import io.github.esseckers.pursuitofwind.feature.today.at
 import io.github.esseckers.pursuitofwind.feature.today.day
 import io.github.esseckers.pursuitofwind.feature.today.domain.entity.DayEvaluationEntity
 import io.github.esseckers.pursuitofwind.feature.today.domain.entity.SpotForecastEntity
-import io.github.esseckers.pursuitofwind.feature.today.mySpot
 import io.github.esseckers.pursuitofwind.feature.today.saturdayOn
+import io.github.esseckers.pursuitofwind.feature.today.spot
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,7 +30,7 @@ class TodayEvaluationMapperTest {
         now: Instant = THURSDAY_8AM,
         zone: TimeZone = BERLIN,
     ): List<DayEvaluationEntity> =
-        TodayEvaluationMapper.evaluate(alex(), listOf(SpotForecastEntity(mySpot("nordstrand-bay", zone = zone), hours)), now, BERLIN)
+        TodayEvaluationMapper.evaluate(alex(), listOf(SpotForecastEntity(spot("nordstrand-bay", zone = zone), hours)), now, BERLIN)
 
     private fun DayEvaluationEntity.windKnots(): Pair<Int?, Int?> = windLow?.rounded(WindUnit.KNOTS) to windHigh?.rounded(WindUnit.KNOTS)
 

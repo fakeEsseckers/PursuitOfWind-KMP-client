@@ -16,12 +16,10 @@ public enum class ApiRoute(
     DELETE_ACCOUNT("DELETE", "/v1/me"),
     GET_PROFILE("GET", "/v1/me/profile"),
     PUT_PROFILE("PUT", "/v1/me/profile"),
-    LIST_SPOT_CATALOG("GET", "/v1/spots/catalog"),
+    LIST_SPOTS("GET", "/v1/spots"),
     CREATE_SPOT("POST", "/v1/spots"),
     UPDATE_SPOT("PUT", "/v1/spots/{spotId}"),
-    LIST_MY_SPOTS("GET", "/v1/me/spots"),
-    PUT_MY_SPOT("PUT", "/v1/me/spots/{spotId}"),
-    DELETE_MY_SPOT("DELETE", "/v1/me/spots/{spotId}"),
+    DELETE_SPOT("DELETE", "/v1/spots/{spotId}"),
     GET_SPOT_FORECAST("GET", "/v1/spots/{spotId}/forecast"),
     ;
 

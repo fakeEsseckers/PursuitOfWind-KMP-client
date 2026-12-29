@@ -5,12 +5,10 @@ import io.github.esseckers.pursuitofwind.data.model.AppLanguage
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
 import io.github.esseckers.pursuitofwind.data.model.errorOrNull
 import io.github.esseckers.pursuitofwind.data.model.outcomeOf
-import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Duration.Companion.minutes
 
 /**
  * A device whose own storage fails says so, and does not send a change it cannot keep; a change the server made is not
@@ -48,10 +46,10 @@ class StorageFailureTest {
         runTest {
             world {
                 val alex = device()
-                alex.spots.refreshMySpots().value()
+                alex.spots.refresh().value()
                 alex.disk.full = true
 
-                val followed = alex.spots.follow(SpotId("salt-lagoon"), drive = 60.minutes, favorite = true).value()
+                val added = alex.addSpot()
                 assertEquals(
                     WindUnit.BEAUFORT,
                     alex.profiles
@@ -61,14 +59,9 @@ class StorageFailureTest {
                 )
 
                 alex.disk.full = false
-                alex.spots.refreshMySpots().value()
+                alex.spots.refresh().value()
                 alex.profiles.refresh().value()
-                assertEquals(
-                    listOf(followed),
-                    alex.spots.mySpots
-                        .first()
-                        .value,
-                )
+                assertEquals(listOf(added), alex.cachedSpots())
                 assertEquals(
                     WindUnit.BEAUFORT,
                     alex.profiles.profile

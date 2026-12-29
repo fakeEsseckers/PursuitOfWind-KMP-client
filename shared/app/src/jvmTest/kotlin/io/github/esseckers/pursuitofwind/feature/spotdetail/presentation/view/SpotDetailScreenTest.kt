@@ -27,7 +27,6 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -244,8 +243,8 @@ class SpotDetailScreenTest {
             assertEquals(1, mapOpened)
             val shown = checkNotNull(runOnIdle { map.preview })
             assertTrue(shown.preview)
-            assertEquals(data.spot().spot.location, shown.pin)
-            assertEquals(data.spot().spot.water, shown.water)
+            assertEquals(data.spot().location, shown.pin)
+            assertEquals(data.spot().water, shown.water)
         }
 
     @Test
@@ -280,65 +279,18 @@ class SpotDetailScreenTest {
         }
 
     @Test
-    fun `a spot the rider follows has no button to add it`() =
-        runComposeUiTest {
-            show(data.ready)
-
-            onNodeWithTag("spot.add").assertDoesNotExist()
-        }
-
-    @Test
-    fun `a spot of the catalog shows its forecast without a drive and offers Add to mine`() =
-        runComposeUiTest {
-            show(data.catalogSpot)
-
-            onNode(isHeading() and hasText("Nordstrand Bay")).assert(hasText("Updated 25 min ago"))
-            onNodeWithTag("spot.chart").assertIsDisplayed()
-            onNodeWithTag("spot.add").assertIsDisplayed().assert(hasText("Add to mine")).performClick()
-
-            assertEquals(listOf<SpotDetailIntent>(SpotDetailIntent.Add), intents)
-        }
-
-    @Test
-    fun `while a spot is added the button is busy and takes no taps, and a failure says why above it`() =
-        runComposeUiTest {
-            var state by mutableStateOf(data.adding)
-            setContent {
-                PursuitOfWindTheme {
-                    SpotDetailScreen(
-                        state = state,
-                        map = map,
-                        onIntent = { intents += it },
-                        onBack = {},
-                        onOpenMap = {},
-                        onRoute = {},
-                        onOpenForecastSource = {},
-                    )
-                }
-            }
-
-            onNodeWithTag("spot.add").assertIsDisplayed().assert(isNotEnabled()).performClick()
-            assertEquals(emptyList(), intents)
-
-            state = data.addFailed
-            onNodeWithTag("spot.addError").assert(hasText("No connection. Check your internet and try again."))
-            onNodeWithTag("spot.add").assertIsDisplayed().performClick()
-            assertEquals(listOf<SpotDetailIntent>(SpotDetailIntent.Add), intents)
-        }
-
-    @Test
     fun `the content ends clear of the floating button on a phone`() =
         runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
-            show(data.catalogSpot)
+            show(data.ready)
 
             // To the very end of the content: scrolling its last line into view would stop as soon as it shows.
             onNodeWithTag("spot.ready").performTouchInput { repeat(4) { swipeUp() } }
             val credit = onNodeWithTag("forecast.source").getUnclippedBoundsInRoot()
-            val button = onNodeWithTag("spot.add").getUnclippedBoundsInRoot()
+            val button = onNodeWithTag("spot.route").getUnclippedBoundsInRoot()
             assertTrue(credit.bottom <= button.top, "$credit $button")
             // Bottom centre.
             val buttonCentre =
-                onNodeWithTag("spot.add")
+                onNodeWithTag("spot.route")
                     .fetchSemanticsNode()
                     .boundsInRoot.center.x
             assertEquals(onRoot().fetchSemanticsNode().size.width / 2f, buttonCentre, 1f)
@@ -349,7 +301,6 @@ class SpotDetailScreenTest {
         runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
             show(data.ready)
 
-            onNodeWithTag("spot.add").assertDoesNotExist()
             onNodeWithTag("spot.route")
                 .assertIsDisplayed()
                 .assert(hasText("Route"))
@@ -365,21 +316,6 @@ class SpotDetailScreenTest {
             val bounds = onNodeWithTag("spot.route").fetchSemanticsNode().boundsInRoot
             assertEquals(onRoot().fetchSemanticsNode().size.width / 2f, bounds.center.x, 1f)
             assertTrue(bounds.bottom <= onRoot().fetchSemanticsNode().size.height)
-        }
-
-    @Test
-    fun `a spot of the catalog has both buttons, Add to mine above Route, and the content scrolls clear of both`() =
-        runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
-            show(data.catalogSpot)
-
-            onNodeWithTag("spot.route").assertIsDisplayed().performClick()
-            assertEquals(listOf(GeoPoint(54.50, 8.80)), routes)
-            onNodeWithTag("spot.ready").performTouchInput { repeat(4) { swipeUp() } }
-            val credit = onNodeWithTag("forecast.source").getUnclippedBoundsInRoot()
-            val add = onNodeWithTag("spot.add").getUnclippedBoundsInRoot()
-            val route = onNodeWithTag("spot.route").getUnclippedBoundsInRoot()
-            assertTrue(add.bottom <= route.top, "$add $route")
-            assertTrue(credit.bottom <= add.top, "$credit $add")
         }
 
     @Test
@@ -406,17 +342,15 @@ class SpotDetailScreenTest {
         }
 
     @Test
-    fun `both buttons and a failure above them fit a narrow phone at twice the font size`() =
+    fun `the Route button fits a narrow phone at twice the font size`() =
         runSkikoComposeUiTest(size = Size(NARROW_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
-            show(data.addFailed, fontScale = 2f)
+            show(data.ready, fontScale = 2f)
 
             val width = onRoot().fetchSemanticsNode().size.width
             val height = onRoot().fetchSemanticsNode().size.height
-            listOf("spot.addError", "spot.add", "spot.route").forEach { tag ->
-                val bounds = onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-                assertTrue(bounds.left >= 0f && bounds.right <= width && bounds.bottom <= height, "$tag $bounds")
-            }
-            onAllNodes(hasText("Route") or hasText("Add to mine"), useUnmergedTree = true).fetchSemanticsNodes().forEach { node ->
+            val bounds = onNodeWithTag("spot.route").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue(bounds.left >= 0f && bounds.right <= width && bounds.bottom <= height, "$bounds")
+            onAllNodes(hasText("Route"), useUnmergedTree = true).fetchSemanticsNodes().forEach { node ->
                 val layouts = mutableListOf<TextLayoutResult>()
                 node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
                 assertTrue(
@@ -577,7 +511,6 @@ class SpotDetailScreenTest {
             onNodeWithTag("spot.retry").performClick()
             state = data.notFound
             onNodeWithTag("spot.missing").assert(hasAnyDescendant(hasText("Spot not found")))
-            onNodeWithTag("spot.add").assertDoesNotExist()
 
             assertEquals(listOf<SpotDetailIntent>(SpotDetailIntent.Refresh), intents)
         }
@@ -586,14 +519,13 @@ class SpotDetailScreenTest {
     fun `russian speakers get the screen in russian`() =
         runComposeUiTest {
             Locale.setDefault(Locale.forLanguageTag("ru"))
-            show(data.catalogSpot)
+            show(data.ready)
 
-            onNode(isHeading() and hasText("Nordstrand Bay")).assert(hasText("Обновлено 25 минут назад"))
+            onNode(isHeading() and hasText("Nordstrand Bay")).assert(hasText("2 часа в дороге · Обновлено 25 минут назад"))
             onNodeWithTag("spot.hour.5")
                 .assert(hasContentDescription("Сегодня 13:00: 20 уз, порывы 25 уз, ветер западный, ПОГНАЛИ, в твоей сессии"))
             onNodeWithTag("spot.details").assert(hasText("ветер юго-западный", substring = true))
             onNodeWithTag("spot.map").assert(hasContentDescription("Карта: Nordstrand Bay"))
-            onNodeWithTag("spot.add").assert(hasText("Добавить к моим"))
             onNodeWithTag(
                 "spot.route",
             ).assert(hasText("Маршрут")).assert(hasContentDescription("Показать маршрут до Nordstrand Bay на карте"))

@@ -9,9 +9,8 @@ import kotlin.math.roundToLong
 import kotlin.random.Random
 
 /**
- * The weather of a spot a rider added, worked out from where it is, since nobody wrote a profile for it as for the
- * seeded spots. The same place and seed always give the same profile; the wind comes from any direction, so a spot's
- * sectors decide whether it works there, and it is warmer nearer the equator. Runs drift as on the seeded spots.
+ * The weather of a spot, worked out from where it is. The same place and seed always give the same profile; the wind
+ * comes from any direction, so a spot's sectors decide whether it works there, and it is warmer nearer the equator.
  */
 internal object PlaceForecasts {
     private val MEAN_KN = 10.0..16.0

@@ -38,21 +38,15 @@ class ApiLimitsContractTest {
     }
 
     @Test
-    fun `the drive to a followed spot`() {
-        listOf("MySpot", "MySpotUpdate").forEach { schema ->
+    fun `the drive to a spot`() {
+        listOf("Spot", "CreateSpotRequest", "SpotUpdate").forEach { schema ->
             assertEquals(0.0, field(schema, "driveMinutes", "minimum"), schema)
-            assertEquals(ApiLimits.MySpot.DRIVE_MAX_MINUTES.toDouble(), field(schema, "driveMinutes", "maximum"), schema)
+            assertEquals(ApiLimits.Spot.DRIVE_MAX_MINUTES.toDouble(), field(schema, "driveMinutes", "maximum"), schema)
         }
     }
 
     @Test
-    fun `pages and forecast hours`() {
-        val limit =
-            OpenApiSpec.root
-                .obj("components")
-                .obj("parameters")
-                .obj("Limit")
-                .obj("schema")
+    fun `forecast hours`() {
         val hours =
             OpenApiSpec
                 .operation("GET", "/v1/spots/{spotId}/forecast")
@@ -62,7 +56,6 @@ class ApiLimitsContractTest {
                 .single { it["name"]?.jsonPrimitive?.content == "hours" }
                 .obj("schema")
 
-        assertEquals(ApiLimits.Paging.LIMIT_MAX.toDouble(), limit.limit("maximum"))
         assertEquals(ApiLimits.Forecast.HOURS_MAX.toDouble(), hours.limit("maximum"))
     }
 

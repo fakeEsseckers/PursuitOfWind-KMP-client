@@ -164,7 +164,7 @@ private fun confidenceHint(confidence: Confidence): String? =
         Confidence.HIGH, Confidence.MEDIUM -> null
     }
 
-/** With one favorite spot the whole card opens it; with several, each spot is a chip that opens that spot. */
+/** With one spot the whole card opens it; with several, each spot is a chip that opens that spot. */
 @Composable
 private fun NoGoCard(
     day: DayUi.NoGo,

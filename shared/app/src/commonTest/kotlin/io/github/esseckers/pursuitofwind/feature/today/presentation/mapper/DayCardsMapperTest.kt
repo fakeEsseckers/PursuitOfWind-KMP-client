@@ -21,11 +21,11 @@ import io.github.esseckers.pursuitofwind.feature.today.day
 import io.github.esseckers.pursuitofwind.feature.today.domain.entity.SpotForecastEntity
 import io.github.esseckers.pursuitofwind.feature.today.domain.mapper.TodayEvaluationMapper
 import io.github.esseckers.pursuitofwind.feature.today.hour
-import io.github.esseckers.pursuitofwind.feature.today.mySpot
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.DayUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.SpotChipUi
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.WindRange
 import io.github.esseckers.pursuitofwind.feature.today.saturdayOn
+import io.github.esseckers.pursuitofwind.feature.today.spot
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
@@ -44,7 +44,7 @@ class DayCardsMapperTest {
     ): List<DayUi> {
         val spots =
             forecasts.map { (id, hours) ->
-                SpotForecastEntity(mySpot(id, name = NAMES.getValue(id), location = PLACES.getValue(id)), hours)
+                SpotForecastEntity(spot(id, name = NAMES.getValue(id), location = PLACES.getValue(id)), hours)
             }
         val days = TodayEvaluationMapper.evaluate(rider, spots, now, riderZone)
         return DayCardsMapper(profile = rider, spots = spots, now = now, riderZone = riderZone).map(days)
@@ -190,7 +190,7 @@ class DayCardsMapperTest {
     @Test
     fun `a spot behind the time zone of the rider does not bring back yesterday`() {
         // 00:30 on Friday in Berlin, where the rider is, is still Thursday 23:30 in London, where the spot is.
-        val londonSpot = SpotForecastEntity(mySpot("nordstrand-bay", zone = TimeZone.of("Europe/London")), saturdayOn())
+        val londonSpot = SpotForecastEntity(spot("nordstrand-bay", zone = TimeZone.of("Europe/London")), saturdayOn())
         val days = TodayEvaluationMapper.evaluate(alex(), listOf(londonSpot), now = at(FRIDAY, 0, 30), riderZone = BERLIN)
         val cards = DayCardsMapper(alex(), listOf(londonSpot), now = at(FRIDAY, 0, 30), riderZone = BERLIN).map(days)
 

@@ -10,13 +10,10 @@ internal class AccountRoutes(
     }
 }
 
-/**
- * Removes [userId] as the spec's `deleteAccount` describes. The spots the rider added stay in the catalog with their
- * `createdBy`; ids are never reused, so nobody can ever change them again.
- */
+/** Removes [userId] and everything of theirs, as the spec's `deleteAccount` describes. */
 internal fun FakeState.deleteAccount(userId: String) {
     profiles.remove(userId)
-    followedSpots.remove(userId)
+    spots.values.removeAll { it.userId == userId }
     accessTokens.values.removeAll { it.userId == userId }
     refreshTokens.values.removeAll { it == userId }
     idempotency.keys.removeAll { it.userId == userId }

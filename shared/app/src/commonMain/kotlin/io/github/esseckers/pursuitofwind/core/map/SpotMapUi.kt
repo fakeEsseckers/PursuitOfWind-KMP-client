@@ -9,7 +9,7 @@ import kotlin.math.cos
 import kotlin.math.log2
 
 /**
- * What a [SpotMap] draws: the spots of the catalog, and while the rider places a spot, its [pin], an arrow towards its
+ * What a [SpotMap] draws: the rider's spots, and while the rider places a spot, its [pin], an arrow towards its
  * [water] and the [sectors] that follow from it. The map opens at [start]; each [attempt] loads the base map again.
  * [position] is the rider's own position on it. A [preview] is a picture of one place: the pin of that spot with its
  * water, and nothing to press, drag or ask.
@@ -38,12 +38,11 @@ internal data class MyPositionUi(
     val byRider: Boolean = false,
 )
 
-/** A spot of the catalog on the map; the rider's favorites ([followed]) stand out, the [selected] one most. */
+/** One of the rider's spots on the map; the [selected] one stands out. */
 internal data class SpotMarkerUi(
     val id: SpotId,
     val name: String,
     val location: GeoPoint,
-    val followed: Boolean,
     val selected: Boolean,
 )
 

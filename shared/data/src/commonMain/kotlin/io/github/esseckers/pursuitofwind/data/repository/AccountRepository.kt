@@ -17,7 +17,7 @@ public class AccountRepository internal constructor(
     private val userCache: UserCache,
     private val clients: HttpClients,
 ) {
-    /** The signed-in user, null until the first sign-in; screens use it to tell the spots "I" added from the others. */
+    /** The signed-in user, null until the first sign-in. */
     public val userId: StateFlow<String?> = session.userId
 
     /** Signs in unless a session exists and returns the user id. Other calls sign in on their own when needed. */

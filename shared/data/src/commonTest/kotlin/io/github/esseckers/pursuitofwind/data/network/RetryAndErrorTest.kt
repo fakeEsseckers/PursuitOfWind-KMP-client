@@ -49,11 +49,11 @@ class RetryAndErrorTest {
         runTest {
             val server = fakeServer()
             val device = NetworkHarness(server.engine)
-            device.api.mySpots()
+            device.api.spots()
             server.networkMode = NetworkMode.OFFLINE
 
             val start = testTimeSource.markNow()
-            val result = outcome { device.api.mySpots() }
+            val result = outcome { device.api.spots() }
 
             assertEquals(AppError.Network, result.errorOrNull())
             assertEquals((500 + 1_000 + 2_000).milliseconds, start.elapsedNow())
@@ -65,7 +65,7 @@ class RetryAndErrorTest {
             val device = NetworkHarness(serverAnswering(HttpStatusCode.ServiceUnavailable))
             device.session.tokens()
 
-            val read = outcome { device.api.mySpots() }
+            val read = outcome { device.api.spots() }
             val readAttempts = device.apiSends.size.also { device.apiSends.clear() }
             val write = outcome { device.api.createSpot(newSpot("Spot"), key(1)) }
             val writeAttempts = device.apiSends.size.also { device.apiSends.clear() }
@@ -83,7 +83,7 @@ class RetryAndErrorTest {
             val device = NetworkHarness(serverAnswering(HttpStatusCode.InternalServerError))
             device.session.tokens()
 
-            val result = outcome { device.api.mySpots() }
+            val result = outcome { device.api.spots() }
 
             assertEquals(AppError.Server(500), result.errorOrNull())
             assertEquals(1, device.apiSends.size)
@@ -94,17 +94,23 @@ class RetryAndErrorTest {
         runTest {
             val server = fakeServer()
             val device = NetworkHarness(server.engine)
-            device.api.mySpots()
+            device.api.spots()
             server.networkMode = NetworkMode.FLAKY
 
             val results =
                 (1..10).map { n -> outcome { device.api.createSpot(newSpot("Spot $n"), key(n)) } } +
-                    (1..10).map { outcome { device.api.mySpots() } }
+                    (1..10).map { outcome { device.api.spots() } }
             server.networkMode = NetworkMode.NORMAL
 
             assertTrue(results.all { it is Outcome.Success }, results.toString())
             assertTrue(device.apiSends.size > results.size + 1, "FLAKY should have caused retries")
-            assertEquals(10, device.catalog().count { it.name.startsWith("Spot ") })
+            assertEquals(
+                10,
+                device.api
+                    .spots()
+                    .items
+                    .count { it.name.startsWith("Spot ") },
+            )
         }
 
     @Test
@@ -114,7 +120,7 @@ class RetryAndErrorTest {
             val device = NetworkHarness(server.engine)
             val owner = NetworkHarness(server.engine)
             val added = owner.api.createSpot(newSpot("Private"), key(1))
-            val update = SpotUpdateDto("Renamed", added.location, added.waterBearingDeg)
+            val update = SpotUpdateDto("Renamed", added.location, added.waterBearingDeg, added.driveMinutes)
 
             val errors =
                 listOf(
@@ -126,7 +132,7 @@ class RetryAndErrorTest {
             assertEquals(
                 listOf(
                     AppError.Rejected(404, ProblemCode.NOT_FOUND),
-                    AppError.Rejected(403, ProblemCode.NOT_THE_CREATOR),
+                    AppError.Rejected(404, ProblemCode.NOT_FOUND),
                     AppError.Rejected(422, ProblemCode.VALIDATION_FAILED),
                 ),
                 errors,
@@ -139,7 +145,7 @@ class RetryAndErrorTest {
             val device = NetworkHarness(serverAnswering(HttpStatusCode.OK, body = """{"items": 7}"""))
             device.session.tokens()
 
-            val result = outcome { device.api.mySpots() }
+            val result = outcome { device.api.spots() }
 
             assertTrue(result.errorOrNull() is AppError.Unknown, result.toString())
         }

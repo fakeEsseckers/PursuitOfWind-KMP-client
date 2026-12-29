@@ -7,8 +7,8 @@ import io.github.esseckers.pursuitofwind.core.resources.error_network
 import io.github.esseckers.pursuitofwind.core.resources.error_no_forecast
 import io.github.esseckers.pursuitofwind.data.model.AppError
 import io.github.esseckers.pursuitofwind.data.model.Cached
-import io.github.esseckers.pursuitofwind.data.model.MySpot
 import io.github.esseckers.pursuitofwind.data.model.Profile
+import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.model.ForecastHour
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.today.BERLIN
@@ -17,12 +17,12 @@ import io.github.esseckers.pursuitofwind.feature.today.THURSDAY_8AM
 import io.github.esseckers.pursuitofwind.feature.today.alex
 import io.github.esseckers.pursuitofwind.feature.today.at
 import io.github.esseckers.pursuitofwind.feature.today.domain.entity.TodaySnapshotEntity
-import io.github.esseckers.pursuitofwind.feature.today.mySpot
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayInputs
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState.Content
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayState.Missing
 import io.github.esseckers.pursuitofwind.feature.today.saturdayOn
+import io.github.esseckers.pursuitofwind.feature.today.spot
 import io.github.esseckers.pursuitofwind.feature.today.todaySnapshot
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,7 +36,7 @@ import kotlin.time.Instant
 
 class TodayStateMapperTest {
     private val fetched = THURSDAY_8AM - 20.minutes
-    private val nordstrand = mySpot("nordstrand-bay")
+    private val nordstrand = spot("nordstrand-bay")
     private val refreshed = RefreshStatus(finished = true, startedAt = fetched)
 
     private val sundayNoon = at(SUNDAY, 12)
@@ -45,16 +45,16 @@ class TodayStateMapperTest {
 
     private fun snapshot(
         profile: Cached<Profile?> = Cached(alex(), fetched),
-        spots: Cached<List<MySpot>> = Cached(listOf(nordstrand), fetched),
-        forecasts: Map<SpotId, Cached<List<ForecastHour>>> = mapOf(nordstrand.spot.id to Cached(saturdayOn(), fetched)),
+        spots: Cached<List<Spot>> = Cached(listOf(nordstrand), fetched),
+        forecasts: Map<SpotId, Cached<List<ForecastHour>>> = mapOf(nordstrand.id to Cached(saturdayOn(), fetched)),
     ) = todaySnapshot(fetched, profile, spots, forecasts)
 
     private fun state(
         snapshot: TodaySnapshotEntity = snapshot(),
         now: Instant = THURSDAY_8AM,
         refresh: RefreshStatus = refreshed,
-        refreshedFavorites: Set<SpotId> = emptySet(),
-    ) = TodayStateMapper.map(TodayInputs(snapshot, now, refresh, refreshedFavorites), BERLIN)
+        refreshedSpots: Set<SpotId> = emptySet(),
+    ) = TodayStateMapper.map(TodayInputs(snapshot, now, refresh, refreshedSpots), BERLIN)
 
     private fun failed(forecastError: AppError) = RefreshStatus(finished = true, error = forecastError, startedAt = fetched)
 
@@ -92,8 +92,8 @@ class TodayStateMapperTest {
 
     @Test
     fun `a refresh that brings no forecast says so instead of loading forever`() {
-        val noHours = mapOf(nordstrand.spot.id to Cached(emptyList<ForecastHour>(), fetched))
-        val onlyPastHours = mapOf(nordstrand.spot.id to Cached(saturdayOn(), fetched))
+        val noHours = mapOf(nordstrand.id to Cached(emptyList<ForecastHour>(), fetched))
+        val onlyPastHours = mapOf(nordstrand.id to Cached(saturdayOn(), fetched))
 
         assertEquals(Content.Error(Res.string.error_no_forecast), state(snapshot(forecasts = noHours)).content)
         assertEquals(Content.Error(Res.string.error_no_forecast), state(snapshot(forecasts = onlyPastHours), now = sundayNoon).content)
@@ -101,7 +101,7 @@ class TodayStateMapperTest {
 
     @Test
     fun `a finished refresh still loads until the cache shows it`() {
-        val older = mapOf(nordstrand.spot.id to Cached(emptyList<ForecastHour>(), fetched - 1.hours))
+        val older = mapOf(nordstrand.id to Cached(emptyList<ForecastHour>(), fetched - 1.hours))
 
         assertEquals(Content.Loading, state(snapshot(forecasts = emptyMap())).content)
         assertEquals(Content.Loading, state(snapshot(forecasts = older)).content)
@@ -113,15 +113,13 @@ class TodayStateMapperTest {
     }
 
     @Test
-    fun `a rider without a favorite spot is asked to pick one`() {
-        val followedOnly = Cached(listOf(mySpot("nordstrand-bay", favorite = false)), fetched)
-
-        assertEquals(Content.Empty(Missing.FAVORITE_SPOTS), state(snapshot(spots = followedOnly)).content)
+    fun `a rider without a spot is asked to add one`() {
+        assertEquals(Content.Empty(Missing.SPOTS), state(snapshot(spots = Cached(emptyList(), fetched))).content)
     }
 
     @Test
     fun `cached decisions show how old the oldest forecast is`() {
-        val salt = mySpot("salt-lagoon")
+        val salt = spot("salt-lagoon")
         val older = THURSDAY_8AM - 50.minutes
         val ready =
             state(
@@ -129,8 +127,8 @@ class TodayStateMapperTest {
                     spots = Cached(listOf(nordstrand, salt), fetched),
                     forecasts =
                         mapOf(
-                            nordstrand.spot.id to Cached(saturdayOn(), fetched),
-                            salt.spot.id to Cached(saturdayOn(), older),
+                            nordstrand.id to Cached(saturdayOn(), fetched),
+                            salt.id to Cached(saturdayOn(), older),
                         ),
                 ),
             )
@@ -172,10 +170,10 @@ class TodayStateMapperTest {
     fun `after a refresh that worked nothing says getting old until the cache shows what it fetched`() {
         val later = fetched + 4.hours
         val ended = RefreshStatus(finished = true, startedAt = later)
-        val its = setOf(nordstrand.spot.id)
-        val notYet = state(now = later, refresh = ended, refreshedFavorites = its)
-        val caughtUp = state(todaySnapshot(later), now = later, refresh = ended, refreshedFavorites = its)
-        val failedAgain = state(now = later, refresh = ended.copy(error = AppError.Network), refreshedFavorites = its)
+        val its = setOf(nordstrand.id)
+        val notYet = state(now = later, refresh = ended, refreshedSpots = its)
+        val caughtUp = state(todaySnapshot(later), now = later, refresh = ended, refreshedSpots = its)
+        val failedAgain = state(now = later, refresh = ended.copy(error = AppError.Network), refreshedSpots = its)
 
         assertIs<Content.Ready>(notYet.content)
         assertEquals(4.hours, notYet.updatedAgo)
@@ -184,15 +182,15 @@ class TodayStateMapperTest {
         assertNull(caughtUp.notice)
         assertEquals(RefreshNotice.OFFLINE, failedAgain.notice)
         // Left alone for hours after that refresh, the same cache is getting old.
-        assertEquals(RefreshNotice.STALE, state(now = later, refresh = refreshed, refreshedFavorites = its).notice)
+        assertEquals(RefreshNotice.STALE, state(now = later, refresh = refreshed, refreshedSpots = its).notice)
     }
 
     @Test
-    fun `a favorite chosen since the refresh whose forecast was cached long ago is still called old`() {
+    fun `a spot added since the refresh whose forecast was cached long ago is still called old`() {
         val later = fetched + 4.hours
         val ended = RefreshStatus(finished = true, startedAt = later)
 
-        // The refresh was for no spot of today's: nothing newer is on its way for this one.
-        assertEquals(RefreshNotice.STALE, state(now = later, refresh = ended, refreshedFavorites = emptySet()).notice)
+        // The refresh was not for this spot: nothing newer is on its way for this one.
+        assertEquals(RefreshNotice.STALE, state(now = later, refresh = ended, refreshedSpots = emptySet()).notice)
     }
 }

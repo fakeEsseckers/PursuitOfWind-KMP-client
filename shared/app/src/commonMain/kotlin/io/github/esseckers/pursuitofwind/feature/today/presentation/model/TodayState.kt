@@ -31,7 +31,7 @@ internal data class TodayState(
             val days: List<DayUi>,
         ) : Content
 
-        /** Nothing cached to show: the last refresh failed, or brought no forecast for the favorite spots. */
+        /** Nothing cached to show: the last refresh failed, or brought no forecast for the spots. */
         data class Error(
             val message: StringResource,
         ) : Content
@@ -39,6 +39,6 @@ internal data class TodayState(
 
     enum class Missing {
         PROFILE,
-        FAVORITE_SPOTS,
+        SPOTS,
     }
 }

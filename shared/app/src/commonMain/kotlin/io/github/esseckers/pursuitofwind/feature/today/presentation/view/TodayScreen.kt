@@ -48,7 +48,7 @@ import io.github.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Sizes
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.Spacing
 import io.github.esseckers.pursuitofwind.core.resources.Res
-import io.github.esseckers.pursuitofwind.core.resources.action_pick_spots
+import io.github.esseckers.pursuitofwind.core.resources.action_add_spot
 import io.github.esseckers.pursuitofwind.core.resources.action_refresh
 import io.github.esseckers.pursuitofwind.core.resources.action_retry
 import io.github.esseckers.pursuitofwind.core.resources.action_set_up_profile
@@ -236,16 +236,16 @@ private fun EmptyContent(
                 )
             }
 
-            Missing.FAVORITE_SPOTS -> {
+            Missing.SPOTS -> {
                 MessageState(
                     icon = AppIcons.Pin,
                     title = stringResource(Res.string.empty_spots_title),
                     body = stringResource(Res.string.empty_spots_body),
                     action = {
                         ActionButton(
-                            text = stringResource(Res.string.action_pick_spots),
-                            onClick = { onIntent(TodayIntent.PickSpots) },
-                            modifier = Modifier.testTag("today.pickSpots"),
+                            text = stringResource(Res.string.action_add_spot),
+                            onClick = { onIntent(TodayIntent.AddSpot) },
+                            modifier = Modifier.testTag("today.addSpot"),
                         )
                     },
                 )

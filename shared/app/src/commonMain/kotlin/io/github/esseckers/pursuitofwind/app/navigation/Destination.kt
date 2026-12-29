@@ -21,14 +21,10 @@ internal sealed interface Destination : NavKey {
     @Serializable
     data object SetUpProfile : Destination
 
-    /** Choosing favorite spots and drive times: onboarding step two, or opened from Today or the Spots tab. */
-    @Serializable
-    data object PickSpots : Destination
-
     /**
-     * The map of spots: add a spot by pointing at its beach and water, or follow one; opened from the spot picker. With
-     * [editing], it changes that spot, which the rider added; opened so from the Spots tab. With [showing], it opens on
-     * that spot, chosen as if its marker had been tapped; opened so from the spot's own screen.
+     * The map of the rider's spots: add one by pointing at its beach and water, as the last step of onboarding or from
+     * Today and the Spots tab. With [editing], it changes that spot; opened so from the Spots tab. With [showing], it opens
+     * on that spot, chosen as if its marker had been tapped; opened so from the spot's own screen.
      */
     @Serializable
     data class SpotMap(
@@ -40,7 +36,7 @@ internal sealed interface Destination : NavKey {
     @Serializable
     data object Today : Destination
 
-    /** Tab: the spots the rider follows, changed in place. */
+    /** Tab: the rider's spots, changed in place. */
     @Serializable
     data object Spots : Destination
 
@@ -80,7 +76,6 @@ internal val navigationConfiguration: SavedStateConfiguration =
                 polymorphic(NavKey::class) {
                     subclass(Destination.Welcome::class, Destination.Welcome.serializer())
                     subclass(Destination.SetUpProfile::class, Destination.SetUpProfile.serializer())
-                    subclass(Destination.PickSpots::class, Destination.PickSpots.serializer())
                     subclass(Destination.SpotMap::class, Destination.SpotMap.serializer())
                     subclass(Destination.Today::class, Destination.Today.serializer())
                     subclass(Destination.Spots::class, Destination.Spots.serializer())

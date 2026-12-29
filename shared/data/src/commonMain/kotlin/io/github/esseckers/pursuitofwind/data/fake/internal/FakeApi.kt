@@ -18,7 +18,7 @@ internal class FakeApi(
     private val auth = AuthRoutes(state)
     private val profile = ProfileRoutes(state)
     private val account = AccountRoutes(state)
-    private val spots = SpotRoutes(state, forecastSeed = seed.randomSeed)
+    private val spots = SpotRoutes(state, seed)
 
     private val handlers: Map<ApiRoute, (FakeCall) -> FakeResponse> =
         mapOf(
@@ -27,12 +27,10 @@ internal class FakeApi(
             ApiRoute.DELETE_ACCOUNT to account::delete,
             ApiRoute.GET_PROFILE to profile::get,
             ApiRoute.PUT_PROFILE to profile::put,
-            ApiRoute.LIST_SPOT_CATALOG to spots::catalog,
+            ApiRoute.LIST_SPOTS to spots::list,
             ApiRoute.CREATE_SPOT to spots::create,
             ApiRoute.UPDATE_SPOT to spots::update,
-            ApiRoute.LIST_MY_SPOTS to spots::mySpots,
-            ApiRoute.PUT_MY_SPOT to spots::follow,
-            ApiRoute.DELETE_MY_SPOT to spots::unfollow,
+            ApiRoute.DELETE_SPOT to spots::delete,
             ApiRoute.GET_SPOT_FORECAST to spots::forecast,
         )
 

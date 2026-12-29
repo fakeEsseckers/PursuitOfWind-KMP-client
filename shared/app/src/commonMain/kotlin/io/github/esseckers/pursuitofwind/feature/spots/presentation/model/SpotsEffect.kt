@@ -1,5 +1,6 @@
 package io.github.esseckers.pursuitofwind.feature.spots.presentation.model
 
+import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import org.jetbrains.compose.resources.StringResource
 
@@ -10,17 +11,17 @@ internal sealed interface SpotsEffect {
         val spotId: SpotId,
     ) : SpotsEffect
 
-    /** Navigate to the spot picker. */
-    data object AddSpots : SpotsEffect
+    /** Navigate to the map to add a spot. */
+    data object AddSpot : SpotsEffect
 
     /** Navigate to the map to change [spotId]. */
     data class ChangeOnMap(
         val spotId: SpotId,
     ) : SpotsEffect
 
-    /** [spot] is no longer followed; offer to undo. */
+    /** [spot] is deleted; offer to undo. */
     data class Removed(
-        val spot: RemovedSpot,
+        val spot: Spot,
     ) : SpotsEffect
 
     /** A change could not be saved and was undone on screen; [reason] says why. */

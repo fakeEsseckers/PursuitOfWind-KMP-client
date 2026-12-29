@@ -15,10 +15,10 @@ internal sealed interface TodayResult {
         val now: Instant,
     ) : TodayResult
 
-    /** A refresh started [at], for the [favorites] cached at that moment. */
+    /** A refresh started [at], for the [spots] cached at that moment. */
     data class RefreshStarted(
         val at: Instant,
-        val favorites: Set<SpotId> = emptySet(),
+        val spots: Set<SpotId> = emptySet(),
     ) : TodayResult
 
     data class RefreshFinished(

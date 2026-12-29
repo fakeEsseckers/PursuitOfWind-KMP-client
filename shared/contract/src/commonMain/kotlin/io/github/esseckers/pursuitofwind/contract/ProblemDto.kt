@@ -25,7 +25,6 @@ public object ProblemCode {
     public const val UNAUTHORIZED: String = "UNAUTHORIZED"
     public const val NOT_FOUND: String = "NOT_FOUND"
     public const val VALIDATION_FAILED: String = "VALIDATION_FAILED"
-    public const val NOT_THE_CREATOR: String = "NOT_THE_CREATOR"
     public const val IDEMPOTENCY_KEY_REUSED: String = "IDEMPOTENCY_KEY_REUSED"
     public const val RATE_LIMITED: String = "RATE_LIMITED"
     public const val SERVICE_UNAVAILABLE: String = "SERVICE_UNAVAILABLE"

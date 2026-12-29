@@ -7,11 +7,11 @@ import io.github.esseckers.pursuitofwind.feature.today.domain.entity.TodaySnapsh
 import io.github.esseckers.pursuitofwind.feature.today.presentation.model.TodayInputs
 import kotlin.time.Instant
 
-/** When Today refreshes on its own: as it appears again, and when a favorite spot is new. */
+/** When Today refreshes on its own: as it appears again, and when a spot is new. */
 internal object TodayRefreshPolicy {
     /**
      * True when the screen should refresh as it (re)appears: never refreshed, the last refresh failed, is older than
-     * [Freshness.REFRESH_AFTER] or later than [now], or a favorite spot has no cached forecast yet.
+     * [Freshness.REFRESH_AFTER] or later than [now], or a spot has no cached forecast yet.
      */
     fun isDue(
         snapshot: TodaySnapshotEntity,
@@ -24,30 +24,27 @@ internal object TodayRefreshPolicy {
             // A device clock set back makes the last refresh look like it is from the future.
             now < startedAt ||
             now - startedAt >= Freshness.REFRESH_AFTER ||
-            snapshot.spots.value.any { it.favorite && snapshot.forecasts[it.spot.id]?.value.isNullOrEmpty() }
+            snapshot.spots.value.any { snapshot.forecasts[it.id]?.value.isNullOrEmpty() }
     }
 
     /**
-     * True while the screen is shown when a favorite spot has no cached forecast and the last refresh was not for it:
-     * the rider just chose it (in the spot picker). A favorite the last refresh failed to fetch waits for a pull or
-     * for [isDue], so an offline device does not refresh in a loop.
+     * True while the screen is shown when a spot has no cached forecast and the last refresh was not for it: the rider
+     * just added it. A spot whose forecast the last refresh failed to fetch waits for a pull or for [isDue], so an
+     * offline device does not refresh in a loop.
      */
-    fun hasNewFavorite(
+    fun hasNewSpot(
         snapshot: TodaySnapshotEntity,
         inputs: TodayInputs,
     ): Boolean =
         !inputs.refresh.refreshing &&
-            snapshot.spots.value.any {
-                it.favorite && it.spot.id !in inputs.refreshedFavorites && snapshot.forecasts[it.spot.id]?.value.isNullOrEmpty()
-            }
+            snapshot.spots.value.any { it.id !in inputs.refreshedSpots && snapshot.forecasts[it.id]?.value.isNullOrEmpty() }
 
-    /** The favorite spots of [snapshot], which a refresh started now fetches. */
-    fun favorites(snapshot: TodaySnapshotEntity?): Set<SpotId> =
+    /** The spots of [snapshot], which a refresh started now fetches the forecasts of. */
+    fun spots(snapshot: TodaySnapshotEntity?): Set<SpotId> =
         snapshot
             ?.spots
             ?.value
             .orEmpty()
-            .filter { it.favorite }
-            .map { it.spot.id }
+            .map { it.id }
             .toSet()
 }

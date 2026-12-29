@@ -9,22 +9,22 @@ import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
 import io.github.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
 import io.github.esseckers.pursuitofwind.data.fake.NetworkMode
 import io.github.esseckers.pursuitofwind.data.model.AppLanguage
+import io.github.esseckers.pursuitofwind.data.model.GeoPoint
 import io.github.esseckers.pursuitofwind.data.model.Profile
 import io.github.esseckers.pursuitofwind.data.model.WindUnit
 import io.github.esseckers.pursuitofwind.data.repository.AccountRepository
 import io.github.esseckers.pursuitofwind.data.repository.PreferencesRepository
 import io.github.esseckers.pursuitofwind.data.repository.ProfileRepository
-import io.github.esseckers.pursuitofwind.data.repository.SpotRepository
 import io.github.esseckers.pursuitofwind.data.repository.WindowAlertsRepository
 import io.github.esseckers.pursuitofwind.engine.model.RiderProfile
 import io.github.esseckers.pursuitofwind.engine.model.SkillLevel
-import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.alerts.domain.entity.AlertsCheckResultEntity
 import io.github.esseckers.pursuitofwind.testing.HeldRequests
 import io.github.esseckers.pursuitofwind.testing.RecordingAppLocale
 import io.github.esseckers.pursuitofwind.testing.RecordingBackgroundRefreshScheduler
 import io.github.esseckers.pursuitofwind.testing.RecordingLocalNotifier
 import io.github.esseckers.pursuitofwind.testing.RecordingNotificationPermission
+import io.github.esseckers.pursuitofwind.testing.addSpot
 import io.github.esseckers.pursuitofwind.testing.testGraph
 import io.github.esseckers.pursuitofwind.testing.value
 import io.ktor.client.engine.HttpClientEngine
@@ -51,7 +51,7 @@ import kotlin.time.Duration.Companion.hours
 
 /**
  * The background check on the real data layer: the in-app fake backend over HTTP, in-memory Room and DataStore, wired
- * by the app's own Koin modules. The forecast is a steady 18 kn, so every day is a GO at the rider's favorite spot.
+ * by the app's own Koin modules. The forecast is a steady 18 kn, so every day is a GO at the rider's spots.
  */
 class WindowAlertsCheckTest {
     private val systemLocale = Locale.getDefault()
@@ -65,12 +65,13 @@ class WindowAlertsCheckTest {
             windUnit = WindUnit.KNOTS,
         )
     private val forecasts = HeldRequests { it.url.encodedPath.endsWith("/forecast") }
-    private val lagoonForecast = HeldRequests { it.url.encodedPath == "/v1/spots/salt-lagoon/forecast" }
-    private val koin: Koin =
+    private val lagoonForecast = HeldRequests { it.url.encodedPath == "/v1/spots/spt_0002/forecast" }
+    private val graph =
         testGraph(
             clock,
             module { single<HttpClientEngine> { lagoonForecast.engine(forecasts.engine(get<FakePursuitOfWindServer>())) } },
-        ).koin
+        )
+    private val koin: Koin = graph.koin
     private val server get() = koin.get<FakePursuitOfWindServer>()
     private val notifier get() = koin.get<LocalNotifier>() as RecordingLocalNotifier
     private val permission get() = koin.get<NotificationPermission>() as RecordingNotificationPermission
@@ -88,17 +89,17 @@ class WindowAlertsCheckTest {
         Locale.setDefault(systemLocale)
     }
 
-    /** Alex follows Nordstrand Bay as a favorite, asked for alerts, and the system shows notifications. */
+    /** Alex has Nordstrand Bay, asked for alerts, and the system shows notifications. */
     private suspend fun riderWithAlerts() {
         koin.get<ProfileRepository>().save(alex).value()
-        koin.get<SpotRepository>().follow(SpotId("nordstrand-bay"), 2.hours, favorite = true).value()
+        graph.addSpot()
         alerts.setEnabled(true).value()
         permission.allowed = true
     }
 
-    /** Salt Lagoon becomes a favorite too, [drive] away. */
-    private suspend fun alsoFollowingSaltLagoon(drive: Duration = 3.hours) {
-        koin.get<SpotRepository>().follow(SpotId("salt-lagoon"), drive, favorite = true).value()
+    /** Salt Lagoon too, [drive] away. */
+    private fun addSaltLagoon(drive: Duration = 3.hours) {
+        graph.addSpot("Salt Lagoon", drive, GeoPoint(53.0712, 8.2156))
     }
 
     private suspend fun check(): AlertsCheckResultEntity = koin.get<WindowAlertsCheck>().run()
@@ -117,8 +118,8 @@ class WindowAlertsCheckTest {
                 listOf("Today: GO at Nordstrand Bay", "Tomorrow: GO at Nordstrand Bay", "Saturday: GO at Nordstrand Bay"),
                 first.map { it.title },
             )
-            assertEquals("window:nordstrand-bay:$saturday", first.last().id)
-            assertEquals("pursuitofwind://spot/nordstrand-bay?date=$saturday", first.last().link)
+            assertEquals("window:spt_0001:$saturday", first.last().id)
+            assertEquals("pursuitofwind://spot/spt_0001?date=$saturday", first.last().link)
             assertEquals(first, notifier.shown)
             assertEquals(3, alerts.notified().value().size)
         }
@@ -212,7 +213,7 @@ class WindowAlertsCheckTest {
         }
 
     @Test
-    fun `a rider without a profile or a favorite spot has nothing to check`() =
+    fun `a rider without a profile or a spot has nothing to check`() =
         runTest {
             alerts.setEnabled(true).value()
             permission.allowed = true
@@ -253,7 +254,7 @@ class WindowAlertsCheckTest {
         }
 
     @Test
-    fun `a new favorite does not have days told about again that were announced at another spot`() =
+    fun `a new spot does not have days told about again that were announced at another spot`() =
         runTest {
             riderWithAlerts()
             check()
@@ -261,7 +262,7 @@ class WindowAlertsCheckTest {
 
             // Closer than Nordstrand Bay, so it may well be a day's best spot now. The bay's window, the one announced,
             // is still among each day's windows.
-            alsoFollowingSaltLagoon(drive = 1.hours)
+            addSaltLagoon(drive = 1.hours)
             check()
 
             assertEquals(3, first.size)
@@ -269,10 +270,10 @@ class WindowAlertsCheckTest {
         }
 
     @Test
-    fun `a favorite the server no longer has costs the rider that spot only`() =
+    fun `a spot the server no longer has costs the rider that spot only`() =
         runTest {
             riderWithAlerts()
-            alsoFollowingSaltLagoon()
+            addSaltLagoon()
             lagoonForecast.refused = HttpStatusCode.NotFound
 
             assertEquals(AlertsCheckResultEntity.DONE, check())
@@ -281,10 +282,10 @@ class WindowAlertsCheckTest {
         }
 
     @Test
-    fun `a favorite whose forecast the server cannot give right now is worth another try and the others are told about`() =
+    fun `a spot whose forecast the server cannot give right now is worth another try and the others are told about`() =
         runTest {
             riderWithAlerts()
-            alsoFollowingSaltLagoon()
+            addSaltLagoon()
             lagoonForecast.refused = HttpStatusCode.ServiceUnavailable
 
             assertEquals(AlertsCheckResultEntity.RETRY, check())

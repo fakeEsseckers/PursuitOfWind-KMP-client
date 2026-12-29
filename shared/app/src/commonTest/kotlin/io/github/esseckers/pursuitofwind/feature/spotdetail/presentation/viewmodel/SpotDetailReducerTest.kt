@@ -2,23 +2,19 @@ package io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.viewmo
 
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import io.github.esseckers.pursuitofwind.core.refresh.RefreshStatus
-import io.github.esseckers.pursuitofwind.core.resources.Res
-import io.github.esseckers.pursuitofwind.core.resources.error_network
 import io.github.esseckers.pursuitofwind.core.ui.DayLabel
 import io.github.esseckers.pursuitofwind.data.model.AppError
-import io.github.esseckers.pursuitofwind.feature.spotdetail.BERLIN
 import io.github.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.SUNDAY
 import io.github.esseckers.pursuitofwind.feature.spotdetail.at
 import io.github.esseckers.pursuitofwind.feature.spotdetail.forecast
-import io.github.esseckers.pursuitofwind.feature.spotdetail.nordstrand
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.mapper.SpotDetailStateMapper
-import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.AddUi
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.Selection
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailInputs
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState
 import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState.Content
+import io.github.esseckers.pursuitofwind.feature.spotdetail.presentation.model.SpotDetailState.Missing
 import io.github.esseckers.pursuitofwind.feature.spotdetail.snapshot
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -130,62 +126,13 @@ class SpotDetailReducerTest {
     }
 
     @Test
-    fun `adding a spot is busy while it runs keeps its failure for a retry and hides the button once it worked`() {
-        val catalog =
-            SpotDetailState(SpotDetailInputs(NORDSTRAND)).after(
-                SpotDetailResult.DataChanged(snapshot(spot = null, catalogSpot = nordstrand().spot)),
-                SpotDetailResult.ClockTicked(now),
-            )
+    fun `a spot deleted meanwhile leaves the screen and one that comes with a lookup shows`() {
+        val gone = ready.after(SpotDetailResult.RefreshFinished(null), SpotDetailResult.DataChanged(snapshot(spot = null)))
+        val found = gone.after(SpotDetailResult.DataChanged(snapshot()))
 
-        val started = catalog.after(SpotDetailResult.AddStarted)
-        val failed = started.after(SpotDetailResult.AddFinished(AppError.Network))
-        val retrying = failed.after(SpotDetailResult.AddStarted)
-        val worked = retrying.after(SpotDetailResult.AddFinished(null))
-
-        assertEquals(AddUi(busy = false, error = null, drive = 60.minutes), catalog.add)
-        assertEquals(AddUi(busy = true, error = null, drive = 60.minutes), started.add)
-        assertEquals(AddUi(busy = false, error = Res.string.error_network, drive = 60.minutes), failed.add)
-        assertEquals(AddUi(busy = true, error = null, drive = 60.minutes), retrying.add)
-        assertNull(worked.add)
-    }
-
-    @Test
-    fun `the button stays away only until the cache shows the spot as followed and comes back when it is unfollowed`() {
-        val catalog = snapshot(spot = null, catalogSpot = nordstrand().spot)
-        val unknown =
-            SpotDetailState(
-                SpotDetailInputs(NORDSTRAND),
-            ).after(SpotDetailResult.DataChanged(catalog), SpotDetailResult.ClockTicked(now))
-
-        val added = unknown.after(SpotDetailResult.AddStarted, SpotDetailResult.AddFinished(null))
-        val followed = added.after(SpotDetailResult.DataChanged(snapshot()))
-        val unfollowed = followed.after(SpotDetailResult.DataChanged(catalog))
-
-        assertNull(added.add)
-        assertTrue(added.inputs.added)
-        assertNull(followed.add)
-        assertFalse(followed.inputs.added)
-        assertEquals(AddUi(busy = false, error = null, drive = 60.minutes), unfollowed.add)
-    }
-
-    @Test
-    fun `a cache that caught up before the add ended leaves nothing hidden once the spot is unfollowed`() {
-        val catalog = snapshot(spot = null, catalogSpot = nordstrand().spot)
-        val unknown =
-            SpotDetailState(
-                SpotDetailInputs(NORDSTRAND),
-            ).after(SpotDetailResult.DataChanged(catalog), SpotDetailResult.ClockTicked(now))
-
-        val followedFirst =
-            unknown.after(
-                SpotDetailResult.AddStarted,
-                SpotDetailResult.DataChanged(snapshot()),
-                SpotDetailResult.AddFinished(null),
-            )
-        val unfollowed = followedFirst.after(SpotDetailResult.DataChanged(catalog))
-
-        assertFalse(followedFirst.inputs.added)
-        assertNotNull(unfollowed.add)
+        assertEquals(Content.Missing(Missing.SPOT), gone.content)
+        assertNull(gone.header)
+        assertIs<Content.Ready>(found.content)
     }
 
     @Test

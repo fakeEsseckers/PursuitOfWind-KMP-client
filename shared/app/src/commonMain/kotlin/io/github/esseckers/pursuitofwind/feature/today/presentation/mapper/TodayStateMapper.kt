@@ -98,25 +98,25 @@ internal object TodayStateMapper {
  */
 private fun TodaySnapshotEntity.reflects(startedAt: Instant): Boolean {
     fun Cached<*>?.fresh() = this?.updatedAt?.let { it >= startedAt } == true
-    return profile.fresh() && spots.fresh() && spots.value.filter { it.favorite }.all { forecasts[it.spot.id].fresh() }
+    return profile.fresh() && spots.fresh() && spots.value.all { forecasts[it.id].fresh() }
 }
 
 /**
  * True in the moment after a refresh and before the cache shows the forecasts it fetched: what is shown is about to
- * be replaced. Only the favorites that refresh was for count, so a spot chosen since, whose forecast was cached long
+ * be replaced. Only the spots that refresh was for count, so a spot added since, whose forecast was cached long
  * ago, does not keep the rider from being told that it is old.
  */
 private fun TodaySnapshotEntity.awaits(inputs: TodayInputs): Boolean {
     val startedAt = inputs.refresh.startedAt ?: return false
     return spots.value.any { spot ->
-        val fetchedAt = forecasts[spot.spot.id]?.updatedAt
-        spot.favorite && spot.spot.id in inputs.refreshedFavorites && (fetchedAt == null || fetchedAt < startedAt)
+        val fetchedAt = forecasts[spot.id]?.updatedAt
+        spot.id in inputs.refreshedSpots && (fetchedAt == null || fetchedAt < startedAt)
     }
 }
 
 /** What a snapshot holds, before any decision is made. */
 private sealed interface SnapshotContent {
-    /** The profile or the spots were never fetched, or no favorite has a forecast yet. */
+    /** The profile or the spots were never fetched, or no spot has a forecast yet. */
     data object NotFetched : SnapshotContent
 
     data class Missing(
@@ -132,10 +132,9 @@ private sealed interface SnapshotContent {
 }
 
 private fun TodaySnapshotEntity.content(): SnapshotContent {
-    val favorites = spots.value.filter { it.favorite }
     val withForecast =
-        favorites.mapNotNull { spot ->
-            forecasts[spot.spot.id]?.takeIf { it.value.isNotEmpty() }?.let { spot to it }
+        spots.value.mapNotNull { spot ->
+            forecasts[spot.id]?.takeIf { it.value.isNotEmpty() }?.let { spot to it }
         }
     val rider = profile.value
     return when {
@@ -147,8 +146,8 @@ private fun TodaySnapshotEntity.content(): SnapshotContent {
             SnapshotContent.Missing(Missing.PROFILE)
         }
 
-        favorites.isEmpty() -> {
-            SnapshotContent.Missing(Missing.FAVORITE_SPOTS)
+        spots.value.isEmpty() -> {
+            SnapshotContent.Missing(Missing.SPOTS)
         }
 
         withForecast.isEmpty() -> {

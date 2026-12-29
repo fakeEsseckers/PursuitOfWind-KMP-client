@@ -80,9 +80,9 @@ class AuthTest {
             val token = driver.signIn()
 
             clock.advanceBy(59.minutes)
-            val stillValid = driver.call(ApiRoute.LIST_MY_SPOTS, token = token)
+            val stillValid = driver.call(ApiRoute.LIST_SPOTS, token = token)
             clock.advanceBy(1.minutes)
-            val expired = driver.call(ApiRoute.LIST_MY_SPOTS, token = token)
+            val expired = driver.call(ApiRoute.LIST_SPOTS, token = token)
 
             assertEquals(200, stillValid.status)
             assertEquals(401, expired.status)
@@ -92,7 +92,7 @@ class AuthTest {
     @Test
     fun `a missing token is a plain bearer challenge`() =
         runTest {
-            val response = fakeDriver().call(ApiRoute.LIST_MY_SPOTS)
+            val response = fakeDriver().call(ApiRoute.LIST_SPOTS)
 
             assertEquals(401, response.status)
             assertEquals("Bearer", response.headers[HttpHeaders.WWWAuthenticate])

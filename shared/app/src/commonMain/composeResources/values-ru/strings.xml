@@ -108,8 +108,8 @@
     <string name="today_loading">Загружаем прогноз</string>
     <string name="empty_profile_title">Расскажи о себе</string>
     <string name="empty_profile_body">Вес, уровень и набор кайтов определяют, какой ветер тебе подходит. Заполни профиль, чтобы получать ответ на каждый день.</string>
-    <string name="empty_spots_title">Выбери споты</string>
-    <string name="empty_spots_body">Отметь хотя бы один спот как избранный и укажи время дороги, чтобы получать ответ на каждый день.</string>
+    <string name="empty_spots_title">Добавь первый спот</string>
+    <string name="empty_spots_body">Отметь пляж, на котором катаешься, и укажи время дороги от дома, чтобы получать ответ на каждый день.</string>
     <string name="error_title">Не удалось загрузить прогноз</string>
 
     <string name="open_spot">Открыть прогноз: %1$s</string>
@@ -129,7 +129,7 @@
     <string name="drive_hours_minutes">%1$d ч %2$d мин в дороге</string>
     <string name="drive_minutes">%1$d мин в дороге</string>
     <string name="spot_missing_title">Спот не найден</string>
-    <string name="spot_missing_body">Этого спота нет в каталоге.</string>
+    <string name="spot_missing_body">Среди твоих спотов такого нет.</string>
     <string name="spot_no_forecast">Прогноза для этого спота пока нет. Попробуй чуть позже.</string>
     <string name="chart_now">Сейчас</string>
     <string name="chart_legend">Столбцы — средний ветер, засечки — порывы, полоса — разброс моделей, тень — темнота, выделение — твоя сессия.</string>
@@ -137,7 +137,6 @@
     <string name="chart_show_details">Показать подробности</string>
     <string name="chart_window_session">в твоей сессии</string>
     <string name="chart_window_short">окно слишком короткое</string>
-    <string name="spot_add">Добавить к моим</string>
     <string name="spot_preview_description">Карта: %1$s</string>
     <string name="spot_preview_open">Открыть карту</string>
     <string name="details_wind">%1$s, порывы %2$s, ветер %3$s</string>
@@ -155,7 +154,6 @@
 
     <!-- Today: what to do when something is missing -->
     <string name="action_set_up_profile">Заполнить профиль</string>
-    <string name="action_pick_spots">Выбрать споты</string>
 
     <!-- Tabs -->
     <string name="tab_today">Сегодня</string>
@@ -174,7 +172,6 @@
     <!-- Shared actions and states -->
     <string name="action_continue">Продолжить</string>
     <string name="action_save">Сохранить</string>
-    <string name="action_done">Готово</string>
     <string name="state_expanded">Развёрнуто</string>
     <string name="state_collapsed">Свёрнуто</string>
 
@@ -237,7 +234,7 @@
     <!-- Deleting the account: a quiet button at the end of the Profile tab, and its dialog -->
     <string name="profile_delete_account">Удалить аккаунт</string>
     <string name="profile_delete_title">Удалить аккаунт?</string>
-    <string name="profile_delete_body">Профиль, список твоих спотов и настройки уведомлений будут удалены навсегда. Споты, которые ты добавил в каталог, останутся для других райдеров, но изменить их ты уже не сможешь.</string>
+    <string name="profile_delete_body">Профиль, твои споты и настройки уведомлений будут удалены навсегда.</string>
     <string name="profile_delete_failed">Не удалось удалить. Попробуй позже.</string>
     <string name="profile_delete_running">Удаляем…</string>
     <string name="action_delete">Удалить</string>
@@ -245,7 +242,7 @@
     <!-- Being told about a new session window while the app is closed -->
     <string name="profile_alerts">Уведомления</string>
     <string name="profile_alerts_switch">Сообщать о новом окне, ради которого стоит ехать</string>
-    <string name="profile_alerts_hint">Приложение проверяет прогноз избранных спотов примерно раз в час, даже когда закрыто.</string>
+    <string name="profile_alerts_hint">Приложение проверяет прогноз твоих спотов примерно раз в час, даже когда закрыто.</string>
     <string name="profile_alerts_blocked">Уведомления от приложения выключены в настройках телефона.</string>
     <string name="action_open_settings">Открыть настройки</string>
     <!-- A notification's title: the day, then the spot ("Saturday: GO at Salt Lagoon") -->
@@ -253,30 +250,16 @@
     <!-- The name of these notifications in the phone's settings -->
     <string name="alert_channel">Новые окна для катания</string>
 
-    <!-- Spot picker -->
-    <string name="spots_title">Твои споты</string>
-    <string name="spots_choose">Выбери споты из существующих</string>
+    <!-- The list of spots: the drive to each, and what a refresh came to -->
     <string name="spots_drive">Дорога от дома</string>
     <string name="spots_drive_shorter">Меньше дороги до %1$s</string>
     <string name="spots_drive_longer">Больше дороги до %1$s</string>
-    <string name="spots_loading">Загружаем споты</string>
-    <string name="spots_error_title">Не удалось загрузить споты</string>
-    <string name="spots_empty_title">Спотов пока нет</string>
-    <string name="spots_empty_body">Спотов пока никто не добавил. Нажми «Создать новый спот», чтобы добавить свой на карте.</string>
-    <string name="spots_open_map">Создать новый спот</string>
-    <string name="spots_view_list">Список</string>
-    <string name="spots_view_map">Карта</string>
-    <string name="spots_copy_coordinates">Скопировать координаты: %1$s</string>
-    <string name="spots_coordinates_label">Координаты</string>
-    <string name="spots_coordinates_copied">Координаты скопированы</string>
     <string name="banner_spots_offline">Нет сети. Показан сохранённый список спотов.</string>
     <string name="banner_spots_failed">Не удалось обновить список спотов.</string>
 
     <!-- Spots tab -->
     <string name="tab_spots">Споты</string>
-    <string name="my_spots_intro">По избранным спотам каждый день есть ответ на экране «Сегодня». Изменения сохраняются сразу.</string>
-    <string name="my_spots_favorite">Избранный</string>
-    <string name="my_spots_favorite_hint">Ответ на «Сегодня» каждый день</string>
+    <string name="my_spots_intro">По каждому споту каждый день есть ответ на экране «Сегодня». Изменения сохраняются сразу.</string>
     <string name="my_spots_forecast">Прогноз по часам</string>
     <string name="my_spots_change">Изменить на карте</string>
     <string name="my_spots_change_label">Изменить %1$s на карте</string>
@@ -284,7 +267,7 @@
     <string name="my_spots_remove">Удалить %1$s</string>
     <string name="my_spots_removed">%1$s удалён</string>
     <string name="action_undo">Отменить</string>
-    <string name="action_add_spots">Добавить споты</string>
+    <string name="action_add_spot">Добавить спот</string>
     <string name="my_spots_saving">Сохраняем…</string>
     <string name="my_spots_restoring">Возвращаем…</string>
     <string name="my_spots_save_failed">Не удалось сохранить изменение.</string>
@@ -315,8 +298,7 @@
     <string name="spot_map_offline">Карта не загрузилась. Проверь интернет.</string>
     <string name="spot_map_description">Карта спотов</string>
     <string name="spot_map_select">Выбрать %1$s</string>
-    <string name="spot_map_open">Открыть %1$s</string>
-    <string name="spot_map_hint">Долгим нажатием отметь пляж, откуда стартуешь, чтобы добавить спот, или нажми на спот, чтобы добавить его к своим.</string>
+    <string name="spot_map_hint">Долгим нажатием отметь пляж, откуда стартуешь, чтобы добавить спот.</string>
     <string name="spot_map_tap_water">Теперь нажми на воду рядом с точкой — туда, где заходишь в воду. Так приложение поймёт, при каком ветре здесь можно кататься.</string>
     <string name="spot_map_legend_ride">Ветер с зелёной стороны — можно кататься</string>
     <string name="spot_map_legend_danger">Ветер с красной стороны дует с берега — опасно</string>
@@ -326,8 +308,6 @@
     <string name="spot_map_nearby">До спота «%1$s» %2$d м. Это он?</string>
     <string name="spot_map_use_nearby">Да, это «%1$s»</string>
     <string name="spot_map_new_here">Нет, новый спот здесь</string>
-    <string name="spot_map_followed">Уже в твоих спотах</string>
-    <string name="spot_map_follow">Добавить к моим</string>
     <string name="action_cancel">Отмена</string>
     <string name="spot_map_edit">Изменить</string>
     <string name="water_n">Вода на севере</string>

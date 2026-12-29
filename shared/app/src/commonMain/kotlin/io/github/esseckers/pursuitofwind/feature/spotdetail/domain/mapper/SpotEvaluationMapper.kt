@@ -1,7 +1,7 @@
 package io.github.esseckers.pursuitofwind.feature.spotdetail.domain.mapper
 
-import io.github.esseckers.pursuitofwind.data.model.MySpot
 import io.github.esseckers.pursuitofwind.data.model.Profile
+import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.DecisionEngine
 import io.github.esseckers.pursuitofwind.engine.model.ForecastHour
 import io.github.esseckers.pursuitofwind.engine.model.SessionWindow
@@ -22,7 +22,7 @@ internal object SpotEvaluationMapper {
      */
     fun evaluate(
         profile: Profile,
-        spot: MySpot,
+        spot: Spot,
         hours: List<ForecastHour>,
         now: Instant,
         date: LocalDate? = null,

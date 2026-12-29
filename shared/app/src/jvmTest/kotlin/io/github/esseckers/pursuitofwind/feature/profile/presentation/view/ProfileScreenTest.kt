@@ -544,8 +544,7 @@ class ProfileScreenTest {
             onNodeWithTag("profile.deleteDialog.body")
                 .assert(
                     hasText(
-                        "Your profile, your spots list and notification settings will be deleted for good. " +
-                            "Spots you added to the catalog stay for other riders, and you won’t be able to edit them.",
+                        "Your profile, your spots and notification settings will be deleted for good.",
                     ),
                 )
             onNodeWithTag("profile.deleteDialog.error").assertDoesNotExist()
@@ -614,8 +613,7 @@ class ProfileScreenTest {
             onNodeWithTag("profile.deleteDialog.body")
                 .assert(
                     hasText(
-                        "Профиль, список твоих спотов и настройки уведомлений будут удалены навсегда. " +
-                            "Споты, которые ты добавил в каталог, останутся для других райдеров, но изменить их ты уже не сможешь.",
+                        "Профиль, твои споты и настройки уведомлений будут удалены навсегда.",
                     ),
                 )
             onNodeWithTag("profile.deleteDialog.error").assert(hasText("Не удалось удалить. Попробуй позже."))

@@ -7,17 +7,14 @@ import io.github.esseckers.pursuitofwind.core.ui.Compass
 import io.github.esseckers.pursuitofwind.core.ui.Step
 import io.github.esseckers.pursuitofwind.core.ui.StepperUi
 import io.github.esseckers.pursuitofwind.data.model.AppError
-import io.github.esseckers.pursuitofwind.data.model.Cached
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
-import io.github.esseckers.pursuitofwind.data.model.MySpot
+import io.github.esseckers.pursuitofwind.data.model.Spot
 import io.github.esseckers.pursuitofwind.engine.DecisionEngine
-import io.github.esseckers.pursuitofwind.engine.model.SpotId
 import io.github.esseckers.pursuitofwind.feature.spotmap.domain.entity.SpotMapSnapshotEntity
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapInputs
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapPanel
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapState
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview.SpotMapPreviewData
-import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview.SpotMapPreviewData.RIDER
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview.SpotMapPreviewData.beach
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview.SpotMapPreviewData.dune
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview.SpotMapPreviewData.nordstrand
@@ -34,7 +31,6 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Instant
 
 /** The map of spots' rules: what a press, a tap and a pick do, and what the map and its panel show for them. */
 class SpotMapReducerTest {
@@ -43,26 +39,29 @@ class SpotMapReducerTest {
         vararg results: SpotMapResult,
     ): SpotMapState = results.fold(from, SpotMapReducer::reduce)
 
+    private fun data(
+        spots: List<Spot>,
+        maxDrive: Duration? = null,
+    ) = SpotMapResult.DataChanged(SpotMapSnapshotEntity(spots, maxDrive))
+
     private fun SpotMapState.draft(): SpotMapPanel.Draft = assertIs<SpotMapPanel.Draft>(panel)
 
     private fun SpotMapState.selected(): SpotMapPanel.Selected = assertIs<SpotMapPanel.Selected>(panel)
 
     @Test
-    fun `the catalog shows as markers with the followed spots standing out around the rider's spots`() {
+    fun `the rider's spots show as markers and the map opens with all of them in sight`() {
         val map = SpotMapPreviewData.browsing.map!!
 
         assertEquals(listOf("dune-point", "nordstrand-bay", "salt-lagoon"), map.markers.map { it.id.value })
-        assertEquals(listOf("dune-point", "nordstrand-bay"), map.markers.filter { it.followed }.map { it.id.value })
         assertTrue(map.markers.none { it.selected })
-        // The first of the rider's spots by name.
-        assertEquals(MapCameraUi(dune.location, MapCameraUi.REGION_ZOOM), map.start)
+        assertEquals(MapCameraUi.showing(listOf(dune, nordstrand, saltLagoon).map { it.location }), map.start)
         assertEquals(SpotMapPanel.Hint, SpotMapPreviewData.browsing.panel)
     }
 
     @Test
     fun `a map opened on a spot starts on it with it chosen as if its marker had been tapped`() {
         val showing = SpotMapPreviewData.showing
-        val tapped = SpotMapPreviewData.selected
+        val tapped = reduce(SpotMapPreviewData.browsing, SpotMapResult.Choosing.Selected(saltLagoon.id))
 
         assertEquals(MapCameraUi(saltLagoon.location, MapCameraUi.SPOT_ZOOM), showing.map?.start)
         assertEquals(saltLagoon.id, showing.inputs.selected)
@@ -79,25 +78,8 @@ class SpotMapReducerTest {
     }
 
     @Test
-    fun `a map opened on a spot the rider follows takes the drive they already have to it`() {
-        val showing =
-            SpotMapReducer.reduce(
-                SpotMapState(inputs = SpotMapInputs(showing = dune.id, selected = dune.id)),
-                SpotMapPreviewData.browsing.inputs.snapshot!!
-                    .let { SpotMapResult.DataChanged(it) },
-            )
-
-        assertEquals(60, showing.inputs.driveMinutes)
-        assertTrue(showing.selected().followed)
-    }
-
-    @Test
     fun `the map waits for the spots and opens over the world for a rider without any`() {
-        val noSpots =
-            reduce(
-                SpotMapState(),
-                SpotMapResult.DataChanged(SpotMapSnapshotEntity(Cached(listOf(saltLagoon), FETCHED_AT), emptyList(), RIDER)),
-            )
+        val noSpots = reduce(SpotMapState(), data(emptyList()))
 
         assertNull(SpotMapPreviewData.loading.map)
         assertEquals(MapCameraUi.WORLD, noSpots.map?.start)
@@ -157,7 +139,7 @@ class SpotMapReducerTest {
     fun `the drive to a new spot steps a quarter hour`() {
         val longer = reduce(SpotMapPreviewData.pinned, SpotMapResult.Placing.DriveChanged(Step.UP))
 
-        assertEquals(75, longer.draft().drive?.value)
+        assertEquals(75, longer.draft().drive.value)
     }
 
     @Test
@@ -184,7 +166,6 @@ class SpotMapReducerTest {
 
         assertNull(used.map?.pin)
         assertEquals("Nordstrand Bay", used.selected().name)
-        assertTrue(used.selected().followed)
         assertTrue(
             used.map!!
                 .markers
@@ -194,29 +175,30 @@ class SpotMapReducerTest {
     }
 
     @Test
-    fun `a tapped spot can be followed and the rider's own one changed`() {
-        val other = SpotMapPreviewData.selected.selected()
-        val mine = SpotMapPreviewData.selectedMine.selected()
+    fun `a tapped spot is selected and can be changed`() {
+        val selected = SpotMapPreviewData.selected
 
-        assertEquals("Salt Lagoon", other.name)
-        assertFalse(other.followed)
-        assertFalse(other.mine)
-        assertEquals(60, other.drive.value)
-        assertTrue(mine.followed)
-        assertTrue(mine.mine)
+        assertEquals(SpotMapPanel.Selected("Dune Point"), selected.panel)
+        assertEquals(
+            listOf(dune.id),
+            selected.map
+                ?.markers
+                ?.filter { it.selected }
+                ?.map { it.id },
+        )
     }
 
     @Test
-    fun `someone else's spot cannot be changed`() {
-        val state = reduce(SpotMapPreviewData.selected, SpotMapResult.Choosing.EditStarted)
+    fun `with no spot selected there is nothing to change`() {
+        val state = reduce(SpotMapPreviewData.browsing, SpotMapResult.Choosing.EditStarted)
 
-        assertEquals(SpotMapPreviewData.selected.panel, state.panel)
+        assertEquals(SpotMapPanel.Hint, state.panel)
         assertNull(state.inputs.editing)
     }
 
     @Test
-    fun `changing the rider's own spot starts from it as it is`() {
-        val state = reduce(SpotMapPreviewData.selectedMine, SpotMapResult.Choosing.EditStarted)
+    fun `changing a spot starts from it as it is`() {
+        val state = reduce(SpotMapPreviewData.selected, SpotMapResult.Choosing.EditStarted)
         val draft = state.draft()
 
         assertEquals(dune.id, state.inputs.editing)
@@ -231,70 +213,45 @@ class SpotMapReducerTest {
     }
 
     @Test
-    fun `a followed spot opened to be changed shows the drive the rider has to it and a later profile leaves it`() {
-        val editing = SpotMapPreviewData.editing
-        val data =
-            SpotMapResult.DataChanged(
-                SpotMapSnapshotEntity(
-                    Cached(listOf(dune, nordstrand, saltLagoon), FETCHED_AT),
-                    listOf(MySpot(dune, 90.minutes, favorite = true)),
-                    RIDER,
-                    maxDrive = null,
-                ),
-            )
-        val first = reduce(SpotMapState(inputs = SpotMapInputs(editing = dune.id, editOnly = true)), data)
-        val profile = reduce(first, data.copy(snapshot = data.snapshot.copy(maxDrive = 30.minutes)))
+    fun `a spot opened to be changed shows the drive to it and a later profile leaves it`() {
+        val far = listOf(dune.copy(drive = 90.minutes), nordstrand, saltLagoon)
+        val first = reduce(SpotMapState(inputs = SpotMapInputs(editing = dune.id, editOnly = true)), data(far))
+        val profile = reduce(first, data(far, maxDrive = 30.minutes))
 
-        assertEquals(60, editing.draft().drive?.value)
-        assertEquals(90, first.draft().drive?.value)
-        assertEquals(90, profile.draft().drive?.value)
+        assertEquals(
+            60,
+            SpotMapPreviewData.editing
+                .draft()
+                .drive.value,
+        )
+        assertEquals(90, first.draft().drive.value)
+        assertEquals(90, profile.draft().drive.value)
     }
 
     @Test
-    fun `the form that changes a followed spot follows the stored drive until the rider moves it`() {
-        fun stored(drive: Duration) =
-            SpotMapResult.DataChanged(
-                SpotMapSnapshotEntity(
-                    Cached(listOf(dune, nordstrand, saltLagoon), FETCHED_AT),
-                    listOf(MySpot(dune, drive, favorite = true)),
-                    RIDER,
-                ),
-            )
+    fun `the form that changes a spot follows the stored drive until the rider moves it`() {
+        fun stored(drive: Duration) = data(listOf(dune.copy(drive = drive), nordstrand, saltLagoon))
         val opened = reduce(SpotMapState(inputs = SpotMapInputs(editing = dune.id, editOnly = true)), stored(90.minutes))
         // As a change made on the Spots tab that was still on its way when the form opened.
         val savedElsewhere = reduce(opened, stored(2.hours))
         val moved = reduce(savedElsewhere, SpotMapResult.Placing.DriveChanged(Step.UP))
         val later = reduce(moved, stored(1.hours))
 
-        assertEquals(90, opened.draft().drive?.value)
-        assertEquals(120, savedElsewhere.draft().drive?.value)
-        assertFalse(savedElsewhere.inputs.driveMoved)
-        assertEquals(135, moved.draft().drive?.value)
-        assertTrue(moved.inputs.driveMoved)
-        assertEquals(135, later.draft().drive?.value)
+        assertEquals(90, opened.draft().drive.value)
+        assertEquals(120, savedElsewhere.draft().drive.value)
+        assertEquals(135, moved.draft().drive.value)
+        assertEquals(135, later.draft().drive.value)
     }
 
     @Test
-    fun `a drive moved on a selected spot does not come along into the form that changes it`() {
-        val moved = reduce(SpotMapPreviewData.selectedMine, SpotMapResult.Placing.DriveChanged(Step.UP))
-        val editing = reduce(moved, SpotMapResult.Choosing.EditStarted)
-        val cancelled = reduce(reduce(editing, SpotMapResult.Placing.DriveChanged(Step.UP)), SpotMapResult.Placing.Cancelled)
+    fun `a drive moved on a form that was cancelled does not come along into the next one`() {
+        val editing = reduce(SpotMapPreviewData.selected, SpotMapResult.Choosing.EditStarted)
+        val cancelled = reduce(editing, SpotMapResult.Placing.DriveChanged(Step.UP), SpotMapResult.Placing.Cancelled)
+        val again = reduce(cancelled, SpotMapResult.Choosing.EditStarted)
 
-        assertEquals(75, moved.selected().drive.value)
-        assertEquals(60, editing.draft().drive?.value)
-        assertFalse(editing.inputs.driveMoved)
-        assertEquals(60, cancelled.selected().drive.value)
-        assertFalse(cancelled.inputs.driveMoved)
-    }
-
-    @Test
-    fun `a spot the rider does not follow shows no drive when it is changed`() {
-        val data =
-            SpotMapResult.DataChanged(SpotMapSnapshotEntity(Cached(listOf(dune, nordstrand), FETCHED_AT), emptyList(), RIDER))
-        val opened = reduce(SpotMapState(inputs = SpotMapInputs(editing = dune.id, editOnly = true)), data)
-
-        assertNull(opened.draft().drive)
-        assertTrue(opened.draft().editing)
+        assertEquals(60, again.draft().drive.value)
+        // And the drive a new spot starts with is its own.
+        assertEquals(60, cancelled.inputs.driveMinutes)
     }
 
     @Test
@@ -325,7 +282,7 @@ class SpotMapReducerTest {
         assertFalse(saving.draft().canSave)
         assertEquals(saving, pressed)
         assertEquals("Sand Spit North", retry.draft().name)
-        assertEquals(75, retry.draft().drive?.value)
+        assertEquals(75, retry.draft().drive.value)
         assertTrue(retry.draft().canSave)
     }
 
@@ -338,8 +295,8 @@ class SpotMapReducerTest {
 
     @Test
     fun `the first data caps the default drive at the longest drive of the profile and later data leaves it alone`() {
-        fun data(maxDrive: Duration?) =
-            SpotMapResult.DataChanged(SpotMapSnapshotEntity(Cached(listOf(saltLagoon), FETCHED_AT), emptyList(), RIDER, maxDrive))
+        fun data(maxDrive: Duration?) = data(listOf(saltLagoon), maxDrive)
+
         val capped = reduce(SpotMapState(), data(30.minutes))
         val byHand = reduce(capped, SpotMapResult.Placing.DriveChanged(Step.UP), data(3.hours))
 
@@ -351,8 +308,8 @@ class SpotMapReducerTest {
 
     @Test
     fun `a profile that arrives with later data caps the default drive unless the rider set it before`() {
-        fun data(maxDrive: Duration?) =
-            SpotMapResult.DataChanged(SpotMapSnapshotEntity(Cached(listOf(saltLagoon), FETCHED_AT), emptyList(), RIDER, maxDrive))
+        fun data(maxDrive: Duration?) = data(listOf(saltLagoon), maxDrive)
+
         val late = reduce(SpotMapState(), data(null), data(30.minutes))
         val changedAgain = reduce(late, data(3.hours))
         val setFirst = reduce(SpotMapState(), data(null), SpotMapResult.Placing.DriveChanged(Step.UP), data(30.minutes))
@@ -363,20 +320,6 @@ class SpotMapReducerTest {
     }
 
     @Test
-    fun `a drive of a spot already followed wins over the capped default when it is selected`() {
-        val snapshot =
-            SpotMapSnapshotEntity(
-                Cached(listOf(saltLagoon), FETCHED_AT),
-                listOf(MySpot(saltLagoon, 90.minutes, favorite = false)),
-                RIDER,
-                30.minutes,
-            )
-        val state = reduce(SpotMapState(), SpotMapResult.DataChanged(snapshot), SpotMapResult.Choosing.Selected(saltLagoon.id))
-
-        assertEquals(90, state.inputs.driveMinutes)
-    }
-
-    @Test
     fun `typing a name keeps the map as it was`() {
         val renamed = reduce(SpotMapPreviewData.placed, SpotMapResult.Placing.Renamed("Sand Spit North"))
 
@@ -384,25 +327,8 @@ class SpotMapReducerTest {
     }
 
     @Test
-    fun `a spot followed but not as a favorite can be followed again at its drive`() {
-        val snapshot =
-            SpotMapSnapshotEntity(
-                Cached(listOf(dune, nordstrand, saltLagoon), FETCHED_AT),
-                listOf(MySpot(saltLagoon, 90.minutes, favorite = false)),
-                RIDER,
-            )
-        val state = reduce(SpotMapState(), SpotMapResult.DataChanged(snapshot), SpotMapResult.Choosing.Selected(saltLagoon.id))
-
-        assertFalse(state.selected().followed)
-        assertEquals(90, state.selected().drive.value)
-        val map = state.map!!
-        assertTrue(map.markers.none { it.followed })
-        assertEquals(MapCameraUi.WORLD, map.start)
-    }
-
-    @Test
     fun `cancel on a change started on the map goes back to the spot`() {
-        val editing = reduce(SpotMapPreviewData.selectedMine, SpotMapResult.Choosing.EditStarted)
+        val editing = reduce(SpotMapPreviewData.selected, SpotMapResult.Choosing.EditStarted)
         val cancelled = reduce(editing, SpotMapResult.Placing.Cancelled)
 
         assertTrue(editing.draft().cancellable)
@@ -435,27 +361,6 @@ class SpotMapReducerTest {
     }
 
     @Test
-    fun `a new spot that was added but not followed becomes the selected spot`() {
-        val added = dune.copy(id = SpotId("spt_0001"), name = "Sand Spit", location = beach)
-        val catalog = listOf(added, dune, nordstrand, saltLagoon)
-        val state =
-            reduce(
-                SpotMapPreviewData.placed,
-                SpotMapResult.Saving.Started,
-                SpotMapResult.Saving.Added(added.id),
-                SpotMapResult.DataChanged(SpotMapSnapshotEntity(Cached(catalog, FETCHED_AT), emptyList(), RIDER)),
-                SpotMapResult.Saving.Failed(AppError.Network),
-            )
-        val panel = state.selected()
-
-        assertNull(state.map?.pin)
-        assertEquals("Sand Spit", panel.name)
-        assertFalse(panel.followed)
-        assertTrue(panel.mine)
-        assertEquals(Res.string.error_network, panel.error)
-    }
-
-    @Test
     fun `a base map that did not load says so until another attempt`() {
         val failed = SpotMapPreviewData.offline
         val retried = reduce(failed, SpotMapResult.BaseMap.Retried)
@@ -478,9 +383,5 @@ class SpotMapReducerTest {
         assertNull(cancelled.map?.pin)
         assertEquals(SpotMapPanel.Hint, letGo.panel)
         assertTrue(letGo.map!!.markers.none { it.selected })
-    }
-
-    private companion object {
-        val FETCHED_AT: Instant = Instant.parse("2026-10-24T06:00:00Z")
     }
 }
