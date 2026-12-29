@@ -9,11 +9,15 @@ import io.github.esseckers.pursuitofwind.data.model.Profile
 import io.github.esseckers.pursuitofwind.data.model.errorOrNull
 import io.github.esseckers.pursuitofwind.data.model.valueOrNull
 import io.github.esseckers.pursuitofwind.feature.profile.domain.repository.ProfileEditRepository
+import io.github.esseckers.pursuitofwind.feature.profile.presentation.mapper.ProfileFormMapper
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.AlertsWish
+import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.ProfileCheck
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.ProfileEffect
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.ProfileIntent
 import io.github.esseckers.pursuitofwind.feature.profile.presentation.model.ProfileState
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -30,14 +34,13 @@ internal class ProfileViewModel(
     private val repository: ProfileEditRepository,
 ) : MviViewModel<ProfileState, ProfileIntent, ProfileResult, ProfileEffect>(ProfileState(), ProfileReducer) {
     /** The search for a saved profile runs once, however often the screen is made anew. */
-    private var searched = false
+    private var search: Job? = null
 
     override fun onIntent(intent: ProfileIntent) {
         when (intent) {
             // In silence: a rider without a connection fills in the form as a new one does. The find comes through [bind].
             ProfileIntent.FindSaved -> {
-                if (!searched) viewModelScope.launch { repository.refresh() }
-                searched = true
+                if (search == null) search = viewModelScope.launch { repository.refresh() }
             }
 
             is ProfileIntent.Edit -> {
@@ -145,11 +148,21 @@ internal class ProfileViewModel(
         }
     }
 
+    /**
+     * The first save waits for a search that is still running: it can find a profile with choices the form does not show
+     * ([ProfileFormMapper.formOf]), and those are not to be replaced by defaults.
+     */
     private fun store(profile: Profile) {
+        val (form, known) = currentState.form to currentState.inputs.saved
         dispatchResult(ProfileResult.SaveStarted)
         viewModelScope.launchFinishing(
             unfinished = Outcome.Failure(AppError.Unknown("Saving did not finish")),
-            work = { repository.save(profile) },
+            work = {
+                search?.join()
+                val found = if (known == null) repository.profile.first() else null
+                val merged = found?.let { ProfileFormMapper.check(ProfileFormMapper.formOf(it, typed = form)) as? ProfileCheck.Valid }
+                repository.save(merged?.profile ?: profile)
+            },
         ) { outcome ->
             dispatchResult(ProfileResult.SaveFinished(error = outcome.errorOrNull(), saved = outcome.valueOrNull()))
             if (outcome is Outcome.Success) postEffect(ProfileEffect.Saved)

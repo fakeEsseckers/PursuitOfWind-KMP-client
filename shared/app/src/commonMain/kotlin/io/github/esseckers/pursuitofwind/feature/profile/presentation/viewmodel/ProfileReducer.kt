@@ -78,15 +78,22 @@ internal object ProfileReducer : Reducer<ProfileState, ProfileResult> {
     }
 
     /**
-     * The first saved profile fills the form; later ones only update what the form is compared with. A form that is still
-     * empty is not in the way of the first one, however late that comes from the server.
+     * The first saved profile fills the form, however late it comes from the server: then what the rider has typed
+     * meanwhile stays ([ProfileFormMapper.formOf]). Later ones only update what the form is compared with.
      */
     private fun ProfileState.loaded(profile: Profile?): ProfileState {
-        val fill = !inputs.loaded || (inputs.saved == null && profile != null && form == ProfileForm())
+        val filled =
+            when {
+                !inputs.loaded -> profile?.let(ProfileFormMapper::formOf) ?: ProfileForm()
+                inputs.saved == null && profile != null -> ProfileFormMapper.formOf(profile, typed = form)
+                else -> form
+            }
+        // Text fields start over only when there is new text for one of them.
+        val rewritten = !inputs.loaded || filled.weightKg != form.weightKg || filled.windLimits() != form.windLimits()
         return copy(
             loading = false,
-            form = if (fill) profile?.let(ProfileFormMapper::formOf) ?: ProfileForm() else form,
-            formVersion = if (fill) formVersion + 1 else formVersion,
+            form = filled,
+            formVersion = if (rewritten) formVersion + 1 else formVersion,
             inputs = inputs.copy(saved = profile, loaded = true),
         )
     }

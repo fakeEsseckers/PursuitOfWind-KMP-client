@@ -50,6 +50,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** The profile form's view model on the real data layer: the in-app fake backend over HTTP and DataStore. */
@@ -132,7 +134,7 @@ class ProfileViewModelTest {
         }
 
     @Test
-    fun `a profile that is found late leaves alone what the rider has typed`() =
+    fun `a profile that is found late keeps what the rider has typed and fills in all the rest`() =
         runTest(dispatcher) {
             reads.answered = SAVED_BEFORE
             val viewModel = viewModel()
@@ -140,9 +142,45 @@ class ProfileViewModelTest {
                 awaitState { !it.loading }
                 viewModel.edit(ProfileEdit.Weight("78"))
                 viewModel.onIntent(ProfileIntent.FindSaved)
-                assertEquals("78", awaitState { it.inputs.saved != null }.form.weightKg)
+                val found = awaitState { it.inputs.saved != null }
+                assertEquals("78", found.form.weightKg)
+                assertEquals(setOf(6.0, 8.0, 10.0), found.form.kitesM2)
+                // Setting up does not show this one, so "Continue" would save a default over it unseen.
+                assertEquals(240, found.form.maxDriveMinutes)
+                assertTrue(found.hasChanges)
                 cancelAndIgnoreRemainingEvents()
             }
+        }
+
+    @Test
+    fun `continuing before the saved profile is found keeps the choices the form does not show`() =
+        runTest(dispatcher) {
+            reads.answered = SAVED_BEFORE
+            reads.hold()
+            val viewModel = viewModel()
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                awaitState { !it.loading }
+                viewModel.onIntent(ProfileIntent.FindSaved)
+                viewModel.edit(ProfileEdit.Weight("78"))
+                viewModel.edit(ProfileEdit.Kite(9.0, owned = true))
+                awaitState { it.validProfile != null }
+                reads.awaitHeld()
+                viewModel.onIntent(ProfileIntent.Save)
+                awaitState { it.saving }
+                reads.release()
+                awaitState { !it.saving }
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            val stored =
+                profiles.profile
+                    .first()
+                    .value
+                    ?.rider
+            assertEquals(78.0, stored?.weightKg)
+            assertEquals(listOf(9.0), stored?.quiverM2)
+            assertEquals(240.minutes, stored?.maxDrive)
+            assertEquals(RidingHours(7, 22), stored?.ridingHours)
         }
 
     @Test

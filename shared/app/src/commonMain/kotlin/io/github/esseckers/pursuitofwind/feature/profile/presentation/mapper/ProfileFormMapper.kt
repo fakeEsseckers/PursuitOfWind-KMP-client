@@ -39,6 +39,33 @@ internal object ProfileFormMapper {
         )
     }
 
+    /**
+     * The form for a saved [profile] that arrives while the rider is already filling one in: what they have [typed] stays,
+     * and everything they have not touched is as saved, never a default. Setting up does not show every field, so a
+     * default in one of those would be saved over the rider's own choice unseen.
+     */
+    fun formOf(
+        profile: Profile,
+        typed: ProfileForm,
+    ): ProfileForm {
+        val saved = formOf(profile)
+        val untouched = ProfileForm()
+
+        fun <T> pick(field: (ProfileForm) -> T): T = field(typed).takeIf { it != field(untouched) } ?: field(saved)
+        // The hours only make sense as a pair, and so do the wind limits and the unit they are written in.
+        val (from, to) = pick { it.ridingFromHour to it.ridingToHour }
+        val sameWind = typed.unit == untouched.unit && typed.minWind == untouched.minWind && typed.maxWind == untouched.maxWind
+        return (if (sameWind) saved else typed).copy(
+            weightKg = pick { it.weightKg },
+            level = pick { it.level },
+            kitesM2 = pick { it.kitesM2 },
+            minSessionMinutes = pick { it.minSessionMinutes },
+            maxDriveMinutes = pick { it.maxDriveMinutes },
+            ridingFromHour = from,
+            ridingToHour = to,
+        )
+    }
+
     /** [form] after [edit]. Text arrives already filtered by its field ([acceptsNumber]); steppers stop at their bounds. */
     fun edit(
         form: ProfileForm,
