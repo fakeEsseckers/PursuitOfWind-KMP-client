@@ -46,6 +46,8 @@ import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview.Sp
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview.SpotMapPreviewData.dune
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview.SpotMapPreviewData.saltLagoon
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.preview.SpotMapPreviewData.westOfBeach
+import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.viewmodel.SpotMapReducer
+import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.viewmodel.SpotMapResult
 import io.github.esseckers.pursuitofwind.testing.PHONE_DENSITY
 import io.github.esseckers.pursuitofwind.testing.PHONE_SIZE
 import io.github.esseckers.pursuitofwind.testing.ScriptedSpotMap
@@ -128,9 +130,9 @@ class SpotMapScreenTest {
             onNodeWithTag("spotmap.here").assertIsNotEnabled()
 
             runOnIdle { map.lookAt(GeoPoint(54.61, 8.35)) }
-            onNodeWithTag("spotmap.coordinates").assert(hasText("54.61, 8.35"))
+            onNodeWithTag("spotmap.coordinates").assert(hasText("54.610, 8.350"))
             runOnIdle { map.lookAt(beach) }
-            onNodeWithTag("spotmap.coordinates").assert(hasText("54.4, 8.6"))
+            onNodeWithTag("spotmap.coordinates").assert(hasText("54.400, 8.600"))
             onNodeWithTag("spotmap.here").assert(hasText("I launch here")).assertIsEnabled().performClick()
 
             assertEquals(listOf<SpotMapIntent>(SpotMapIntent.PlaceHere(beach)), intents)
@@ -156,7 +158,8 @@ class SpotMapScreenTest {
             runOnIdle { map.tap(beach) }
 
             runOnIdle { assertEquals(listOf(beach), map.moves) }
-            assertEquals(emptyList(), intents)
+            // A position that comes late does not take the map away from there.
+            assertEquals(listOf<SpotMapIntent>(SpotMapIntent.Location(MyLocationIntent.Centered(found = true))), intents)
         }
 
     @Test
@@ -225,7 +228,7 @@ class SpotMapScreenTest {
             show(SpotMapPreviewData.found)
 
             onNodeWithTag("spotmap.found").assert(hasAnyDescendant(hasText("Found it. Check that it is on the beach:")))
-            onNodeWithTag("spotmap.coordinates").assert(hasText("54.4, 8.6"))
+            onNodeWithTag("spotmap.coordinates").assert(hasText("54.400, 8.600"))
             runOnIdle {
                 assertEquals(beach, map.preview?.pin)
                 assertEquals(MapCameraUi(beach, MapCameraUi.SPOT_ZOOM), map.preview?.start)
@@ -235,6 +238,25 @@ class SpotMapScreenTest {
             onNodeWithTag("spotmap.next").assertIsEnabled().performClick()
 
             assertEquals(listOf(SpotMapIntent.AdjustOnMap, SpotMapIntent.AdjustOnMap, SpotMapIntent.Next), intents)
+        }
+
+    @Test
+    fun `the small map waits for a pause in the typing`() =
+        runComposeUiTest {
+            val typed = GeoPoint(54.4, 8.65)
+            var state by mutableStateOf(SpotMapPreviewData.found)
+            setContent {
+                PursuitOfWindTheme(darkTheme = false) { SpotMapScreen(state = state, map = map, onIntent = {}, onBack = {}) }
+            }
+            waitForIdle()
+            mainClock.autoAdvance = false
+
+            state = SpotMapReducer.reduce(state, SpotMapResult.Placing.Typed("54.4, 8.65"))
+            mainClock.advanceTimeBy(200)
+            assertEquals(beach, map.preview?.pin)
+
+            mainClock.advanceTimeBy(400)
+            assertEquals(typed, map.preview?.pin)
         }
 
     @Test
@@ -346,6 +368,8 @@ class SpotMapScreenTest {
             show(SpotMapPreviewData.naming)
 
             onNodeWithTag("spotmap.save").performScrollTo().assertIsNotEnabled()
+            // The way to nowhere in particular: there is no name to say yet.
+            onNodeWithContentDescription("Longer drive").assertExists()
         }
 
     @Test

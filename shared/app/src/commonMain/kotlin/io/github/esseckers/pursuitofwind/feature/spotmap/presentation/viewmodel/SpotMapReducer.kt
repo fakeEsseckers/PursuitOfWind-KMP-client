@@ -4,6 +4,7 @@ import io.github.esseckers.pursuitofwind.core.location.MyLocationReducer
 import io.github.esseckers.pursuitofwind.core.mvi.Reducer
 import io.github.esseckers.pursuitofwind.core.ui.assumedSpotDrive
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.mapper.SpotMapStateMapper
+import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.PlaceEntry
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapInputs
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapState
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotStep
@@ -65,6 +66,8 @@ internal object SpotMapReducer : Reducer<SpotMapState, SpotMapResult> {
                         step = SpotStep.NAME,
                         draft = SpotMapStateMapper.draftOf(it, version = 1),
                         beforeMove = null,
+                        // What was typed for the spot changed before says nothing about this one.
+                        entry = PlaceEntry(version = inputs.entry.version + 1),
                         selected = null,
                         saveError = null,
                         editedDrive = null,

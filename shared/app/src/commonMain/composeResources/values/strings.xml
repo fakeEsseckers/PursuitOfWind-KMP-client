@@ -195,6 +195,7 @@
     <string name="profile_rental_switch">I rent kites</string>
     <string name="profile_rental_hint">Counts every common size, from %1$s to %2$s m², as available</string>
     <string name="profile_kites_hint">Tap the sizes you own, up to %1$d. Every window comes with the one to take.</string>
+    <string name="profile_kites_hint_rental">These count again when “I rent kites” is off.</string>
     <string name="kite_size">%1$s m²</string>
     <string name="profile_unit">Show wind in</string>
     <string name="unit_name_knots">Knots</string>
@@ -251,6 +252,8 @@
 
     <!-- The list of spots: the drive to each, and what a refresh came to -->
     <string name="spots_drive">Drive from home</string>
+    <string name="spot_drive_shorter">Shorter drive</string>
+    <string name="spot_drive_longer">Longer drive</string>
     <string name="spots_drive_shorter">Shorter drive to %1$s</string>
     <string name="spots_drive_longer">Longer drive to %1$s</string>
     <string name="banner_spots_offline">No connection. Showing the saved list of spots.</string>
@@ -308,7 +311,7 @@
     <string name="place_hint">Move the map until the pin stands on your beach.</string>
     <string name="place_zoom_in">Zoom in until you can see your beach.</string>
     <string name="place_here">I launch here</string>
-    <string name="place_field">Coordinates, a link or a message</string>
+    <string name="place_field">Coordinates or a link</string>
     <string name="action_paste">Paste</string>
     <string name="place_found">Found it. Check that it is on the beach:</string>
     <string name="place_adjust">Move the pin on the map</string>

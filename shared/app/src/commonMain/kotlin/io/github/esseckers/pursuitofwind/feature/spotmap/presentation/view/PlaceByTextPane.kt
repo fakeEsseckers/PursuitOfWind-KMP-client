@@ -18,7 +18,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -67,7 +72,9 @@ import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.Plac
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapIntent
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotMapPanel
 import io.github.esseckers.pursuitofwind.feature.spotmap.presentation.model.SpotStep
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The first step for a rider who has the place as text: numbers from a map, a link, or a message from a friend with
@@ -200,10 +207,15 @@ private fun ColumnScope.FoundPlace(
         )
     }
     val adjust = stringResource(Res.string.place_adjust)
-    // A map stays where it opened: another place is another map.
-    key(found) {
+    // A map stays where it opened: another place is another map. Not one for each digit, though: it waits for a pause.
+    var previewed by remember { mutableStateOf(found) }
+    LaunchedEffect(found) {
+        delay(TYPING_PAUSE)
+        previewed = found
+    }
+    key(previewed) {
         MapPreview(
-            preview = SpotMapUi(pin = found, start = MapCameraUi(found, MapCameraUi.SPOT_ZOOM), preview = true),
+            preview = SpotMapUi(pin = previewed, start = MapCameraUi(previewed, MapCameraUi.SPOT_ZOOM), preview = true),
             map = map,
             baseMapFailed = baseMapFailed,
             height = PREVIEW_HEIGHT,
@@ -253,6 +265,9 @@ private fun CoordinatesHelp() {
 }
 
 /** From this font size on, "Paste" beside the field would leave no room to see the text in it. */
-private const val SIDE_BY_SIDE_MAX_FONT_SCALE = 1.3f
+internal const val SIDE_BY_SIDE_MAX_FONT_SCALE = 1.3f
 
 private val PREVIEW_HEIGHT = 196.dp
+
+/** Longer than between two digits, shorter than a wait. */
+private val TYPING_PAUSE = 400.milliseconds

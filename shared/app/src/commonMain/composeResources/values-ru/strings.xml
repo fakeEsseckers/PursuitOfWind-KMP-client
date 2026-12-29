@@ -206,6 +206,7 @@
     <string name="profile_rental_switch">Беру в аренду</string>
     <string name="profile_rental_hint">Считаем, что есть все ходовые размеры, от %1$s до %2$s м²</string>
     <string name="profile_kites_hint">Отметь размеры, которые у тебя есть, не больше %1$d. К каждому окну приложение подберёт нужный.</string>
+    <string name="profile_kites_hint_rental">Снова считаются, когда «Беру в аренду» выключено.</string>
     <string name="kite_size">%1$s м²</string>
     <string name="profile_unit">Единицы ветра</string>
     <string name="unit_name_knots">Узлы</string>
@@ -262,6 +263,8 @@
 
     <!-- The list of spots: the drive to each, and what a refresh came to -->
     <string name="spots_drive">Дорога от дома</string>
+    <string name="spot_drive_shorter">Меньше дороги</string>
+    <string name="spot_drive_longer">Больше дороги</string>
     <string name="spots_drive_shorter">Меньше дороги до %1$s</string>
     <string name="spots_drive_longer">Больше дороги до %1$s</string>
     <string name="banner_spots_offline">Нет сети. Показан сохранённый список спотов.</string>
@@ -319,7 +322,7 @@
     <string name="place_hint">Двигай карту, пока метка не встанет на твой пляж.</string>
     <string name="place_zoom_in">Приблизь карту, чтобы увидеть свой пляж.</string>
     <string name="place_here">Стартую здесь</string>
-    <string name="place_field">Координаты, ссылка или сообщение</string>
+    <string name="place_field">Координаты или ссылка</string>
     <string name="action_paste">Вставить</string>
     <string name="place_found">Точка найдена. Проверь, что она на пляже:</string>
     <string name="place_adjust">Подвинуть точку на карте</string>

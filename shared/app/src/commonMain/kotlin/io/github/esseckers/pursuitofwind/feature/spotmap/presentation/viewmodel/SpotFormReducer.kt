@@ -80,7 +80,7 @@ internal object SpotFormReducer {
 
             SpotMapResult.Stepping.MoveStarted -> {
                 if (inputs.step == SpotStep.NAME && inputs.editing != null) {
-                    inputs.copy(step = SpotStep.PLACE, source = PlaceSource.MAP, beforeMove = inputs.draft)
+                    inputs.copy(step = SpotStep.PLACE, source = PlaceSource.MAP, beforeMove = inputs.beforeMove ?: inputs.draft)
                 } else {
                     inputs
                 }
@@ -99,14 +99,15 @@ internal object SpotFormReducer {
     }
 
     /**
-     * One step back. A spot being changed goes back to its form as it was before the move, and from the form back to the
-     * spot on the map, if the change started there. Out of the first step leads only the way out of the map.
+     * One step back. A spot that was moved goes back through the steps of the move, and out of them to its form with the
+     * place and the water it had; from there back to the spot on the map, if the change started there. Out of the first
+     * step leads only the way out of the map.
      */
     private fun back(inputs: SpotMapInputs): SpotMapInputs {
         val editing = inputs.editing
         return when (inputs.step) {
             SpotStep.PLACE -> {
-                if (editing != null) inputs.copy(step = SpotStep.NAME, draft = inputs.beforeMove ?: inputs.draft) else inputs
+                if (editing != null) inputs.unmoved().copy(step = SpotStep.NAME) else inputs
             }
 
             SpotStep.WATER -> {
@@ -115,13 +116,17 @@ internal object SpotFormReducer {
 
             SpotStep.NAME -> {
                 when {
-                    editing == null -> inputs.copy(step = SpotStep.WATER, saveError = null)
+                    editing == null || inputs.beforeMove != null -> inputs.copy(step = SpotStep.WATER, saveError = null)
                     inputs.showing != null -> inputs.copy(editing = null, editedDrive = null).selecting(editing)
                     else -> inputs
                 }
             }
         }
     }
+
+    /** The place and the water from before the move; the name stays as it is now. */
+    private fun SpotMapInputs.unmoved(): SpotMapInputs =
+        copy(draft = beforeMove?.let { draft?.copy(pin = it.pin, water = it.water) } ?: draft, beforeMove = null)
 
     private fun save(
         inputs: SpotMapInputs,

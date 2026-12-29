@@ -261,6 +261,28 @@ class SpotMapReducerTest {
         assertIs<SpotMapPanel.Nearby>(reduce(here, back, SpotMapResult.Placing.Placed(GeoPoint(54.5015, 8.80))).panel)
     }
 
+    @Test
+    fun `a spot nearby that arrives while the rider types the name does not take the form away`() {
+        val early =
+            reduce(opened(), data(emptyList()), SpotMapResult.Placing.Placed(nearNordstrand), SpotMapResult.Shoring.SideChosen(Compass.W))
+        val typing = reduce(early, forward, SpotMapResult.Describing.Renamed("Sand Spit"))
+        val arrived =
+            reduce(
+                typing,
+                data(
+                    SpotMapPreviewData.nearby.inputs.snapshot!!
+                        .spots,
+                ),
+            )
+
+        assertEquals("Sand Spit", arrived.details().name)
+        assertTrue(arrived.details().canSave)
+        // Back at the water it is asked, and the answer counts.
+        val asked = reduce(arrived, back)
+        assertIs<SpotMapPanel.Nearby>(asked.panel)
+        assertEquals("Sand Spit", reduce(asked, SpotMapResult.Shoring.AddedHere, forward).details().name)
+    }
+
     // --- Step 3: the name and the drive
 
     @Test
@@ -506,6 +528,59 @@ class SpotMapReducerTest {
         assertTrue(halfway.canGoBack)
         assertEquals(SpotMapPreviewData.editing.map, reduce(halfway, back).map)
         assertEquals(SpotMapPreviewData.editing.panel, reduce(moving, back).panel)
+    }
+
+    @Test
+    fun `back from the form after a move goes through the move and not out of the map`() {
+        val moved =
+            reduce(
+                SpotMapPreviewData.moving,
+                SpotMapResult.Placing.Placed(beach),
+                SpotMapResult.Shoring.Tapped(westOfBeach),
+                forward,
+                SpotMapResult.Describing.Renamed("New Point"),
+            )
+        val water = reduce(moved, back)
+        val place = reduce(water, back)
+        val form = reduce(place, back)
+
+        assertTrue(moved.canGoBack)
+        assertEquals(beach, water.map?.pin)
+        assertEquals(Compass.W, water.water().water)
+        assertEquals(SpotMapPanel.PlaceOnMap(pin = beach), place.panel)
+        // Out of the move the spot stands where it stood; the name is no part of the move.
+        assertEquals(dune.location, form.map?.pin)
+        assertEquals("New Point", form.details().name)
+        assertFalse(form.canGoBack)
+        // Another move from a moved spot leads back to the same place.
+        assertEquals(dune.location, reduce(moved, move, back).map?.pin)
+    }
+
+    @Test
+    fun `what was typed for one spot is not offered for the next`() {
+        val typed =
+            reduce(
+                SpotMapPreviewData.showing,
+                SpotMapResult.Choosing.Selected(dune.id),
+                SpotMapResult.Choosing.EditStarted,
+                move,
+                byCoordinates,
+                SpotMapResult.Placing.Typed("54.4, 8.6"),
+            )
+        val other =
+            reduce(
+                typed,
+                back,
+                back,
+                SpotMapResult.Choosing.Selected(saltLagoon.id),
+                SpotMapResult.Choosing.EditStarted,
+                move,
+                byCoordinates,
+            )
+
+        assertEquals(beach, typed.byText().found)
+        assertEquals("", other.byText().text)
+        assertNull(other.byText().found)
     }
 
     @Test

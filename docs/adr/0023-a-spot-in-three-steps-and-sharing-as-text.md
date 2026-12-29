@@ -15,11 +15,11 @@ Sharing had an obvious obstacle. Without crews and a catalog the server knows no
 
 1. *Place.* A pin stands still in the middle of the free part of the map, and the map moves under it. "By coordinates" opens a field instead, with "Paste".
 2. *Water.* The pin stays put; a tap on the water turns the arrow. Until then there is no way on.
-3. *Name and drive.* Then "Add", and the app opens on Today with the answer.
+3. *Name and drive.* Then "Save and see if it's worth going", and the app opens on Today with the answer.
 
-Back goes one step back and keeps what was said, the system's back included; from the first step it leaves. Changing a spot opens the third step at once, with a button to its place and water: a rider changes a name or a drive far more often than a beach.
+Back goes one step back and keeps what was said, the system's back included; from the first step it leaves. Changing a spot opens the third step at once, with a button to its place and water: a rider changes a name or a drive far more often than a beach. Back from there goes through a move the rider has made, and out of it the spot stands where it stood.
 
-**A place is read from any text** (`readPlace` in `core/link`): coordinates in the forms maps write them, a link that carries them, or a whole message with either. Inside a longer text only numbers with three decimals or more count, so "wind 16.5, 21.5" is not a place. **The app opens no link.** A short one (`maps.app.goo.gl/…`) has to be followed over the network to learn where it leads, so the app says that and asks for the coordinates. The clipboard is read only when the rider presses "Paste".
+**A place is read from any text** (`readPlace` in `core/link`): coordinates in the forms maps write them, a link that carries them, or a whole message with either. Inside a longer text only numbers with three decimals or more count, so "wind 16.5, 21.5" is not a place. **When in doubt there is no place.** A side of the world the rules cannot read (`33.8688s`, `5.6079 O`), or one said of a single number, is refused and never dropped: without it the same numbers name a beach on the other side of the equator or of Greenwich. A link to a route is read by its end only, as its start may be somebody's home. **The app opens no link.** A short one (`maps.app.goo.gl/…`) has to be followed over the network to learn where it leads, so the app says that and asks for the coordinates. The clipboard is read only when the rider presses "Paste".
 
 **Sharing is a message, not a feature of the server.** "Share" hands plain text to the system's share sheet (`ShareLauncher`):
 
@@ -50,5 +50,6 @@ A friend with the app pastes the whole message into "By coordinates" and has the
 - Negative: a shared message has no arrow to the water, no name the app could read, and no drive. The friend answers steps two and three.
 - Negative: a rider who gets a short link has to open it in their maps app and copy the coordinates from there.
 - Negative: changing the drive takes two presses more than before.
-- Negative: the place's text is read by rules, not by a library. A form of coordinates we did not think of reads as "no place"; the tests list the forms that work.
+- Negative: the place's text is read by rules, not by a library. A form of coordinates we did not think of reads as "no place"; the tests list the forms that work, and the ones that must not.
+- Negative: what the rider has entered lives in memory. If the system stops the app while the rider copies coordinates from a maps app, the steps start over. Nothing wrong is saved; keeping the draft in saved state is the thing to do if riders meet it.
 - Not known: none of this has run on a phone. How the pin feels under a finger, the share sheet and the clipboard on both platforms were not looked at; the iOS half is compiled and nothing more.

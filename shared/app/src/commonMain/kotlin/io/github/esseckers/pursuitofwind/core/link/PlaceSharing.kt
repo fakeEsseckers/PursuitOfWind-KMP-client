@@ -3,10 +3,13 @@ package io.github.esseckers.pursuitofwind.core.link
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.esseckers.pursuitofwind.core.platform.ShareLauncher
 import io.github.esseckers.pursuitofwind.core.resources.Res
 import io.github.esseckers.pursuitofwind.core.resources.share_place
 import io.github.esseckers.pursuitofwind.data.model.GeoPoint
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
@@ -25,9 +28,20 @@ internal suspend fun placeMessage(
 internal suspend fun placeLines(location: GeoPoint): String =
     "${getString(Res.string.share_place, coordinatesText(location))}\n${placeLink(location)}"
 
-/** What "Share" does on a screen: offers the message [text] writes to the apps that take text, through [launcher]. */
+/**
+ * What "Share" does on a screen: offers the message [text] writes to the apps that take text, through [launcher]. One
+ * sheet at a time: a second tap while the first message is written, or while its sheet covers the screen, does nothing.
+ */
 @Composable
 internal fun rememberMessageSharer(launcher: ShareLauncher = koinInject()): (text: suspend () -> String) -> Unit {
     val scope = rememberCoroutineScope()
-    return remember(launcher) { { text -> scope.launch { launcher.share(text()) } } }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    return remember(launcher, lifecycle) {
+        var sharing: Job? = null
+        { text ->
+            if (sharing?.isActive != true && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                sharing = scope.launch { launcher.share(text()) }
+            }
+        }
+    }
 }

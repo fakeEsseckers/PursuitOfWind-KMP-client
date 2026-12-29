@@ -75,9 +75,12 @@ internal object SpotMapPanelMapper {
 
     private fun roundedMeters(meters: Double): Int = (meters / ROUND_METERS).roundToInt() * ROUND_METERS
 
-    /** The spot nearest to the pin of a new spot, if one is close enough to be the same beach; null once dismissed. */
+    /**
+     * The spot nearest to the pin of a new spot, if one is close enough to be the same beach; null once dismissed. Asked
+     * right after the place only: spots that arrive later do not take the name out of the rider's hands.
+     */
     fun nearby(inputs: SpotMapInputs): Spot? {
-        val pin = inputs.draft?.pin
+        val pin = inputs.draft?.pin?.takeIf { inputs.step == SpotStep.WATER }
         if (pin == null || !inputs.adding || inputs.nearbyDismissed) return null
         return inputs.snapshot
             ?.spots

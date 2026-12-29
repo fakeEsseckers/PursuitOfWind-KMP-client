@@ -67,7 +67,7 @@ internal object SpotMapStateMapper {
             inputs.saving || inputs.browsing -> false
             inputs.step == SpotStep.PLACE -> inputs.editing != null
             inputs.step == SpotStep.WATER -> true
-            else -> inputs.editing == null || inputs.showing != null
+            else -> inputs.editing == null || inputs.showing != null || inputs.beforeMove != null
         }
 
     /** The draft to change [spot] from: it as it is now. */

@@ -43,6 +43,8 @@ import io.github.esseckers.pursuitofwind.core.resources.place_here
 import io.github.esseckers.pursuitofwind.core.resources.place_hint
 import io.github.esseckers.pursuitofwind.core.resources.place_question
 import io.github.esseckers.pursuitofwind.core.resources.place_zoom_in
+import io.github.esseckers.pursuitofwind.core.resources.spot_drive_longer
+import io.github.esseckers.pursuitofwind.core.resources.spot_drive_shorter
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_edit
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_legend_danger
 import io.github.esseckers.pursuitofwind.core.resources.spot_map_legend_ride
@@ -276,8 +278,22 @@ private fun DriveStepper(
     Stepper(
         label = stringResource(Res.string.spots_drive),
         value = durationText(drive.value.minutes),
-        decreaseLabel = stringResource(Res.string.spots_drive_shorter, name),
-        increaseLabel = stringResource(Res.string.spots_drive_longer, name),
+        decreaseLabel =
+            if (name.isBlank()) {
+                stringResource(
+                    Res.string.spot_drive_shorter,
+                )
+            } else {
+                stringResource(Res.string.spots_drive_shorter, name)
+            },
+        increaseLabel =
+            if (name.isBlank()) {
+                stringResource(
+                    Res.string.spot_drive_longer,
+                )
+            } else {
+                stringResource(Res.string.spots_drive_longer, name)
+            },
         onDecrease = { onIntent(SpotMapIntent.ChangeDrive(Step.DOWN)) },
         onIncrease = { onIntent(SpotMapIntent.ChangeDrive(Step.UP)) },
         canDecrease = drive.canDecrease,

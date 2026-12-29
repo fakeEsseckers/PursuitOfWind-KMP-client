@@ -42,6 +42,7 @@ import io.github.esseckers.pursuitofwind.core.resources.decimal_separator
 import io.github.esseckers.pursuitofwind.core.resources.kite_size
 import io.github.esseckers.pursuitofwind.core.resources.profile_kites
 import io.github.esseckers.pursuitofwind.core.resources.profile_kites_hint
+import io.github.esseckers.pursuitofwind.core.resources.profile_kites_hint_rental
 import io.github.esseckers.pursuitofwind.core.resources.profile_language
 import io.github.esseckers.pursuitofwind.core.resources.profile_level
 import io.github.esseckers.pursuitofwind.core.resources.profile_level_hint
@@ -147,7 +148,12 @@ internal fun KiteChoices(
     val separator = stringResource(Res.string.decimal_separator).first()
     ChoiceGroup(
         title = stringResource(Res.string.profile_kites),
-        hint = stringResource(Res.string.profile_kites_hint, ProfileLimits.MAX_KITES),
+        hint =
+            if (rentalKites) {
+                stringResource(Res.string.profile_kites_hint_rental)
+            } else {
+                stringResource(Res.string.profile_kites_hint, ProfileLimits.MAX_KITES)
+            },
     ) {
         kites.forEach { kite ->
             ChoiceChip(

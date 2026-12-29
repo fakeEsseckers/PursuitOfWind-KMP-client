@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -134,6 +135,8 @@ private fun PlaceSourceChoice(
     onIntent: (SpotMapIntent) -> Unit,
 ) {
     val chosen = if (panel is SpotMapPanel.PlaceByText) PlaceSource.COORDINATES else PlaceSource.MAP
+    // With a large font the words need the room of the check mark: the filled half says which one is chosen, too.
+    val marked = LocalDensity.current.fontScale <= SIDE_BY_SIDE_MAX_FONT_SCALE
     SingleChoiceSegmentedButtonRow(
         modifier =
             Modifier
@@ -148,9 +151,17 @@ private fun PlaceSourceChoice(
                 selected = source == chosen,
                 onClick = { onIntent(SpotMapIntent.ChooseSource(source)) },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = PlaceSource.entries.size),
+                icon = { if (marked) SegmentedButtonDefaults.Icon(source == chosen) },
                 modifier = Modifier.testTag("spotmap.source.$source"),
             ) {
-                Text(text = stringResource(label), style = MaterialTheme.typography.labelLarge)
+                val style = MaterialTheme.typography.labelLarge
+                Text(
+                    text = stringResource(label),
+                    style = style,
+                    // One line that shrinks as far as it must, rather than a word cut in two.
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize / 2, maxFontSize = style.fontSize),
+                )
             }
         }
     }
@@ -190,7 +201,15 @@ private fun MapWithPanel(
             covered = covered,
             zoom = zoom,
             camera = camera,
-            onTap = { if (placing != null) camera.moveTo(it) else onIntent(SpotMapIntent.TapWater(it)) },
+            onTap = {
+                if (placing != null) {
+                    // The rider says where to look: a position that comes late must not take the map away from there.
+                    onIntent(SpotMapIntent.Location(MyLocationIntent.Centered(found = true)))
+                    camera.moveTo(it)
+                } else {
+                    onIntent(SpotMapIntent.TapWater(it))
+                }
+            },
             onSpot = { onIntent(SpotMapIntent.SelectSpot(it)) },
             onBaseMap = { onIntent(SpotMapIntent.BaseMap(loaded = it)) },
             onCentered = { onIntent(SpotMapIntent.Location(MyLocationIntent.Centered(found = it))) },
