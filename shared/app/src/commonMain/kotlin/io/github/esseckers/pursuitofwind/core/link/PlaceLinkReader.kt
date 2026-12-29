@@ -16,7 +16,7 @@ internal fun placeInLink(link: String): GeoPoint? {
     return if (route != null) {
         route.lastOrNull()?.let { end ->
             // 2GIS writes longitude first; Yandex, the other one that does, does not in its routes.
-            pairPlace(PAIR_VALUE, end, longitudeFirst = POINTS_PATH in decoded) ?: placeInText(end)
+            pairPlace(PAIR_VALUE, end, longitudeFirst = POINTS_PATH in decoded || ROUTE_SEARCH_PATH in decoded) ?: placeInText(end)
         }
     } else {
         namedPlace(decoded, parameters, longitudeFirst)
@@ -34,14 +34,21 @@ private fun routeStops(
         // The id of a place follows its point.
         POINTS_PATH in path -> path.substringAfter(POINTS_PATH).split('|').map { it.substringBefore(';').substringBefore('/') }
 
-        directions.any { it.isNotBlank() } -> directions.filter { it.isNotBlank() }
+        ROUTE_SEARCH_PATH in path -> listOf(path.substringAfter(END_PATH, "").substringBefore('/'))
+
+        // The first one is the start, given or left blank.
+        directions.any { it.isNotBlank() } -> directions.drop(1).filter { it.isNotBlank() }
 
         // On a page of directions only: elsewhere "to" can be anything.
         path.endsWith(DIRECTIONS_PAGE) && END_PARAMETER in parameters -> listOf(parameters.getValue(END_PARAMETER))
 
-        else -> ROUTE_PARAMETERS.firstNotNullOfOrNull { (name, separator) -> parameters[name]?.split(separator) }
+        else -> ROUTE_PARAMETERS.firstNotNullOfOrNull { (name, separator) -> parameters[name]?.split(separator) } ?: startAlone(parameters)
     }
 }
+
+/** The stops of a way that says where it starts and not where it ends: none to go by. Null when nothing says a start either. */
+private fun startAlone(parameters: Map<String, String>): List<String>? =
+    emptyList<String>().takeIf { START_PARAMETERS.any { name -> parameters[name]?.let(PAIR_VALUE::containsMatchIn) == true } }
 
 private fun namedPlace(
     link: String,
@@ -122,12 +129,19 @@ private const val HEX = 16
 private const val DIRECTIONS_PATH = "/dir/"
 private const val POINTS_PATH = "/points/"
 
+/** 2GIS' other one, `/routeSearch/rsType/car/from/8.1,54.1/to/8.3569,54.6102`. */
+private const val ROUTE_SEARCH_PATH = "/routeSearch/"
+private const val END_PATH = "/to/"
+
 /** Waze's `/live-map/directions?to=ll.54.6102,8.3569` and OpenStreetMap's `/directions?from=…&to=…`. */
 private const val DIRECTIONS_PAGE = "/directions"
 private const val END_PARAMETER = "to"
 
 /** The parameters that say where a way leads, with what stands between its stops: Yandex, OpenStreetMap, then the end alone. */
 private val ROUTE_PARAMETERS = listOf("rtext" to "~", "route" to ";", "destination" to "~", "daddr" to "~")
+
+/** Where a way starts, in the links of Google, Apple and OpenStreetMap. */
+private val START_PARAMETERS = listOf("origin", "saddr", "from")
 
 /** The place of a Google Maps page (`!3d54.6102!4d8.3569`); the `@` of the same link is only where the camera looks. */
 private val GOOGLE_PLACE = Regex("""!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)""")

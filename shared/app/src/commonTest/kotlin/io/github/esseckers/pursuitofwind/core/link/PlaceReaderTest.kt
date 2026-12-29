@@ -146,6 +146,7 @@ class PlaceReaderTest {
                 "https://www.openstreetmap.org/directions?from=54.1000%2C8.1000&to=54.6102%2C8.3569",
                 "https://yandex.ru/maps/?ll=8.2000%2C54.3000&rtext=54.1000%2C8.1000~54.6102%2C8.3569&rtt=auto",
                 "https://2gis.ru/city/directions/points/8.1000%2C54.1000%7C8.3569%2C54.6102%3B123?m=8.2000%2C54.3000%2F10",
+                "https://2gis.ru/routeSearch/rsType/car/from/8.1000,54.1000/to/8.3569,54.6102",
             )
         for (link in links) assertFinds(beach, link)
         val named =
@@ -153,8 +154,21 @@ class PlaceReaderTest {
                 "https://www.google.com/maps/dir/54.1000,8.1000/Sand+Spit/@54.3000,8.2000,10z",
                 "https://www.google.com/maps/dir/?api=1&origin=54.1000,8.1000&destination=Sand+Spit",
                 "https://yandex.ru/maps/?rtext=54.1000%2C8.1000~",
+                "https://www.google.com/maps/dir/54.1000,8.1000//@54.3000,8.2000,10z",
+                "https://www.google.com/maps/dir/?api=1&origin=54.1000,8.1000",
+                "https://maps.apple.com/?saddr=54.1000,8.1000",
+                "https://www.openstreetmap.org/directions?from=54.1000%2C8.1000",
+                "https://2gis.ru/routeSearch/rsType/car/from/8.1000,54.1000",
             )
         for (link in named) assertEquals(PlaceReading.LinkWithoutPlace, readPlace(link), link)
+    }
+
+    @Test
+    fun aSideOfTheWorldInAnotherLanguageIsNotReadPast() {
+        for (text in listOf("27.9202, 15.5474 Oeste", "33.8688, 18.4233 sud", "Sur 33.8688, 18.4233", "15.5474, 27.9202 Norte")) {
+            assertEquals(PlaceReading.NoPlace, readPlace(text), text)
+        }
+        assertFinds(beach, "Le spot est 54.6102, 8.3569")
     }
 
     @Test

@@ -87,6 +87,7 @@ private fun unsidedPlace(
     val other = read(second + 1)
     return when {
         before in SIDES_BEFORE || after in SIDES_AFTER -> null
+        before.lowercase() in FOREIGN_SIDES || after.lowercase() in FOREIGN_SIDES -> null
         before == LONGITUDE || label == LATITUDE -> place(latitude = other, longitude = one)
         before == LATITUDE || label == LONGITUDE -> place(latitude = one, longitude = other)
         else -> latitudeFirst(one, other)
@@ -144,6 +145,16 @@ internal val SIDES =
  */
 private val SIDES_BEFORE = setOf("S", "s", "E", "e", "W", "w", "O", "o", "Ю", "ю", "В", "З", "з")
 private val SIDES_AFTER = setOf("N", "n", "S", "s", "W", "w", "O", "o", "С", "Ю", "ю", "З", "з")
+
+/**
+ * South, west and north in the languages of the coasts riders write from, and east where the word is nothing else. "Est"
+ * and "este" are not here: they are "is" and "this" far more often.
+ */
+private val FOREIGN_SIDES =
+    setOf("sur", "sul", "sud", "süd", "sued") +
+        setOf("oeste", "ouest", "ovest") +
+        setOf("norte", "nord") +
+        setOf("ost", "osten", "leste")
 
 /** Degrees, and optionally minutes and seconds: three groups. */
 private const val ANGLE =
