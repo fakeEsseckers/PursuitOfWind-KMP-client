@@ -102,6 +102,7 @@ internal fun AppNavigation(
     val navigator = remember(backStack) { Navigator(backStack) }
     val links: PendingLinks = koinInject()
     OpenLinks(links, navigator, riderIsSetUp = backStack.firstOrNull() == Destination.Today)
+    StartOverWhenForgotten(navigator)
     // Outside the language scope, so a new language keeps the back stack and every screen's ViewModel. Saved state of
     // the screens (scroll positions) starts over with the language: its holder cannot be shared across the switch.
     val viewModels = rememberViewModelStoreNavEntryDecorator<NavKey>()

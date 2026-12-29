@@ -50,4 +50,10 @@ The operation touches three places that must agree: the contract (`api/openapi.y
 
 ## Update: everything goes (2026-12-29)
 
-Crews and the shared catalog are gone ([ADR 0022](0022-own-spots-only.md)), and with them the two hard parts of this record: there is no crew to leave, and the spots a rider added are erased with the rest, because nobody else has them. `DELETE /v1/me` removes the profile, the spots, the sessions, the stored idempotency records and the link to the installation. `MEMBER_LEFT` never reached a released contract. What the server has to do shrinks to that list in one transaction. The order in which the device forgets, the behaviour of a repeated call, the screen and the switch (`AppFeatures.accountDeletion`, off until the server has its half) stay as they are.
+Crews and the shared catalog are gone ([ADR 0022](0022-own-spots-only.md)), and with them the two hard parts of this record: there is no crew to leave, and the spots a rider added are erased with the rest, because nobody else has them. `DELETE /v1/me` removes the profile, the spots, the sessions, the stored idempotency records and the link to the installation. `MEMBER_LEFT` never reached a released contract. What the server has to do shrinks to that list in one transaction. The order in which the device forgets, the behaviour of a repeated call, and the screen stay as they are.
+
+## Update: on, and a rider the server does not know (2026-12-29)
+
+- The server has its half (its release with contract 2.0.0 is deployed), so `AppFeatures.accountDeletion` is on and the Profile tab offers "Delete account".
+- With it comes the rule this record left for later: a rider who is set up and has no profile any more starts over at Welcome (`StartOverWhenForgotten`, at the root of the navigation), whichever screen is open. It covers an account deleted while the Profile screen is gone, one deleted elsewhere, and a server that has forgotten the rider: the server's database was emptied with that release, so every tester's phone meets this once. "No profile any more" means one that was there and went, or one the server says does not exist; a profile that was never fetched is neither.
+- `ProfileRepository` sends one request at a time, so a slow answer from before a save cannot replace what was saved, which would now also send the rider back to Welcome.

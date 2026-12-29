@@ -19,7 +19,6 @@ import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
-import io.github.esseckers.pursuitofwind.core.AppFeatures
 import io.github.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import io.github.esseckers.pursuitofwind.core.map.SpotMap
 import io.github.esseckers.pursuitofwind.data.fake.ControllableClock
@@ -53,13 +52,12 @@ import kotlin.test.assertNull
 
 /**
  * Deleting the account from the Profile tab, through the real screens and data layer: the app starts over at Welcome,
- * with nothing of the old rider, and back from there leaves the app. The app offers it only while it is switched on
- * ([AppFeatures.accountDeletion]), which these tests do; the last one is the app as it ships.
+ * with nothing of the old rider, and back from there leaves the app. The same happens to a rider the server has forgotten
+ * ([StartOverWhenForgotten]).
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class AccountDeletionNavigationTest {
     private val clock = ControllableClock(at(SATURDAY, 8))
-    private var features = AppFeatures(accountDeletion = true)
     private val lazyGraph = lazy { signedInGraph() }
     private val graph by lazyGraph
     private val viewModels = ViewModelStore()
@@ -69,9 +67,9 @@ class AccountDeletionNavigationTest {
         }
     private val systemLocale = Locale.getDefault()
 
-    /** The app of a rider who has a profile and a spot, with [features] as they are when it is first used. */
+    /** The app of a rider who has a profile and a spot. */
     private fun signedInGraph() =
-        testGraph(clock, features = features).also { graph ->
+        testGraph(clock).also { graph ->
             // See AppNavigationTest: the desktop test runtime has no main dispatcher.
             runBlocking {
                 graph.koin
@@ -222,17 +220,44 @@ class AccountDeletionNavigationTest {
         }
 
     @Test
-    fun `the app as it ships does not offer to delete the account`() =
+    fun `an account that goes while another screen is open starts the app over`() =
         runComposeUiTest {
-            features = AppFeatures()
             show(SystemBack())
-
             waitFor("today.header")
-            onNodeWithTag("tab.profile").performClick()
-            waitFor("profile.form")
+            onNodeWithTag("tab.spots").performClick()
+            waitFor("myspots.list")
 
-            onNodeWithTag("profile.form").assertIsDisplayed()
-            onNodeWithTag("profile.delete").assertDoesNotExist()
+            runBlocking {
+                graph.koin
+                    .get<AccountRepository>()
+                    .deleteAccount()
+                    .value()
+            }
+
+            waitFor("welcome")
+            onNodeWithTag("myspots.list").assertDoesNotExist()
+            onNodeWithTag("tab.today").assertDoesNotExist()
+        }
+
+    @Test
+    fun `a rider the server does not know any more starts over although the app was restored on Today`() =
+        runComposeUiTest {
+            val forgotten = testGraph(clock)
+            try {
+                setContent {
+                    KoinIsolatedContext(forgotten) {
+                        CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                            PursuitOfWindTheme { AppNavigation(start = Destination.Today, language = AppLanguage.ENGLISH) }
+                        }
+                    }
+                }
+
+                waitFor("welcome")
+                onNodeWithTag("today.header").assertDoesNotExist()
+            } finally {
+                viewModels.clear()
+                forgotten.close()
+            }
         }
 
     private class SystemBack : NavigationEventDispatcherOwner {

@@ -26,6 +26,10 @@ internal class Navigator(
             return below == null || below == Destination.Welcome || below == Destination.SetUpProfile
         }
 
+    /** Whether the rider is on their way from Welcome through onboarding: there is no profile yet that could be missed. */
+    val settingUp: Boolean
+        get() = backStack.firstOrNull() == Destination.Welcome
+
     fun open(destination: Destination) {
         if (backStack.lastOrNull() != destination) backStack.add(destination)
     }

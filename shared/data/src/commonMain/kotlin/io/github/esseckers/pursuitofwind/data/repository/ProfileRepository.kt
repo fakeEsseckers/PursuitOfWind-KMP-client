@@ -13,6 +13,8 @@ import io.github.esseckers.pursuitofwind.data.model.Profile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 
 /**
@@ -25,6 +27,9 @@ public class ProfileRepository internal constructor(
     private val settings: LocalSettings,
     private val clock: Clock,
 ) {
+    /** One request at a time: the answer to a [refresh] sent before a [save] must not replace what was saved. */
+    private val requests = Mutex()
+
     /**
      * The cached profile. [Cached.value] is null when the rider has no profile yet (a new user goes to onboarding);
      * [Cached.updatedAt] is null when it was never fetched.
@@ -44,12 +49,14 @@ public class ProfileRepository internal constructor(
      */
     public suspend fun setRentalKites(enabled: Boolean): Outcome<Unit> = outcome { settings.saveRentalKites(enabled) }
 
-    public suspend fun refresh(): Outcome<Unit> = outcome { settings.saveProfile(api.profile(), clock.now()) }
+    public suspend fun refresh(): Outcome<Unit> = outcome { requests.withLock { settings.saveProfile(api.profile(), clock.now()) } }
 
     public suspend fun save(profile: Profile): Outcome<Profile> =
         outcome {
-            val saved = api.putProfile(profile.toDto(), newIdempotencyKey())
-            cacheAnswer { settings.saveProfile(saved, clock.now()) }
-            saved.toProfile(profile.rentalKites)
+            requests.withLock {
+                val saved = api.putProfile(profile.toDto(), newIdempotencyKey())
+                cacheAnswer { settings.saveProfile(saved, clock.now()) }
+                saved.toProfile(profile.rentalKites)
+            }
         }
 }
