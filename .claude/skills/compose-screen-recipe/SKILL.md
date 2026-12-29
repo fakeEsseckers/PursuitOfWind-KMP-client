@@ -7,7 +7,7 @@ description: The standard pattern for a Pursuit Of Wind screen in Compose Multip
 
 ## Files per screen
 
-Each screen is a package `io.github.esseckers.pursuitofwind.feature.<screen>` in `:shared:app` (`docs/adr/0008-mvi-presentation-in-feature-packages.md`). Today as the example:
+Each screen is a package `id.esseckers.pursuitofwind.feature.<screen>` in `:shared:app` (`docs/adr/0008-mvi-presentation-in-feature-packages.md`). Today as the example:
 
 ```text
 feature/today/
@@ -104,7 +104,7 @@ Cached data always wins over an error: the error replaces the content only when 
 - `Modifier.testTag("today.day.2026-10-24")` style tags (`<screen>.<element>`) on elements used in UI tests.
 - Previews: one per state in light and dark, from `<Screen>PreviewData`, which the UI tests use too. Never the live fake backend: its forecast changes on every request.
 
-## Design system (`io.github.esseckers.pursuitofwind.core.designsystem`)
+## Design system (`id.esseckers.pursuitofwind.core.designsystem`)
 
 - `PursuitOfWindTheme` sets Material's color scheme, type scale and shapes, plus `PursuitOfWindTheme.colors` for meaning-bearing colors: `go`, `marginal`, `noGo` (each a `VerdictPalette` of accent and container colors, contrast ≥ 4.5:1 in both themes) and `confidenceHigh/Medium/Low/Unknown`.
 - `theme`: colors, `PursuitOfWindTheme`, tokens `Spacing.xs … xl` and `Sizes` (icons, border, placeholders). No raw `dp` or color literals outside the design system.

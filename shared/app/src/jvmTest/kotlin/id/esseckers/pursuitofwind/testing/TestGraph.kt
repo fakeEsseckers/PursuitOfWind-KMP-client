@@ -1,0 +1,78 @@
+package id.esseckers.pursuitofwind.testing
+
+import id.esseckers.pursuitofwind.app.di.appModules
+import id.esseckers.pursuitofwind.app.language.AppLocale
+import id.esseckers.pursuitofwind.core.AppFeatures
+import id.esseckers.pursuitofwind.core.location.ScriptedPermission
+import id.esseckers.pursuitofwind.core.map.SpotMap
+import id.esseckers.pursuitofwind.core.platform.BackgroundRefreshScheduler
+import id.esseckers.pursuitofwind.core.platform.ClipboardReader
+import id.esseckers.pursuitofwind.core.platform.LinkLauncher
+import id.esseckers.pursuitofwind.core.platform.LocalNotifier
+import id.esseckers.pursuitofwind.core.platform.LocationPermission
+import id.esseckers.pursuitofwind.core.platform.NotificationPermission
+import id.esseckers.pursuitofwind.core.platform.ShareLauncher
+import id.esseckers.pursuitofwind.data.Environment
+import id.esseckers.pursuitofwind.data.fake.ControllableClock
+import id.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
+import id.esseckers.pursuitofwind.data.fake.ForecastProfile
+import id.esseckers.pursuitofwind.data.fake.Seed
+import id.esseckers.pursuitofwind.data.model.Outcome
+import kotlinx.datetime.TimeZone
+import org.koin.core.KoinApplication
+import org.koin.core.module.Module
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
+
+/**
+ * The app's own Koin graph for [Environment.Fake] at [clock], with [STEADY_BREEZE] at every spot of the fake backend: the real
+ * data layer (HTTP to the in-app server, in-memory Room, DataStore), so screen tests need no fake repositories. The
+ * platform's share sheet is a [RecordingShareLauncher], its clipboard a [ScriptedClipboard], its locale a
+ * [RecordingAppLocale], its map a [ScriptedSpotMap], its notifications a [RecordingLocalNotifier] behind a
+ * [RecordingNotificationPermission], its location permission a [ScriptedPermission] (not allowed, and refused when
+ * asked), its periodic check a [RecordingBackgroundRefreshScheduler], and the rider is in Berlin, like the fixtures,
+ * whatever the machine's zone.
+ * [overrides] replace definitions of the graph, such as the HTTP engine with [HeldRequests.engine]. [features] is what the app ships
+ * with; a test about a part of it can switch that part.
+ */
+internal fun testGraph(
+    clock: ControllableClock,
+    vararg overrides: Module,
+    features: AppFeatures = AppFeatures(),
+): KoinApplication =
+    koinApplication {
+        val platform =
+            module {
+                single { FakePursuitOfWindServer(get(), Seed(weather = STEADY_BREEZE)) }
+                single<ShareLauncher> { RecordingShareLauncher() }
+                single<ClipboardReader> { ScriptedClipboard() }
+                single<LinkLauncher> { RecordingLinkLauncher() }
+                single<AppLocale> { RecordingAppLocale() }
+                single<SpotMap> { ScriptedSpotMap() }
+                single<LocalNotifier> { RecordingLocalNotifier() }
+                single<NotificationPermission> { RecordingNotificationPermission() }
+                single<LocationPermission> { ScriptedPermission() }
+                single<BackgroundRefreshScheduler> { RecordingBackgroundRefreshScheduler() }
+            }
+        modules(
+            appModules(Environment.Fake, clock, riderZone = { TimeZone.of("Europe/Berlin") }, features = features) + platform + overrides,
+        )
+    }
+
+/** 18 kn from 240° all the time, so verdicts are known. */
+internal val STEADY_BREEZE =
+    ForecastProfile(
+        meanKn = 18.0,
+        swingKn = 0.0,
+        swingPeriodHours = 24,
+        seaBreezeKn = 0.0,
+        bearingDeg = 240.0,
+        bearingSwingDeg = 0.0,
+        gustFactor = 0.1,
+        modelSpreadKn = 1.0,
+        noiseKn = 0.0,
+        rainyShare = 0.0,
+        temperatureC = 18.0,
+    )
+
+internal fun <T> Outcome<T>.value(): T = (this as? Outcome.Success)?.value ?: error("Expected a success, got $this")

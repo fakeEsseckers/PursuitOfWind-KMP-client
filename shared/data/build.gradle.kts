@@ -1,4 +1,4 @@
-import io.github.esseckers.pursuitofwind.buildlogic.appNamespace
+import id.esseckers.pursuitofwind.buildlogic.appNamespace
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 
 // Networking, the in-app fake backend, the offline cache (Room 3, DataStore) and repositories.

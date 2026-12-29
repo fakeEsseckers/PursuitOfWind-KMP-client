@@ -1,4 +1,4 @@
-import io.github.esseckers.pursuitofwind.buildlogic.JDK_VERSION
+import id.esseckers.pursuitofwind.buildlogic.JDK_VERSION
 
 // Test support: api/openapi.yaml on the classpath and validation of requests and responses against it. Used by the
 // JVM contract tests of :shared:contract and :shared:data; checkModuleGraph keeps it out of production code.

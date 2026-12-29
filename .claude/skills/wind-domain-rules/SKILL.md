@@ -5,7 +5,7 @@ description: Source of truth for Pursuit Of Wind's decision engine — units, wi
 
 # Wind domain rules
 
-The decision engine (`:shared:windengine`, package `io.github.esseckers.pursuitofwind.engine`) turns forecast hours, a rider profile and spot configs into verdicts, windows and a day decision. It is pure Kotlin, compiled for Android, iOS and JVM (the future server reuses it).
+The decision engine (`:shared:windengine`, package `id.esseckers.pursuitofwind.engine`) turns forecast hours, a rider profile and spot configs into verdicts, windows and a day decision. It is pure Kotlin, compiled for Android, iOS and JVM (the future server reuses it).
 
 ## Non-negotiable engineering rules
 

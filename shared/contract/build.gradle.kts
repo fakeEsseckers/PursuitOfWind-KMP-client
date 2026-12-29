@@ -1,4 +1,4 @@
-import io.github.esseckers.pursuitofwind.buildlogic.appNamespace
+import id.esseckers.pursuitofwind.buildlogic.appNamespace
 
 // API DTOs mirroring api/openapi.yaml. No project dependencies; compiled for the JVM too so the server reuses it,
 // as the Maven artifact `contract` (docs/adr/0012).

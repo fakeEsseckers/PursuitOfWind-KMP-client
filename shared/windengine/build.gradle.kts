@@ -1,4 +1,4 @@
-import io.github.esseckers.pursuitofwind.buildlogic.appNamespace
+import id.esseckers.pursuitofwind.buildlogic.appNamespace
 
 // Pure-Kotlin decision engine. No project dependencies, no I/O; compiled for the JVM too so the server reuses it,
 // as the Maven artifact `windengine` (docs/adr/0012).

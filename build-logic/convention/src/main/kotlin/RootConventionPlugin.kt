@@ -1,5 +1,5 @@
-import io.github.esseckers.pursuitofwind.buildlogic.ModuleGraphCheckTask
-import io.github.esseckers.pursuitofwind.buildlogic.ModuleGraphExtension
+import id.esseckers.pursuitofwind.buildlogic.ModuleGraphCheckTask
+import id.esseckers.pursuitofwind.buildlogic.ModuleGraphExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.ProjectDependency

@@ -1,8 +1,8 @@
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
-import io.github.esseckers.pursuitofwind.buildlogic.JDK_VERSION
-import io.github.esseckers.pursuitofwind.buildlogic.androidCompileSdk
-import io.github.esseckers.pursuitofwind.buildlogic.androidMinSdk
-import io.github.esseckers.pursuitofwind.buildlogic.libs
+import id.esseckers.pursuitofwind.buildlogic.JDK_VERSION
+import id.esseckers.pursuitofwind.buildlogic.androidCompileSdk
+import id.esseckers.pursuitofwind.buildlogic.androidMinSdk
+import id.esseckers.pursuitofwind.buildlogic.libs
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.plugins.ExtensionAware

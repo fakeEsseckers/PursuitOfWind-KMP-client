@@ -1,4 +1,4 @@
-import io.github.esseckers.pursuitofwind.buildlogic.appNamespace
+import id.esseckers.pursuitofwind.buildlogic.appNamespace
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 // Shared UI (Compose Multiplatform), presentation and DI. Exported to iOS as the PursuitOfWindKit framework.

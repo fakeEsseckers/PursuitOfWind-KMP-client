@@ -9,7 +9,7 @@ The server lives in a separate repository. It must reach the same verdicts as th
 
 ## Decision
 
-- **Maven artifacts, one version per tag.** A tag `vX.Y.Z` publishes `io.github.esseckers.pursuitofwind:windengine:X.Y.Z` and `…:contract:X.Y.Z` to GitHub Packages of this repository (`release.yml`). The server depends on the two coordinates; Gradle picks their JVM variant.
+- **Maven artifacts, one version per tag.** A tag `vX.Y.Z` publishes `id.esseckers.pursuitofwind:windengine:X.Y.Z` and `…:contract:X.Y.Z` to GitHub Packages of this repository (`release.yml`). The server depends on the two coordinates; Gradle picks their JVM variant.
 - **The specification travels with the same tag.** `api/openapi.yaml` is attached to the tag's GitHub Release as `openapi-X.Y.Z.yaml`. One tag names the engine, the Kotlin types of the contract and the specification they mirror.
 - **One convention plugin, no credentials in the build.** `pursuitofwind.publish` sets the group and the version (`-Ppursuitofwind.version`), and adds one remote repository: GitHub Packages of the repository a workflow runs in, with that workflow's own token. Outside GitHub Actions there is no remote repository, only `publishToMavenLocal`.
 - **Every target from the Linux release job.** Neither module has C interop, so Kotlin builds their iOS libraries on Linux too, and one job publishes Android, iOS and JVM consistently.
@@ -34,3 +34,7 @@ The server lives in a separate repository. It must reach the same verdicts as th
 ## Update: one breaking change without `/v2` (2026-12-29)
 
 Version 2.0.0 of the contract breaks `/v1` in place ([ADR 0022](0022-own-spots-only.md)): no store has the app yet, and every tester can replace their build. The artifacts get a new major version, as this record asks. From the first store release on, a breaking change needs `/v2` again.
+
+## Update: another group (2026-12-29)
+
+The root package became `id.esseckers.pursuitofwind`, and the group of the artifacts with it. Versions up to `0.2.0` stay published under `io.github.esseckers.pursuitofwind` with the old packages; the server moves to the new group and packages with the first version tagged after this change. The JSON on the wire is the same, so an app and a server from either side of the change work together.

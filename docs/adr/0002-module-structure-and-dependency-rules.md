@@ -13,7 +13,7 @@ Android Gradle Plugin 9 no longer lets the Kotlin Multiplatform plugin share a m
 - Allowed dependencies: `androidApp → app → data → (windengine, contract)`, and `app` may also use `windengine` and `contract` directly. `windengine` and `contract` depend on no project module.
 - The rules are declared once in the root `build.gradle.kts` (`moduleGraph { … }`). The `checkModuleGraph` task reads every module's project dependencies and fails `check` on any other edge, including modules missing from the rules.
 - Shared build configuration lives in convention plugins in `build-logic/`: `pursuitofwind.kmp.library` (Android, iOS targets, toolchain, warnings as errors, host tests), `pursuitofwind.compose.multiplatform`, `pursuitofwind.quality` (ktlint, detekt) and `pursuitofwind.root`. Module build files only state what is specific to the module.
-- The root package (`io.github.esseckers.pursuitofwind`) is a single Gradle property; namespaces derive from it.
+- The root package (`id.esseckers.pursuitofwind`) is a single Gradle property; namespaces derive from it.
 
 ## Alternatives considered
 
