@@ -12,7 +12,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.esseckers.pursuitofwind.core.CollectEffects
 import id.esseckers.pursuitofwind.core.link.placeMessage
-import id.esseckers.pursuitofwind.core.link.rememberMapSourceOpener
 import id.esseckers.pursuitofwind.core.link.rememberMessageSharer
 import id.esseckers.pursuitofwind.core.link.rememberRouteOpener
 import id.esseckers.pursuitofwind.core.map.SpotMap
@@ -34,7 +33,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * Connects [SpotsScreen] to its [SpotsViewModel]. [onOpenSpot] navigates to a spot's forecast, [onAddSpot] to the
  * map to add one and [onChange] to the map to change one; [onRemoved] closes what still shows a removed spot.
  * Removals and failed saves become snackbars, a removal with "Undo"; "Share" opens the system's
- * share sheet, "Route" a maps app and the credit of the maps their site. No layout here.
+ * share sheet and "Route" a maps app. No layout here.
  */
 @Composable
 internal fun SpotsRoute(
@@ -51,7 +50,6 @@ internal fun SpotsRoute(
     val scope = rememberCoroutineScope()
     val share = rememberMessageSharer()
     val openRoute = rememberRouteOpener(snackbarHostState)
-    val openMapSource = rememberMapSourceOpener(snackbarHostState)
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
             is SpotsEffect.OpenSpot -> {
@@ -68,10 +66,6 @@ internal fun SpotsRoute(
 
             is SpotsEffect.OpenRoute -> {
                 openRoute(effect.destination)
-            }
-
-            SpotsEffect.OpenMapSource -> {
-                openMapSource()
             }
 
             is SpotsEffect.Share -> {

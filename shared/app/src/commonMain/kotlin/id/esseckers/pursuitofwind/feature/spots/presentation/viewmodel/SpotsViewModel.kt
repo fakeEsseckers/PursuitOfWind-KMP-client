@@ -182,5 +182,4 @@ private fun SpotsIntent.Leave.toEffect(): SpotsEffect =
         is SpotsIntent.OpenSpot -> SpotsEffect.OpenSpot(spotId)
         SpotsIntent.AddSpot -> SpotsEffect.AddSpot
         is SpotsIntent.Change -> SpotsEffect.Change(spotId)
-        SpotsIntent.OpenMapSource -> SpotsEffect.OpenMapSource
     }

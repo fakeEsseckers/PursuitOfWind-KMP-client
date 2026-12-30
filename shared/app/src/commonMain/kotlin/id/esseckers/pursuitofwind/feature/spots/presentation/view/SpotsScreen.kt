@@ -45,7 +45,6 @@ import id.esseckers.pursuitofwind.core.designsystem.component.AppSnackbarHost
 import id.esseckers.pursuitofwind.core.designsystem.component.MessageState
 import id.esseckers.pursuitofwind.core.designsystem.component.RefreshNoticeBanner
 import id.esseckers.pursuitofwind.core.designsystem.component.Skeleton
-import id.esseckers.pursuitofwind.core.designsystem.component.SourceCredit
 import id.esseckers.pursuitofwind.core.designsystem.component.TabTitle
 import id.esseckers.pursuitofwind.core.designsystem.component.screenInsets
 import id.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
@@ -59,8 +58,6 @@ import id.esseckers.pursuitofwind.core.resources.action_refresh
 import id.esseckers.pursuitofwind.core.resources.action_retry
 import id.esseckers.pursuitofwind.core.resources.banner_spots_failed
 import id.esseckers.pursuitofwind.core.resources.banner_spots_offline
-import id.esseckers.pursuitofwind.core.resources.map_source
-import id.esseckers.pursuitofwind.core.resources.map_source_open
 import id.esseckers.pursuitofwind.core.resources.my_spots_about_all
 import id.esseckers.pursuitofwind.core.resources.my_spots_about_forecast
 import id.esseckers.pursuitofwind.core.resources.my_spots_empty_body
@@ -215,15 +212,6 @@ private fun SpotList(
         }
         items(spots, key = { it.id.value }, contentType = { "spot" }) { spot ->
             SpotCard(spot = spot, map = map, onIntent = onIntent)
-        }
-        // Once for all the small maps, which show no credits of their own.
-        item(key = "mapSource") {
-            SourceCredit(
-                text = stringResource(Res.string.map_source),
-                openLabel = stringResource(Res.string.map_source_open),
-                onOpen = { onIntent(SpotsIntent.OpenMapSource) },
-                modifier = Modifier.testTag("myspots.mapSource"),
-            )
         }
     }
 }

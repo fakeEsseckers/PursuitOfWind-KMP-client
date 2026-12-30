@@ -50,8 +50,8 @@ import kotlin.test.assertTrue
 /**
  * The links the app hands to other apps, with the app's real screens on the real data layer. "Route": a press on a GO day
  * of Today, and on a spot's forecast, hands the system the link to that spot's place. The credit under a forecast hands it
- * the site of the forecast's source, and the one under the small maps the licence of their data. Each says so in a message
- * when nothing can open the link. The system's link opening is a [RecordingLinkLauncher].
+ * the site of the forecast's source. Each says so in a message when nothing can open the link. The system's link opening
+ * is a [RecordingLinkLauncher].
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class RouteNavigationTest {
@@ -192,25 +192,6 @@ class RouteNavigationTest {
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.ready")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("forecast.source").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
             assertEquals(listOf(FORECAST_SOURCE, FORECAST_SOURCE, FORECAST_SOURCE), launcher.opened)
-        }
-
-    @Test
-    fun `the credit under the small maps opens the licence of their data and a message says so when nothing can`() =
-        runComposeUiTest {
-            showApp()
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("tab.spots")).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("tab.spots").performClick()
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("myspots.share.spt_0001")).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("myspots.list").performScrollToNode(hasTestTag("myspots.mapSource"))
-
-            onNodeWithTag("myspots.mapSource").performSemanticsAction(SemanticsActions.OnClick)
-            waitUntil(timeoutMillis = TIMEOUT_MS) { launcher.opened.isNotEmpty() }
-            onNodeWithText("No app could open the link").assertDoesNotExist()
-
-            launcher.result = false
-            onNodeWithTag("myspots.mapSource").performSemanticsAction(SemanticsActions.OnClick)
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasText("No app could open the link")).fetchSemanticsNodes().isNotEmpty() }
-            assertEquals(List(2) { "https://www.openstreetmap.org/copyright" }, launcher.opened)
         }
 
     /** The app on the test graph, at Today. */

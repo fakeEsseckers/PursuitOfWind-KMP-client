@@ -218,21 +218,6 @@ class SpotsScreenTest {
         }
 
     @Test
-    fun `one line under the list names the sources of the small maps and a tap on it opens their licence`() =
-        runComposeUiTest {
-            show(SpotsPreviewData.ready)
-
-            scrollTo("myspots.mapSource")
-            onNodeWithTag("myspots.mapSource")
-                .assertIsDisplayed()
-                .assert(hasText("Maps: OpenFreeMap © OpenMapTiles.org, data from OpenStreetMap"))
-                .assert(clickLabel("open the licence of the map data"))
-                .performClick()
-
-            assertEquals(listOf<SpotsIntent>(SpotsIntent.OpenMapSource), intents)
-        }
-
-    @Test
     fun `the tabs turn between the forecast and all spots and there is no refresh button`() =
         runComposeUiTest {
             show(SpotsPreviewData.ready)
@@ -360,8 +345,6 @@ class SpotsScreenTest {
             onNodeWithTag("myspots.forecast.nordstrand-bay").assert(hasText("В прогнозе"))
             onNodeWithContentDescription("Ещё: Nordstrand Bay").assertExists()
             onNodeWithTag("myspots.add").assert(hasText("Добавить спот"))
-            scrollTo("myspots.mapSource")
-            onNodeWithTag("myspots.mapSource").assert(hasText("Карты: OpenFreeMap © OpenMapTiles.org, данные OpenStreetMap"))
         }
 
     @Test
@@ -372,15 +355,14 @@ class SpotsScreenTest {
             val checked = mutableSetOf<String>()
             val cutOff = mutableSetOf<String>()
             // The list only lays out what is on screen, so bring each card in before measuring its text.
-            listOf("card.lake-weiss", "card.nordstrand-bay", "card.salt-lagoon", "mapSource").forEach { item ->
-                scrollTo("myspots.$item")
+            listOf("lake-weiss", "nordstrand-bay", "salt-lagoon").forEach { id ->
+                scrollTo("myspots.card.$id")
                 val fit = checkTexts()
                 checked += fit.checked
                 cutOff += fit.cutOff
             }
 
             assertTrue("Salt Lagoon" in checked, "The last card was never measured: $checked")
-            assertTrue(checked.any { it.startsWith("Maps: ") }, "The credit was never measured: $checked")
             assertEquals(emptySet(), cutOff)
         }
 }

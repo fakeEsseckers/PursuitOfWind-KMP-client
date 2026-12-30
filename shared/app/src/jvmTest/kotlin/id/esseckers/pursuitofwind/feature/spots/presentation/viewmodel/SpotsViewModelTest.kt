@@ -370,19 +370,17 @@ class SpotsViewModelTest {
         }
 
     @Test
-    fun `opening a spot, adding one, changing one and the source of the maps leave the tab`() =
+    fun `opening a spot, adding one and changing one ask the app to navigate`() =
         runTest(dispatcher) {
             val viewModel = viewModel()
             viewModel.onIntent(SpotsIntent.OpenSpot(NORDSTRAND))
             viewModel.onIntent(SpotsIntent.AddSpot)
             viewModel.onIntent(SpotsIntent.Change(saltLagoon))
-            viewModel.onIntent(SpotsIntent.OpenMapSource)
 
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
                 assertEquals(SpotsEffect.OpenSpot(NORDSTRAND), awaitItem())
                 assertEquals(SpotsEffect.AddSpot, awaitItem())
                 assertEquals(SpotsEffect.Change(saltLagoon), awaitItem())
-                assertEquals(SpotsEffect.OpenMapSource, awaitItem())
                 expectNoEvents()
             }
         }

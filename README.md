@@ -93,7 +93,7 @@ The Spots tab lists the rider's own spots by name; nobody else sees them, and th
 - **In the forecast or not:** a new spot is in the forecast. The choice is kept on the phone and needs no connection; after a new installation every spot is in the forecast again ([ADR 0024](docs/adr/0024-which-spots-are-in-the-forecast.md)).
 - **The drive** changes on the card and is saved at once. Quick taps go out as a request or two, and a save that fails puts the old value back and says why.
 - **Delete and undo:** "Delete the spot" asks first and hides the spot at once, with "Undo" in the snackbar. A deleted spot is gone from the server, so "Undo" adds a new one with the same name, place, water and drive; session windows announced for the old one are not announced again. A removal that fails brings the spot back and says why, and either one finishes even if the rider leaves the tab meanwhile.
-- **The small maps show nothing but the place.** Their sources are named once, in a quiet line under the list that opens the licence of the data: OpenStreetMap asks for the credit, and on a map this small it would cover the map.
+- **The small maps show nothing but the place.** The larger maps name the sources: the one on the spot's screen, which a tap opens, the full map, and the one that shows a place given as text.
 - **Refresh:** the tab refreshes when it opens and on pull-to-refresh; there is no button for it. `SpotRepository` runs refreshes and writes of the spots one at a time, from any screen, so a refresh never brings back the list from before a change.
 
 ### Adding a spot
