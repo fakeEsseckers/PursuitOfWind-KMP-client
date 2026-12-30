@@ -45,7 +45,6 @@ import id.esseckers.pursuitofwind.core.designsystem.component.AppSnackbarHost
 import id.esseckers.pursuitofwind.core.designsystem.component.MessageState
 import id.esseckers.pursuitofwind.core.designsystem.component.RefreshNoticeBanner
 import id.esseckers.pursuitofwind.core.designsystem.component.Skeleton
-import id.esseckers.pursuitofwind.core.designsystem.component.SourceCredit
 import id.esseckers.pursuitofwind.core.designsystem.component.TabTitle
 import id.esseckers.pursuitofwind.core.designsystem.component.screenInsets
 import id.esseckers.pursuitofwind.core.designsystem.icon.AppIcons
@@ -59,8 +58,6 @@ import id.esseckers.pursuitofwind.core.resources.action_refresh
 import id.esseckers.pursuitofwind.core.resources.action_retry
 import id.esseckers.pursuitofwind.core.resources.banner_spots_failed
 import id.esseckers.pursuitofwind.core.resources.banner_spots_offline
-import id.esseckers.pursuitofwind.core.resources.map_source
-import id.esseckers.pursuitofwind.core.resources.map_source_open
 import id.esseckers.pursuitofwind.core.resources.my_spots_about_all
 import id.esseckers.pursuitofwind.core.resources.my_spots_about_forecast
 import id.esseckers.pursuitofwind.core.resources.my_spots_empty_body
@@ -83,7 +80,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The Spots tab: the spots Today gives an answer for, all of the rider's spots beside them, and "Add a spot". Stateless;
  * `SpotsRoute` connects it to its ViewModel and shows [snackbarHostState]'s messages (removed, with undo; a change that
- * could not be saved). [map] draws the small map of each card. The list is fetched as the tab opens and on a pull;
+ * could not be saved). [map] draws the small map of each card. The list is fetched when it never was on this phone and on a pull;
  * screen readers get a "Refresh" action on the title for the pull.
  */
 @Composable
@@ -215,15 +212,6 @@ private fun SpotList(
         }
         items(spots, key = { it.id.value }, contentType = { "spot" }) { spot ->
             SpotCard(spot = spot, map = map, onIntent = onIntent)
-        }
-        // Once for all the small maps, which show no credits of their own.
-        item(key = "mapSource") {
-            SourceCredit(
-                text = stringResource(Res.string.map_source),
-                openLabel = stringResource(Res.string.map_source_open),
-                onOpen = { onIntent(SpotsIntent.OpenMapSource) },
-                modifier = Modifier.testTag("myspots.mapSource"),
-            )
         }
     }
 }

@@ -21,6 +21,12 @@ internal interface SpotsRepository {
     /** The spots by name, as cached, and which of them the rider left out of the forecast; emits again on every change. */
     val spots: Flow<ForecastChoice>
 
+    /** What [spots] gave last, there at once for the first frame of the tab; null while [follow] has not read them. */
+    val latest: ForecastChoice?
+
+    /** Keeps [latest] current until cancelled. Runs as long as the app. */
+    suspend fun follow()
+
     /** Fetches the spots; null when it worked. */
     suspend fun refresh(): AppError?
 

@@ -14,7 +14,7 @@ import kotlin.math.log2
  * [position] is the rider's own position on it. While the spots are [pickable] a tap on one picks it. A [preview] is a
  * picture of one place: the pin of that spot with its water, and nothing to press, drag or ask. [dark] draws the base map
  * in dark colors, for a picture inside a dark screen; a map the rider reads stays light in both themes. Without [credits]
- * the picture does not name the map's sources, and the screen that shows it has to, next to it.
+ * the picture does not name the map's sources: for a thumbnail that leads to a larger map, which names them.
  */
 internal data class SpotMapUi(
     val markers: List<SpotMarkerUi> = emptyList(),

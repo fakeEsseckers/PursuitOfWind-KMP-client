@@ -11,6 +11,7 @@ import kotlin.time.Duration
  *
  * @property tab which of the two lists is shown.
  * @property removal the spot the rider is asked about before it is deleted.
+ * @property isRefreshing the rider pulled the list down and it is being fetched. A fetch the tab makes on its own is silent.
  * @property notice why the list may not be current, shown above it.
  * @property inputs what the reducer computes the rest from. The view does not read it.
  */

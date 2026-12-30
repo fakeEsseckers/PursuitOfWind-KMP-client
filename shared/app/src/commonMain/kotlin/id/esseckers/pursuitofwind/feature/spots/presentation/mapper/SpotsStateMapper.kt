@@ -16,7 +16,7 @@ import kotlin.time.Duration.Companion.minutes
 internal object SpotsStateMapper {
     fun map(inputs: SpotsInputs): SpotsState {
         val refresh = inputs.refresh
-        val base = SpotsState(tab = inputs.tab, isRefreshing = refresh.refreshing, inputs = inputs)
+        val base = SpotsState(tab = inputs.tab, isRefreshing = refresh.refreshing && inputs.pulled, inputs = inputs)
         val cached = inputs.cached ?: return base
         val spots = spots(cached.value, inputs)
         val shown = if (inputs.tab == SpotsTab.ALL) spots else spots.filter { it.inForecast }
@@ -24,9 +24,14 @@ internal object SpotsStateMapper {
         val content =
             when {
                 shown.isNotEmpty() -> Content.Ready(shown)
+
                 spots.isNotEmpty() -> Content.NoneInForecast
+
                 error != null && cached.updatedAt == null -> Content.Error(error.message())
-                refresh.finished || cached.updatedAt != null -> Content.Empty
+
+                // Whether there are none is known only once the spots were fetched, so a retry of the first fetch loads again.
+                cached.updatedAt != null || (refresh.finished && !refresh.refreshing) -> Content.Empty
+
                 else -> Content.Loading
             }
         return base.copy(

@@ -1,5 +1,6 @@
 package id.esseckers.pursuitofwind.feature.spots.data.repository
 
+import id.esseckers.pursuitofwind.core.readAgainAfterFailure
 import id.esseckers.pursuitofwind.data.model.AppError
 import id.esseckers.pursuitofwind.data.model.Cached
 import id.esseckers.pursuitofwind.data.model.ForecastChoice
@@ -15,6 +16,7 @@ import id.esseckers.pursuitofwind.feature.spots.domain.entity.RemovedSpot
 import id.esseckers.pursuitofwind.feature.spots.domain.repository.SpotsRepository
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -32,7 +34,14 @@ internal class SpotsRepositoryImpl(
     /** One write at a time, in the order asked for: the lock is fair, and a write takes it before it suspends. */
     private val writes = Mutex()
 
+    private val read = MutableStateFlow<ForecastChoice?>(null)
+
     override val spots: Flow<ForecastChoice> = shared.forecastChoice
+
+    override val latest: ForecastChoice? get() = read.value
+
+    /** Nothing is better than spots that may be gone: a failed read empties [latest], and the next one fills it again. */
+    override suspend fun follow() = spots.readAgainAfterFailure("Spots") { read.value = null }.collect { read.value = it }
 
     override suspend fun refresh(): AppError? = shared.refresh().errorOrNull()
 

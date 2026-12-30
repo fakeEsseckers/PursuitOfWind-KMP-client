@@ -7,6 +7,7 @@ import id.esseckers.pursuitofwind.core.ui.SPOT_DRIVE_STEPS
 import id.esseckers.pursuitofwind.core.ui.Step
 import id.esseckers.pursuitofwind.core.ui.message
 import id.esseckers.pursuitofwind.data.model.AppError
+import id.esseckers.pursuitofwind.data.model.ForecastChoice
 import id.esseckers.pursuitofwind.data.model.Outcome
 import id.esseckers.pursuitofwind.data.model.Spot
 import id.esseckers.pursuitofwind.engine.model.SpotId
@@ -16,13 +17,16 @@ import id.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsEffect
 import id.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsIntent
 import id.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * The Spots tab in MVI. While it is shown, the cached spots come in as results; the first time it shows, it fetches
- * them. Changes are saved as the rider makes them and show at once:
+ * The Spots tab in MVI. It starts with the spots as the app read them last, so they are there from its first frame, and
+ * while it is shown, the cached spots come in as results. It fetches them only when they never were, and when the rider
+ * pulls: the rider alone changes them, and Today fetches them with the forecasts. Changes are saved as the rider makes
+ * them and show at once:
  *
  * - One save at a time per spot. Taps while it runs only change the edit in the state, and the running save sends the
  *   latest one when it is done, so quick taps cost a request or two, not one each.
@@ -35,10 +39,10 @@ import kotlin.time.Duration.Companion.minutes
  */
 internal class SpotsViewModel(
     private val repository: SpotsRepository,
-) : MviViewModel<SpotsState, SpotsIntent, SpotsResult, SpotsEffect>(SpotsState(), SpotsReducer) {
+) : MviViewModel<SpotsState, SpotsIntent, SpotsResult, SpotsEffect>(firstState(repository.latest), SpotsReducer) {
     override fun onIntent(intent: SpotsIntent) {
         when (intent) {
-            SpotsIntent.Refresh -> refresh()
+            SpotsIntent.Refresh -> refresh(byRider = true)
             is SpotsIntent.ChangeDrive -> changeDrive(intent.spotId, intent.step)
             is SpotsIntent.SetInForecast -> setInForecast(intent.spotId, intent.inForecast)
             is SpotsIntent.ShowTab -> dispatchResult(SpotsResult.TabShown(intent.tab))
@@ -57,13 +61,16 @@ internal class SpotsViewModel(
             .map<_, SpotsResult> { SpotsResult.DataChanged(it) }
             .onStart {
                 emit(SpotsResult.Arrived)
-                if (!currentState.inputs.refresh.finished) refresh()
+                val choice = repository.spots.first()
+                emit(SpotsResult.DataChanged(choice))
+                if (choice.spots.updatedAt == null && !currentState.inputs.refresh.finished) refresh(byRider = false)
             }
 
-    /** One refresh at a time; a second pull while one runs does nothing. */
-    private fun refresh() {
-        if (currentState.inputs.refresh.refreshing) return
-        dispatchResult(SpotsResult.RefreshStarted)
+    /** One refresh at a time; a pull while one runs joins it. */
+    private fun refresh(byRider: Boolean) {
+        val running = currentState.inputs.refresh.refreshing
+        dispatchResult(SpotsResult.RefreshStarted(byRider))
+        if (running) return
         viewModelScope.launchFinishing(
             unfinished = AppError.Unknown("Refresh did not finish"),
             work = { repository.refresh() },
@@ -176,11 +183,14 @@ internal class SpotsViewModel(
     }
 }
 
+/** The tab as the rider finds it with the spots [latest] read; loading when none were read yet. */
+private fun firstState(latest: ForecastChoice?): SpotsState =
+    listOfNotNull(SpotsResult.Arrived, latest?.let(SpotsResult::DataChanged)).fold(SpotsState(), SpotsReducer::reduce)
+
 /** Where the rider goes from the tab; the route takes them there. */
 private fun SpotsIntent.Leave.toEffect(): SpotsEffect =
     when (this) {
         is SpotsIntent.OpenSpot -> SpotsEffect.OpenSpot(spotId)
         SpotsIntent.AddSpot -> SpotsEffect.AddSpot
         is SpotsIntent.Change -> SpotsEffect.Change(spotId)
-        SpotsIntent.OpenMapSource -> SpotsEffect.OpenMapSource
     }

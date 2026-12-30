@@ -54,6 +54,12 @@ class SpotsStateMapperTest {
             SpotsStateMapper.map(inputs(fetched = false).copy(refresh = RefreshStatus(finished = true, error = AppError.Network))).content,
         )
         assertEquals(Content.Empty, SpotsStateMapper.map(inputs(fetched = false).copy(refresh = RefreshStatus(finished = true))).content)
+        assertEquals(
+            Content.Loading,
+            SpotsStateMapper
+                .map(inputs(fetched = false).copy(refresh = RefreshStatus(finished = true, error = AppError.Network).started()))
+                .content,
+        )
         assertEquals(Content.Empty, SpotsStateMapper.map(inputs()).content)
     }
 

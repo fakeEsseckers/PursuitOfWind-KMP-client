@@ -6,7 +6,7 @@ import id.esseckers.pursuitofwind.feature.spots.domain.entity.RemovedSpot
 
 /** What the rider can ask of the Spots tab. */
 internal sealed interface SpotsIntent {
-    /** Takes the rider away from the tab and changes nothing on it: another screen opens, or a site. */
+    /** Takes the rider away from the tab and changes nothing on it: another screen opens. */
     sealed interface Leave : SpotsIntent
 
     /** Pull to refresh, or retry after an error. */
@@ -64,9 +64,6 @@ internal sealed interface SpotsIntent {
 
     /** Add a spot on the map. */
     data object AddSpot : Leave
-
-    /** Show where the small maps come from. */
-    data object OpenMapSource : Leave
 
     /** Change [spotId]: its name, the drive, its place or its water. */
     data class Change(

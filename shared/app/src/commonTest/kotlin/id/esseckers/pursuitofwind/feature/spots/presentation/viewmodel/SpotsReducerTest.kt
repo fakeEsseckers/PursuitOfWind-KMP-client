@@ -184,11 +184,28 @@ class SpotsReducerTest {
     }
 
     @Test
+    fun `a list the rider chose while the spots were being read stays`() {
+        val none = SpotsResult.DataChanged(ForecastChoice(cache(nordstrand), leftOut = setOf(nordstrand.id)))
+
+        assertEquals(SpotsTab.IN_FORECAST, reduce(SpotsResult.Arrived, SpotsResult.TabShown(SpotsTab.IN_FORECAST), none).tab)
+    }
+
+    @Test
     fun `equal content keeps its instance so unchanged cards skip recomposition`() {
-        val refreshing = reduce(SpotsResult.RefreshStarted, from = loaded)
+        val refreshing = reduce(SpotsResult.RefreshStarted(byRider = true), from = loaded)
 
         assertSame(loaded.content, refreshing.content)
         assertTrue(refreshing.isRefreshing)
         assertEquals(160.minutes, refreshing.spot("Salt Lagoon").drive)
+    }
+
+    @Test
+    fun `a refresh shows only when the rider pulled for it and until it ends`() {
+        val silent = reduce(SpotsResult.RefreshStarted(byRider = false), from = loaded)
+        val joined = reduce(SpotsResult.RefreshStarted(byRider = true), from = silent)
+        val ended = reduce(SpotsResult.RefreshFinished(error = null), from = joined)
+
+        assertEquals(listOf(false, true, false), listOf(silent, joined, ended).map { it.isRefreshing })
+        assertFalse(reduce(SpotsResult.RefreshStarted(byRider = false), from = ended).isRefreshing)
     }
 }

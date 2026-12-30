@@ -27,12 +27,18 @@ internal sealed interface SpotsResult {
         val spotId: SpotId?,
     ) : SpotsResult
 
-    data object RefreshStarted : SpotsResult
+    /** How the fetch of the list goes. */
+    sealed interface Refresh : SpotsResult
+
+    /** A refresh started, or the rider pulled ([byRider]) while one runs. */
+    data class RefreshStarted(
+        val byRider: Boolean,
+    ) : Refresh
 
     /** The refresh ended; [error] is null when it worked. */
     data class RefreshFinished(
         val error: AppError?,
-    ) : SpotsResult
+    ) : Refresh
 
     /** The rider set the drive to [spotId]; it shows at once, and a save of [spotId] runs until [SaveFinished]. */
     data class Edited(

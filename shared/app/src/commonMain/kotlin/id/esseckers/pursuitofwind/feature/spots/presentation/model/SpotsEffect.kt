@@ -26,9 +26,6 @@ internal sealed interface SpotsEffect {
         val destination: GeoPoint,
     ) : SpotsEffect
 
-    /** Open the site that says whose the map data are. */
-    data object OpenMapSource : SpotsEffect
-
     /** Offer the message about [spot] to the apps that take text. */
     data class Share(
         val spot: Spot,

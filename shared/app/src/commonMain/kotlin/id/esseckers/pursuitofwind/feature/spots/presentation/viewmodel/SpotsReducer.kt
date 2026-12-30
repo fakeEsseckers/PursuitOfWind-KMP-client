@@ -30,19 +30,16 @@ internal object SpotsReducer : Reducer<SpotsState, SpotsResult> {
                 }
 
                 is SpotsResult.TabShown -> {
-                    inputs.copy(tab = result.tab)
+                    // The rider chose: spots that arrive after it do not choose for them.
+                    inputs.copy(tab = result.tab, arriving = false)
                 }
 
                 is SpotsResult.RemovalAsked -> {
                     inputs.copy(confirming = result.spotId)
                 }
 
-                SpotsResult.RefreshStarted -> {
-                    inputs.copy(refresh = inputs.refresh.started())
-                }
-
-                is SpotsResult.RefreshFinished -> {
-                    inputs.copy(refresh = inputs.refresh.finished(result.error))
+                is SpotsResult.Refresh -> {
+                    inputs.refresh(result)
                 }
 
                 is SpotsResult.Edited -> {
@@ -72,6 +69,13 @@ internal object SpotsReducer : Reducer<SpotsState, SpotsResult> {
         val computed = SpotsStateMapper.map(next)
         return if (computed.content == state.content) computed.copy(content = state.content) else computed
     }
+
+    /** A pull counts until the refresh ends, also one that joined a refresh the tab started on its own. */
+    private fun SpotsInputs.refresh(result: SpotsResult.Refresh): SpotsInputs =
+        when (result) {
+            is SpotsResult.RefreshStarted -> copy(refresh = refresh.started(), pulled = pulled || result.byRider)
+            is SpotsResult.RefreshFinished -> copy(refresh = refresh.finished(result.error), pulled = false)
+        }
 
     /** A removed spot comes back only through "Undo", with the values it had when removed. */
     private fun SpotsInputs.remove(result: SpotsResult.Removal): SpotsInputs =

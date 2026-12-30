@@ -195,10 +195,7 @@ private fun ReadyDays(
             )
         }
         item(key = "disclaimer", span = FullWidth) {
-            Disclaimer(
-                modifier = Modifier.readableWidth().padding(top = Spacing.s),
-                onOpenSource = { onIntent(TodayIntent.OpenForecastSource) },
-            )
+            Disclaimer(modifier = Modifier.readableWidth().padding(top = Spacing.s))
         }
     }
 }

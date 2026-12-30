@@ -49,8 +49,8 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * Where the spot is, at the top of its card: a small map with a pin in its middle. A tap on it opens the spot's forecast.
  * The switch on it takes the spot into the daily forecast or out of it. The map stands still, in dark colors in the dark
- * theme, and names its sources under the list and not on itself; without a connection a quiet strip with the pin takes
- * its place.
+ * theme, and too small to name its sources: the map of the spot's screen does. Without a connection a quiet strip with
+ * the pin takes its place.
  */
 @Composable
 internal fun SpotCardMap(

@@ -6,19 +6,23 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import id.esseckers.pursuitofwind.app.di.followStorage
 import id.esseckers.pursuitofwind.core.resources.Res
 import id.esseckers.pursuitofwind.core.resources.error_network
 import id.esseckers.pursuitofwind.core.ui.Step
 import id.esseckers.pursuitofwind.data.fake.ControllableClock
 import id.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
 import id.esseckers.pursuitofwind.data.fake.NetworkMode
+import id.esseckers.pursuitofwind.data.model.ForecastChoice
 import id.esseckers.pursuitofwind.data.model.GeoPoint
+import id.esseckers.pursuitofwind.data.repository.AccountRepository
 import id.esseckers.pursuitofwind.data.repository.SpotRepository
 import id.esseckers.pursuitofwind.engine.model.SpotId
 import id.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import id.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import id.esseckers.pursuitofwind.feature.spotdetail.at
 import id.esseckers.pursuitofwind.feature.spots.domain.entity.RemovedSpot
+import id.esseckers.pursuitofwind.feature.spots.domain.repository.SpotsRepository
 import id.esseckers.pursuitofwind.feature.spots.presentation.model.MySpotUi
 import id.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsEffect
 import id.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsIntent
@@ -33,10 +37,14 @@ import id.esseckers.pursuitofwind.testing.useMainDispatcher
 import id.esseckers.pursuitofwind.testing.value
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.http.HttpMethod
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.koin.core.Koin
 import org.koin.dsl.module
 import kotlin.test.AfterTest
@@ -45,7 +53,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -56,8 +66,12 @@ class SpotsViewModelTest {
     private val clock = ControllableClock(at(SATURDAY, 8))
     private val adds = HeldRequests { it.method == HttpMethod.Post && it.url.encodedPath == "/v1/spots" }
     private val spotSaves = HeldRequests { it.method == HttpMethod.Put && it.url.encodedPath.startsWith("/v1/spots/") }
+    private val lists = HeldRequests { it.method == HttpMethod.Get && it.url.encodedPath == "/v1/spots" }
     private val graph =
-        testGraph(clock, module { single<HttpClientEngine> { adds.engine(spotSaves.engine(get<FakePursuitOfWindServer>())) } })
+        testGraph(
+            clock,
+            module { single<HttpClientEngine> { lists.engine(adds.engine(spotSaves.engine(get<FakePursuitOfWindServer>()))) } },
+        )
     private val koin: Koin = graph.koin
     private val server get() = koin.get<FakePursuitOfWindServer>()
     private val spots get() = koin.get<SpotRepository>()
@@ -74,6 +88,7 @@ class SpotsViewModelTest {
     @AfterTest
     fun tearDown() {
         // A test that failed while a request was held must not leave its request waiting.
+        lists.release()
         adds.release()
         spotSaves.release()
         viewModels.clear()
@@ -114,6 +129,92 @@ class SpotsViewModelTest {
 
                 assertEquals(listOf("Nordstrand Bay", "Salt Lagoon"), ready.spots().map { it.name })
                 assertEquals(listOf(2.hours, 160.minutes), ready.spots().map { it.drive })
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `spots that were fetched before show without asking the server again`() =
+        runTest(dispatcher) {
+            twoSpots()
+            spots.refresh().value()
+            val before = lists.sent
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                assertEquals(listOf("Nordstrand Bay", "Salt Lagoon"), awaitState { it.content is Content.Ready }.spots().map { it.name })
+                // A change goes through the whole tab after its start, so a refresh of its own would have been sent by now.
+                viewModel.onIntent(SpotsIntent.ChangeDrive(saltLagoon, Step.UP))
+                val saved = awaitState { state -> state.salt().drive == 175.minutes && !state.salt().saving }
+                assertFalse(saved.inputs.refresh.refreshing || saved.inputs.refresh.finished)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(before, lists.sent)
+        }
+
+    @Test
+    fun `the tab starts with the spots the app read last`() =
+        runTest(dispatcher) {
+            twoSpots()
+            spots.refresh().value()
+            koin.followStorage(backgroundScope)
+            awaitLatest { it != null }
+
+            val first = viewModel().state.value
+            assertEquals(SpotsTab.IN_FORECAST, first.tab)
+            assertEquals(listOf("Nordstrand Bay", "Salt Lagoon"), first.spots().map { it.name })
+        }
+
+    @Test
+    fun `the tab starts with all spots when the app knows that none is in the forecast`() =
+        runTest(dispatcher) {
+            twoSpots()
+            listOf(NORDSTRAND, saltLagoon).forEach { spots.setInForecast(it, inForecast = false).value() }
+            koin.followStorage(backgroundScope)
+            awaitLatest { it?.leftOut?.size == 2 }
+
+            val first = viewModel().state.value
+            assertEquals(SpotsTab.ALL, first.tab)
+            assertEquals(listOf("Nordstrand Bay", "Salt Lagoon"), first.spots().map { it.name })
+        }
+
+    @Test
+    fun `what the app read last follows a change, a removal and the end of the account`() =
+        runTest(dispatcher) {
+            twoSpots()
+            koin.followStorage(backgroundScope)
+            awaitLatest { it?.spots?.value?.size == 2 }
+
+            spots.change(saltLagoon) { it.copy(drive = 3.hours) }.value()
+            awaitLatest { latest ->
+                latest
+                    ?.spots
+                    ?.value
+                    .orEmpty()
+                    .any { it.id == saltLagoon && it.drive == 3.hours }
+            }
+            spots.remove(saltLagoon).value()
+            awaitLatest { latest -> latest?.spots?.value?.map { it.id } == listOf(NORDSTRAND) }
+            koin.get<AccountRepository>().deleteAccount().value()
+            awaitLatest { latest -> latest?.spots?.value?.isEmpty() == true && latest.spots.updatedAt == null }
+        }
+
+    @Test
+    fun `only a pull shows that the list is being fetched`() =
+        runTest(dispatcher) {
+            twoSpots()
+            lists.hold()
+            val viewModel = viewModel()
+
+            viewModel.state.test(timeout = TURBINE_TIMEOUT) {
+                // Never fetched on this phone, so the tab asks on its own, and says nothing about it.
+                assertFalse(awaitState { it.inputs.refresh.refreshing && it.content is Content.Ready }.isRefreshing)
+                lists.awaitHeld()
+                viewModel.onIntent(SpotsIntent.Refresh)
+                assertTrue(awaitItem().isRefreshing)
+                lists.release()
+                assertFalse(awaitState { it.inputs.refresh.finished }.isRefreshing)
+                assertEquals(1, lists.sent)
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -370,19 +471,17 @@ class SpotsViewModelTest {
         }
 
     @Test
-    fun `opening a spot, adding one, changing one and the source of the maps leave the tab`() =
+    fun `opening a spot, adding one and changing one ask the app to navigate`() =
         runTest(dispatcher) {
             val viewModel = viewModel()
             viewModel.onIntent(SpotsIntent.OpenSpot(NORDSTRAND))
             viewModel.onIntent(SpotsIntent.AddSpot)
             viewModel.onIntent(SpotsIntent.Change(saltLagoon))
-            viewModel.onIntent(SpotsIntent.OpenMapSource)
 
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
                 assertEquals(SpotsEffect.OpenSpot(NORDSTRAND), awaitItem())
                 assertEquals(SpotsEffect.AddSpot, awaitItem())
                 assertEquals(SpotsEffect.Change(saltLagoon), awaitItem())
-                assertEquals(SpotsEffect.OpenMapSource, awaitItem())
                 expectNoEvents()
             }
         }
@@ -434,7 +533,8 @@ class SpotsViewModelTest {
                 assertEquals(Content.Error(Res.string.error_network), awaitState { it.content is Content.Error }.content)
                 server.networkMode = NetworkMode.NORMAL
                 viewModel.onIntent(SpotsIntent.Refresh)
-                assertEquals(Content.Empty, awaitState { it.content == Content.Empty }.content)
+                // Not before the answer: until then the rider would read that they have no spots.
+                assertFalse(awaitState { it.content == Content.Empty }.inputs.refresh.refreshing)
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -446,6 +546,12 @@ class SpotsViewModelTest {
 
             assertIs<SpotsViewModel>(fromGraph[SpotsViewModel::class])
         }
+
+    /** Waits in real time, as the storage works: [SpotsRepository.latest] is a value and not a flow. */
+    private suspend fun awaitLatest(wanted: (ForecastChoice?) -> Boolean) {
+        val repository = koin.get<SpotsRepository>()
+        withContext(Dispatchers.Default) { withTimeout(TURBINE_TIMEOUT) { while (!wanted(repository.latest)) delay(10.milliseconds) } }
+    }
 
     private fun SpotsState.salt(): MySpotUi = spots().single { it.id == saltLagoon }
 
