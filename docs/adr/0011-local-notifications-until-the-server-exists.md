@@ -41,4 +41,4 @@ A rider who lives hours from the water wants to hear that a session window has a
 
 ## Update: every spot counts, and no push token (2026-12-29)
 
-There are no favorites any more ([ADR 0022](0022-own-spots-only.md)): the check covers every spot of the rider. The contract no longer has `PUT /v1/me/push-token`; if the server is to send pushes one day, the operation comes back with them. Until then the local check is the only source of these notifications.
+There are no favorites any more ([ADR 0022](0022-own-spots-only.md)): the check covers every spot of the rider, or since [ADR 0024](0024-which-spots-are-in-the-forecast.md) every one in the forecast. The contract no longer has `PUT /v1/me/push-token`; if the server is to send pushes one day, the operation comes back with them. Until then the local check is the only source of these notifications.

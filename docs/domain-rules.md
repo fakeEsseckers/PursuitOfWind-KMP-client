@@ -6,7 +6,7 @@ How `:shared:windengine` turns a forecast into GO / NO-GO. The engine is pure Ko
 
 ## Entry points
 
-`DecisionEngine` in `io.github.esseckers.pursuitofwind.engine`:
+`DecisionEngine` in `id.esseckers.pursuitofwind.engine`:
 
 | Function | Returns |
 | --- | --- |

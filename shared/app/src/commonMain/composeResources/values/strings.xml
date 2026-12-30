@@ -109,6 +109,15 @@
     <string name="action_route">Route</string>
     <string name="action_route_description">Show the route to %1$s in maps</string>
     <string name="route_failed">No app could open the route</string>
+    <string name="action_share">Share</string>
+    <string name="action_share_description">Share %1$s</string>
+    <!-- A message to a friend: the spot, the day inside a sentence ("today"), the hours, the wind with its unit -->
+    <string name="share_session">Up for a session? %1$s, %2$s %3$s, wind %4$s.</string>
+    <string name="share_session_no_wind">Up for a session? %1$s, %2$s %3$s.</string>
+    <string name="share_leave_by">I’m leaving by %1$s.</string>
+    <string name="share_leave_now">I’m leaving now.</string>
+    <!-- Followed by the coordinates, so the app and any map can read the place from the message -->
+    <string name="share_place">Spot: %1$s</string>
 
     <!-- Spot detail -->
     <string name="action_back">Back</string>
@@ -174,17 +183,19 @@
     <string name="profile_title">Profile</string>
     <string name="profile_setup_title">About you</string>
     <string name="profile_setup_intro">Your weight, level and kites decide which wind works for you.</string>
+    <string name="profile_setup_later">Riding hours, wind units and notifications can be changed any time in Profile.</string>
     <string name="profile_weight">Weight</string>
     <string name="unit_kg">kg</string>
     <string name="profile_level">Level</string>
-    <string name="profile_level_hint">Sets the wind range that suits you and how gusty is too gusty.</string>
+    <string name="profile_level_hint">Decides the wind range that suits you and how gusty is too gusty.</string>
     <string name="level_beginner">Beginner</string>
     <string name="level_intermediate">Intermediate</string>
     <string name="level_advanced">Advanced</string>
     <string name="profile_kites">Your kites</string>
     <string name="profile_rental_switch">I rent kites</string>
-    <string name="profile_rental_hint">The common sizes from %1$s to %2$s m² all count as available, and each window comes with the one to take. Your own kites are kept and come back when you turn this off.</string>
+    <string name="profile_rental_hint">Counts every common size, from %1$s to %2$s m², as available</string>
     <string name="profile_kites_hint">Tap the sizes you own, up to %1$d. Every window comes with the one to take.</string>
+    <string name="profile_kites_hint_rental">These count again when “I rent kites” is off.</string>
     <string name="kite_size">%1$s m²</string>
     <string name="profile_unit">Show wind in</string>
     <string name="unit_name_knots">Knots</string>
@@ -241,6 +252,8 @@
 
     <!-- The list of spots: the drive to each, and what a refresh came to -->
     <string name="spots_drive">Drive from home</string>
+    <string name="spot_drive_shorter">Shorter drive</string>
+    <string name="spot_drive_longer">Longer drive</string>
     <string name="spots_drive_shorter">Shorter drive to %1$s</string>
     <string name="spots_drive_longer">Longer drive to %1$s</string>
     <string name="banner_spots_offline">No connection. Showing the saved list of spots.</string>
@@ -248,13 +261,25 @@
 
     <!-- Spots tab -->
     <string name="tab_spots">Spots</string>
-    <string name="my_spots_intro">Every spot gets an answer on Today every day. Changes save as you make them.</string>
+    <string name="my_spots_title">Spots</string>
+    <string name="my_spots_in_forecast">In forecast</string>
+    <string name="my_spots_to_forecast">To forecast</string>
+    <string name="my_spots_forecast_switch">%1$s in the daily forecast</string>
+    <string name="my_spots_tab_all">All spots</string>
+    <string name="my_spots_about_forecast">Each spot here gets an answer on Today every day. Changes are saved at once.</string>
+    <string name="my_spots_about_all">Today counts only the spots marked “In forecast”. Changes are saved at once.</string>
+    <string name="spots_none_in_forecast_title">No spot in the forecast</string>
+    <string name="spots_none_in_forecast_body">Tap “To forecast” on the spots you want an answer for every day.</string>
+    <string name="action_choose_spots">Choose spots</string>
+    <string name="my_spots_map">%1$s on the map</string>
+    <string name="my_spots_menu">More for %1$s</string>
+    <string name="my_spots_delete">Delete the spot</string>
+    <string name="my_spots_delete_title">Delete %1$s?</string>
+    <string name="my_spots_delete_body">The spot and its forecast go from your list.</string>
     <string name="my_spots_forecast">Hourly forecast</string>
-    <string name="my_spots_change">Change on the map</string>
-    <string name="my_spots_change_label">Change %1$s on the map</string>
-    <string name="action_remove">Remove</string>
-    <string name="my_spots_remove">Remove %1$s</string>
-    <string name="my_spots_removed">%1$s removed</string>
+    <string name="action_change">Change</string>
+    <string name="my_spots_change">Change %1$s</string>
+    <string name="my_spots_removed">%1$s deleted</string>
     <string name="action_undo">Undo</string>
     <string name="action_add_spot">Add a spot</string>
     <string name="my_spots_saving">Saving…</string>
@@ -287,12 +312,41 @@
     <string name="spot_map_offline">The map did not load. Check your connection.</string>
     <string name="spot_map_description">Map of spots</string>
     <string name="spot_map_select">Select %1$s</string>
-    <string name="spot_map_hint">Long-press the beach where you launch to add a spot.</string>
-    <string name="spot_map_tap_water">Now tap the water next to the pin, where you go in. That tells the app which winds are safe to ride here.</string>
-    <string name="spot_map_legend_ride">Wind from the green side: you can ride</string>
-    <string name="spot_map_legend_danger">Wind from the red side blows off the shore: dangerous</string>
+    <string name="spot_map_title_new">New spot</string>
+    <string name="spot_map_tap_water">Tap the water where you go in. That tells the app which winds are safe to ride here.</string>
+    <string name="spot_map_legend_ride">Wind from this side: you can ride</string>
+    <string name="spot_map_legend_danger">Wind off the shore: dangerous</string>
+    <!-- Adding a spot in three steps. Step 1: where the rider launches, on the map or by coordinates -->
+    <string name="place_step">Step %1$d of %2$d</string>
+    <string name="place_source_map">On the map</string>
+    <string name="place_source_coordinates">By coordinates</string>
+    <string name="place_question">Where do you launch?</string>
+    <string name="place_hint">Move the map until the pin stands on your beach.</string>
+    <string name="place_zoom_in">Zoom in until you can see your beach.</string>
+    <string name="place_here">I launch here</string>
+    <string name="place_field">Coordinates or a link</string>
+    <string name="action_paste">Paste</string>
+    <string name="place_found">Found it. Check that it is on the beach:</string>
+    <string name="place_adjust">Move the pin on the map</string>
+    <string name="place_formats">Numbers from any map work (54.6102, 8.3569 or 54°36'37"N 8°21'25"E), so does a link that shows the coordinates, and a whole message from “Share”.</string>
+    <string name="place_link_without_place">This short link has no coordinates in it.</string>
+    <string name="place_not_found">There are no coordinates in this text.</string>
+    <string name="place_nothing_to_paste">Nothing is copied yet.</string>
+    <string name="place_help_title">How to get the coordinates</string>
+    <string name="place_help_open">Open the link in your maps app.</string>
+    <string name="place_help_press">Press and hold the beach.</string>
+    <string name="place_help_copy">Copy the numbers that look like 54.6102, 8.3569.</string>
+    <string name="place_help_paste">Come back here and tap “Paste”.</string>
+    <string name="place_easier_on_map">It’s easier to find on the map</string>
+    <string name="action_next">Next</string>
+    <!-- Step 2: where the water is -->
+    <string name="water_question">Where is the water?</string>
+    <!-- Step 3: the name and the drive -->
+    <string name="name_question">What do you call it?</string>
+    <string name="name_hint">Only you see the name, and those you send the spot to.</string>
+    <string name="spot_map_move">Change the place and the water</string>
+    <string name="spot_map_save_new">Save and see if it’s worth going</string>
     <string name="spot_map_water_label">water</string>
-    <string name="spot_map_move_pin">Long-press to move the pin, tap the water to turn the arrow.</string>
     <string name="spot_map_name">Name</string>
     <string name="spot_map_nearby">%1$s is %2$d m from here. Is it the same spot?</string>
     <string name="spot_map_use_nearby">Yes, it’s %1$s</string>

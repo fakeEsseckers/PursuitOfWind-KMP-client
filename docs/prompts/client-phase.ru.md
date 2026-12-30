@@ -145,7 +145,7 @@ iosApp      → PursuitOfWindKit (framework from :shared:app)
 
 `windengine` и `contract` должны собираться под JVM: сервер будет жить в отдельном репозитории и подключит их как опубликованные Maven-артефакты (см. раздел 17). Разбиение на feature-модули для 6 экранов избыточно; зафиксируй в ADR, при каком размере проекта разделил бы.
 
-Пакеты: `io.github.esseckers.pursuitofwind.engine`, `io.github.esseckers.pursuitofwind.contract`, `io.github.esseckers.pursuitofwind.data`, `io.github.esseckers.pursuitofwind.ui` (namespace выбран: `io.github.esseckers.pursuitofwind`; задай его одной константой в Gradle, `applicationId` Android-приложения — такой же).
+Пакеты: `id.esseckers.pursuitofwind.engine`, `id.esseckers.pursuitofwind.contract`, `id.esseckers.pursuitofwind.data`, `id.esseckers.pursuitofwind.ui` (namespace выбран: `id.esseckers.pursuitofwind`; задай его одной константой в Gradle, `applicationId` Android-приложения — такой же).
 
 ---
 

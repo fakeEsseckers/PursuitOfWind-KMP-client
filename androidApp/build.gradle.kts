@@ -1,10 +1,10 @@
 import com.android.build.api.variant.BuildConfigField
-import io.github.esseckers.pursuitofwind.buildlogic.JDK_VERSION
-import io.github.esseckers.pursuitofwind.buildlogic.ServerAddressCheckTask
-import io.github.esseckers.pursuitofwind.buildlogic.androidCompileSdk
-import io.github.esseckers.pursuitofwind.buildlogic.androidMinSdk
-import io.github.esseckers.pursuitofwind.buildlogic.androidTargetSdk
-import io.github.esseckers.pursuitofwind.buildlogic.appNamespace
+import id.esseckers.pursuitofwind.buildlogic.JDK_VERSION
+import id.esseckers.pursuitofwind.buildlogic.ServerAddressCheckTask
+import id.esseckers.pursuitofwind.buildlogic.androidCompileSdk
+import id.esseckers.pursuitofwind.buildlogic.androidMinSdk
+import id.esseckers.pursuitofwind.buildlogic.androidTargetSdk
+import id.esseckers.pursuitofwind.buildlogic.appNamespace
 import java.io.StringReader
 import java.util.Properties
 
@@ -20,7 +20,7 @@ android {
     compileSdk = androidCompileSdk
 
     defaultConfig {
-        applicationId = appNamespace()
+        applicationId = providers.gradleProperty("pursuitofwind.applicationId").get()
         minSdk = androidMinSdk
         targetSdk = androidTargetSdk
         // A release carries the version of its tag and a build number that only grows (release.yml); other builds

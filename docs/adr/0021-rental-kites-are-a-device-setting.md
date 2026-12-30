@@ -1,6 +1,6 @@
 # 0021. Rental kites are a device setting
 
-- Status: Accepted
+- Status: Accepted; "On the screen" is superseded by [0023](0023-a-spot-in-three-steps-and-sharing-as-text.md): the chips stay, disabled
 - Date: 2026-12-15
 
 ## Context

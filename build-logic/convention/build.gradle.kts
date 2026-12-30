@@ -4,7 +4,7 @@ plugins {
     `kotlin-dsl`
 }
 
-group = "io.github.esseckers.pursuitofwind.buildlogic"
+group = "id.esseckers.pursuitofwind.buildlogic"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17

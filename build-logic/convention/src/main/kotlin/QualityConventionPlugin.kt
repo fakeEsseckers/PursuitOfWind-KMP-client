@@ -1,5 +1,5 @@
-import io.github.esseckers.pursuitofwind.buildlogic.libs
-import io.github.esseckers.pursuitofwind.buildlogic.version
+import id.esseckers.pursuitofwind.buildlogic.libs
+import id.esseckers.pursuitofwind.buildlogic.version
 import io.gitlab.arturbosch.detekt.extensions.DetektExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project

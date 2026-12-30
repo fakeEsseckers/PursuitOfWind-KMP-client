@@ -27,9 +27,9 @@ Allowed dependency direction: `contract` and `windengine` are independent leaves
   - `pursuitofwind.compose.multiplatform` — the above plus Compose Multiplatform and the Compose compiler.
   - `pursuitofwind.quality` — ktlint and detekt (applied by the KMP plugin and by `:androidApp`).
   - `pursuitofwind.root` — `moduleGraph { }` and `checkModuleGraph` (root project only).
-- A module build file states only what is specific to it: `kotlin { android { namespace = appNamespace("engine") } }`, `explicitApi()`, `jvm()`, dependencies. `appNamespace()`, `androidCompileSdk` and friends come from `io.github.esseckers.pursuitofwind.buildlogic`.
+- A module build file states only what is specific to it: `kotlin { android { namespace = appNamespace("engine") } }`, `explicitApi()`, `jvm()`, dependencies. `appNamespace()`, `androidCompileSdk` and friends come from `id.esseckers.pursuitofwind.buildlogic`.
 - Android targets of KMP library modules use `com.android.kotlin.multiplatform.library` with the `kotlin { android { } }` block (`androidLibrary { }` is deprecated in AGP 9.3). Only `:androidApp` applies `com.android.application`; AGP 9 compiles its Kotlin without the Kotlin Android plugin.
-- Namespace root is defined once as `pursuitofwind.namespace=io.github.esseckers.pursuitofwind` in `gradle.properties`, so it can be changed in one place. The Android `applicationId` uses the same value.
+- Namespace root is defined once as `pursuitofwind.namespace=id.esseckers.pursuitofwind` in `gradle.properties`, so it can be changed in one place. The app's id for the phone and the store is separate: `pursuitofwind.applicationId=id.esseckers.pursuitofwind`, and `BUNDLE_ID` in `iosApp/Configuration/Config.xcconfig` for iOS.
 - Turn on configuration cache, build cache and parallel builds. Keep `org.gradle.jvmargs` sized for 16 GB machines (Codespaces 4-core).
 - `explicitApi()` in `windengine` and `contract`.
 
@@ -40,7 +40,8 @@ Allowed dependency direction: `contract` and `windengine` are independent leaves
    - `NotificationPermission` — whether notifications show, the system's dialog, the system's settings (`AndroidNotificationPermission` asks through `VisibleActivity`)
    - `BackgroundRefreshScheduler` — schedules the hourly check for new windows and says whether the device runs it (`available`). `WorkManagerRefreshScheduler` and `WindowAlertsWorker` in `:shared:app` `androidMain`; on iOS `IosBackgroundRefreshScheduler` on `BGTaskScheduler` (an app refresh task, best effort), with `IosLocalNotifier` and `IosNotificationPermission` on `UNUserNotificationCenter`, bound in `startPursuitOfWindIos` (`iosMain` `app/IosStart.kt`). Tests bind `RecordingLocalNotifier`, `RecordingNotificationPermission` and `RecordingBackgroundRefreshScheduler` (`RecordingNotifications.kt`)
    - `SecureTokenStore` — Keystore AES-GCM + DataStore on Android, Keychain on iOS
-   - `ShareLauncher` — the system share sheet, not used by a screen yet (`:shared:app` `core/platform`, bound in `startPursuitOfWind` and `startPursuitOfWindIos`)
+   - `ShareLauncher` — the system share sheet (`:shared:app` `core/platform`, bound in `startPursuitOfWind` and `startPursuitOfWindIos`); a Route shares through `rememberMessageSharer` (`core/link`), which opens one sheet at a time
+   - `ClipboardReader` — the text the rider copied, read only when they press "Paste" (`:shared:app` `core/platform`, bound in the same places; `ScriptedClipboard` in tests)
    - `LinkLauncher` — opens a web link outside the app, such as the route to a spot in Google Maps (`:shared:app` `core/platform`, bound in the same places; says whether anything opened it, which iOS cannot tell; `RecordingLinkLauncher` in tests)
    - `AppLocale` — the app's language for resources (`:shared:app` `app/language`, bound in the same places; `RecordingAppLocale` in tests)
    - `SpotMap` — the map of spots (`:shared:app` `core/map`). `MapLibreSpotMap` draws it from common code and is bound in the same places; MapLibre's JVM artifact cannot run in JVM tests, so `testGraph` binds a `ScriptedSpotMap`
@@ -53,7 +54,7 @@ Allowed dependency direction: `contract` and `windengine` are independent leaves
 Library modules (`windengine`, `contract`, `data`):
 
 ```text
-io.github.esseckers.pursuitofwind.<module>/
+id.esseckers.pursuitofwind.<module>/
   model/        # types
   internal/     # implementation details, `internal` visibility
   di/           # Koin modules
@@ -62,7 +63,7 @@ io.github.esseckers.pursuitofwind.<module>/
 `:shared:app` is organised by screen (`docs/adr/0008-mvi-presentation-in-feature-packages.md`):
 
 ```text
-io.github.esseckers.pursuitofwind/
+id.esseckers.pursuitofwind/
   app/                      # App(), di/appModules(), navigation/ (Navigation 3), language/ (AppLocale), platform entry points
   core/
     Extensions.kt           # CollectEffects, launchFinishing, Clock.ticks: helpers every screen uses

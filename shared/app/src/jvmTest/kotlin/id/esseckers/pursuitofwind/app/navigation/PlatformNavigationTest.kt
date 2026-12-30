@@ -1,0 +1,239 @@
+package id.esseckers.pursuitofwind.app.navigation
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import id.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
+import id.esseckers.pursuitofwind.core.platform.BackgroundRefreshScheduler
+import id.esseckers.pursuitofwind.core.platform.NotificationPermission
+import id.esseckers.pursuitofwind.data.fake.ControllableClock
+import id.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
+import id.esseckers.pursuitofwind.data.repository.ProfileRepository
+import id.esseckers.pursuitofwind.data.repository.WindowAlertsRepository
+import id.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
+import id.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
+import id.esseckers.pursuitofwind.feature.spotdetail.alex
+import id.esseckers.pursuitofwind.feature.spotdetail.at
+import id.esseckers.pursuitofwind.testing.HeldRequests
+import id.esseckers.pursuitofwind.testing.RecordingBackgroundRefreshScheduler
+import id.esseckers.pursuitofwind.testing.RecordingNotificationPermission
+import id.esseckers.pursuitofwind.testing.addSpot
+import id.esseckers.pursuitofwind.testing.releaseMainDispatcher
+import id.esseckers.pursuitofwind.testing.testGraph
+import id.esseckers.pursuitofwind.testing.useMainDispatcher
+import id.esseckers.pursuitofwind.testing.value
+import io.ktor.client.engine.HttpClientEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.koin.compose.KoinIsolatedContext
+import org.koin.dsl.module
+import java.util.Locale
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * The app's navigation with what comes in from the platform, on the real screens and the real data layer: links the
+ * app was opened with, and the system's say on notifications behind the profile's alerts switch.
+ */
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
+class PlatformNavigationTest {
+    private val clock = ControllableClock(at(SATURDAY, 8))
+    private val elsewhereForecast = HeldRequests { it.url.encodedPath == "/v1/spots/somewhere-else/forecast" }
+    private val lazyGraph =
+        lazy {
+            testGraph(
+                clock,
+                module { single<HttpClientEngine> { elsewhereForecast.engine(get<FakePursuitOfWindServer>()) } },
+            ).also { graph ->
+                runBlocking {
+                    graph.koin
+                        .get<ProfileRepository>()
+                        .save(alex())
+                        .value()
+                }
+                graph.addSpot()
+            }
+        }
+    private val graph by lazyGraph
+    private val links get() = graph.koin.get<PendingLinks>()
+    private val viewModels = ViewModelStore()
+    private val owner =
+        object : ViewModelStoreOwner {
+            override val viewModelStore = viewModels
+        }
+    private val systemLocale = Locale.getDefault()
+
+    @BeforeTest
+    fun english() {
+        // See AppNavigationTest: the desktop test runtime has no main dispatcher.
+        useMainDispatcher(Dispatchers.Unconfined)
+        Locale.setDefault(Locale.ENGLISH)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        viewModels.clear()
+        if (lazyGraph.isInitialized()) graph.close()
+        releaseMainDispatcher()
+        Locale.setDefault(systemLocale)
+    }
+
+    @Test
+    fun `the alerts switch in the profile asks the system and its yes turns the alerts on`() =
+        runComposeUiTest {
+            val permission = graph.koin.get<NotificationPermission>() as RecordingNotificationPermission
+            setContent {
+                KoinIsolatedContext(graph) {
+                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
+                }
+            }
+
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("tab.profile").performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("profile.alerts")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("profile.alerts").performScrollTo().assertIsOff().performClick()
+
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("profile.alerts") and isOn()).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(1, permission.requests)
+            assertTrue(
+                runBlocking {
+                    graph.koin
+                        .get<WindowAlertsRepository>()
+                        .enabled
+                        .first()
+                },
+            )
+        }
+
+    @Test
+    fun `a no from the system stores no alerts and the profile leads to its settings and takes the wish back`() =
+        runComposeUiTest {
+            val permission = graph.koin.get<NotificationPermission>() as RecordingNotificationPermission
+            permission.answer = false
+            setContent {
+                KoinIsolatedContext(graph) {
+                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
+                }
+            }
+
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("tab.profile").performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("profile.alerts")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("profile.alerts").performScrollTo().performClick()
+
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("profile.alerts.settings")).fetchSemanticsNodes().isNotEmpty() }
+            // The switch keeps showing what the rider asked for, so it can be taken back.
+            onNodeWithTag("profile.alerts").assertIsOn()
+            onNodeWithTag("profile.alerts.settings").performScrollTo().performClick()
+
+            // The route opens the settings for an effect, which arrives a moment after the tap.
+            waitUntil(timeoutMillis = TIMEOUT_MS) { permission.settingsOpened == 1 }
+            onNodeWithTag("profile.alerts").performScrollTo().performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("profile.alerts.settings")).fetchSemanticsNodes().isEmpty() }
+            onNodeWithTag("profile.alerts").assertIsOff()
+            assertEquals(1, permission.requests)
+            assertFalse(
+                runBlocking {
+                    graph.koin
+                        .get<WindowAlertsRepository>()
+                        .enabled
+                        .first()
+                },
+            )
+        }
+
+    @Test
+    fun `a device that runs no background checks does not offer the alerts`() =
+        runComposeUiTest {
+            (graph.koin.get<BackgroundRefreshScheduler>() as RecordingBackgroundRefreshScheduler).available = false
+            setContent {
+                KoinIsolatedContext(graph) {
+                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
+                }
+            }
+
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("tab.profile").performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("profile.form")).fetchSemanticsNodes().isNotEmpty() }
+
+            onNodeWithTag("profile.alerts").assertDoesNotExist()
+        }
+
+    @Test
+    fun `a link to a spot opens its forecast at the day and back returns to Today`() =
+        runComposeUiTest {
+            setContent {
+                KoinIsolatedContext(graph) {
+                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
+                }
+            }
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("tab.profile").performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("profile.form")).fetchSemanticsNodes().isNotEmpty() }
+
+            assertTrue(graph.koin.get<PendingLinks>().open("pursuitofwind://spot/${NORDSTRAND.value}?date=$SATURDAY"))
+
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.ready")).fetchSemanticsNodes().isNotEmpty() }
+            onNode(isHeading() and hasText("Nordstrand Bay")).assertIsDisplayed()
+            assertEquals(
+                null,
+                graph.koin
+                    .get<PendingLinks>()
+                    .link.value,
+            )
+            onNodeWithContentDescription("Back").performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("tab.today").assertIsSelected()
+        }
+
+    @Test
+    fun `a link to a spot that is not the rider's says it is not found and fetches no forecast of it`() =
+        runComposeUiTest {
+            showApp()
+
+            assertTrue(links.open("pursuitofwind://spot/somewhere-else"))
+
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.missing")).fetchSemanticsNodes().isNotEmpty() }
+            onNode(hasText("Spot not found")).assertIsDisplayed()
+            onNodeWithContentDescription("Back").performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
+            // The rider's spots are asked about it first; it is not among them, so there is no forecast to fetch.
+            assertEquals(0, elsewhereForecast.sent)
+        }
+
+    private fun ComposeUiTest.showApp() {
+        setContent {
+            KoinIsolatedContext(graph) {
+                CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { PursuitOfWindTheme { AppNavigation() } }
+            }
+        }
+        waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private companion object {
+        /** Room, DataStore and the HTTP engine run on real threads here; leave room for a cold JVM on CI. */
+        const val TIMEOUT_MS = 10_000L
+    }
+}

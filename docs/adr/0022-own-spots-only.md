@@ -1,6 +1,6 @@
 # 0022. Own spots only: no crews, no shared catalog, no name
 
-- Status: Accepted; supersedes the shared catalog of [0013](0013-riders-add-spots-on-a-map.md) and the crew and catalog rules of [0019](0019-deleting-an-account.md)
+- Status: Accepted, except "every spot counts on Today", superseded by [0024](0024-which-spots-are-in-the-forecast.md); supersedes the shared catalog of [0013](0013-riders-add-spots-on-a-map.md) and the crew and catalog rules of [0019](0019-deleting-an-account.md)
 - Date: 2026-12-29
 
 ## Context
@@ -34,9 +34,9 @@ The owner's goal for the app is narrower: a utility for one rider. Open it, see 
 
 - Positive: nothing a rider writes is shown to anyone else, so there is nothing to moderate, report or hide.
 - Positive: the contract went from 24 operations to 10, and the data layer keeps one table of spots in place of two.
-- Negative: a new rider starts with an empty map and has to know their spot. Adding one has to be easy; typing coordinates and sharing a spot or an answer with a friend are planned for the first release and not built yet.
+- Negative: a new rider starts with an empty map and has to know their spot. Adding one has to be easy; typing coordinates and sharing a spot or an answer with a friend came with [ADR 0023](0023-a-spot-in-three-steps-and-sharing-as-text.md).
 - Negative: two riders at the same beach each add it, and each asks for its forecast. The server may share the forecast of places close to each other; the contract does not promise it.
-- Negative: builds made before this change stop working when the server takes the new contract. Testers need the new build the same day, and the server's migration copies the spots a tester followed but did not add.
+- Negative: builds made before this change stop working when the server takes the new contract. Testers need the new build the same day, and start with no spots: the owner decided that the server's database starts empty.
 - Negative: what holds the id of a spot deleted and brought back no longer finds it: a link in an old notification reads "Spot not found", and a window already announced for the spot can be announced once more.
-- The server's half is not done. It is a task of its own in the server's repository, and an app with this contract does not work with a server of the old one.
+- An app with this contract does not work with a server of the old one, and the other way round: the two go out together.
 - Revisit when: riders ask to see each other's spots or cars often enough to pay for moderation. Then the crew comes back as a new decision, not as this code switched on.

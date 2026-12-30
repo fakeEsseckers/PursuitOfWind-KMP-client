@@ -116,6 +116,15 @@
     <string name="action_route">Маршрут</string>
     <string name="action_route_description">Показать маршрут до %1$s на карте</string>
     <string name="route_failed">Ни одно приложение не смогло открыть маршрут</string>
+    <string name="action_share">Поделиться</string>
+    <string name="action_share_description">Поделиться: %1$s</string>
+    <!-- A message to a friend: the spot, the day inside a sentence ("today"), the hours, the wind with its unit -->
+    <string name="share_session">Погнали? %1$s, %2$s %3$s, ветер %4$s.</string>
+    <string name="share_session_no_wind">Погнали? %1$s, %2$s %3$s.</string>
+    <string name="share_leave_by">Я выезжаю до %1$s.</string>
+    <string name="share_leave_now">Я выезжаю сейчас.</string>
+    <!-- Followed by the coordinates, so the app and any map can read the place from the message -->
+    <string name="share_place">Место: %1$s</string>
 
     <!-- Spot detail -->
     <string name="action_back">Назад</string>
@@ -185,6 +194,7 @@
     <string name="profile_title">Профиль</string>
     <string name="profile_setup_title">О тебе</string>
     <string name="profile_setup_intro">Вес, уровень и набор кайтов определяют, какой ветер тебе подходит.</string>
+    <string name="profile_setup_later">Часы катания, единицы ветра и уведомления можно в любой момент поменять в «Профиле».</string>
     <string name="profile_weight">Вес</string>
     <string name="unit_kg">кг</string>
     <string name="profile_level">Уровень</string>
@@ -194,8 +204,9 @@
     <string name="level_advanced">Продвинутый</string>
     <string name="profile_kites">Твои кайты</string>
     <string name="profile_rental_switch">Беру в аренду</string>
-    <string name="profile_rental_hint">Считаем, что есть все ходовые размеры от %1$s до %2$s м²: к каждому окну подскажем нужный. Твои кайты сохранены и вернутся, когда выключишь.</string>
+    <string name="profile_rental_hint">Считаем, что есть все ходовые размеры, от %1$s до %2$s м²</string>
     <string name="profile_kites_hint">Отметь размеры, которые у тебя есть, не больше %1$d. К каждому окну приложение подберёт нужный.</string>
+    <string name="profile_kites_hint_rental">Снова считаются, когда «Беру в аренду» выключено.</string>
     <string name="kite_size">%1$s м²</string>
     <string name="profile_unit">Единицы ветра</string>
     <string name="unit_name_knots">Узлы</string>
@@ -252,6 +263,8 @@
 
     <!-- The list of spots: the drive to each, and what a refresh came to -->
     <string name="spots_drive">Дорога от дома</string>
+    <string name="spot_drive_shorter">Меньше дороги</string>
+    <string name="spot_drive_longer">Больше дороги</string>
     <string name="spots_drive_shorter">Меньше дороги до %1$s</string>
     <string name="spots_drive_longer">Больше дороги до %1$s</string>
     <string name="banner_spots_offline">Нет сети. Показан сохранённый список спотов.</string>
@@ -259,12 +272,24 @@
 
     <!-- Spots tab -->
     <string name="tab_spots">Споты</string>
-    <string name="my_spots_intro">По каждому споту каждый день есть ответ на экране «Сегодня». Изменения сохраняются сразу.</string>
+    <string name="my_spots_title">Споты</string>
+    <string name="my_spots_in_forecast">В прогнозе</string>
+    <string name="my_spots_to_forecast">В прогноз</string>
+    <string name="my_spots_forecast_switch">%1$s в прогнозе на каждый день</string>
+    <string name="my_spots_tab_all">Все споты</string>
+    <string name="my_spots_about_forecast">По каждому споту каждый день есть ответ на экране «Сегодня». Изменения сохраняются сразу.</string>
+    <string name="my_spots_about_all">«Сегодня» считает только споты с отметкой «В прогнозе». Изменения сохраняются сразу.</string>
+    <string name="spots_none_in_forecast_title">В прогнозе нет спотов</string>
+    <string name="spots_none_in_forecast_body">Нажми «В прогноз» на спотах, по которым нужен ответ каждый день.</string>
+    <string name="action_choose_spots">Выбрать споты</string>
+    <string name="my_spots_map">%1$s на карте</string>
+    <string name="my_spots_menu">Ещё: %1$s</string>
+    <string name="my_spots_delete">Удалить спот</string>
+    <string name="my_spots_delete_title">Удалить %1$s?</string>
+    <string name="my_spots_delete_body">Спот и его прогноз пропадут из твоего списка.</string>
     <string name="my_spots_forecast">Прогноз по часам</string>
-    <string name="my_spots_change">Изменить на карте</string>
-    <string name="my_spots_change_label">Изменить %1$s на карте</string>
-    <string name="action_remove">Удалить</string>
-    <string name="my_spots_remove">Удалить %1$s</string>
+    <string name="action_change">Изменить</string>
+    <string name="my_spots_change">Изменить %1$s</string>
     <string name="my_spots_removed">%1$s удалён</string>
     <string name="action_undo">Отменить</string>
     <string name="action_add_spot">Добавить спот</string>
@@ -298,12 +323,41 @@
     <string name="spot_map_offline">Карта не загрузилась. Проверь интернет.</string>
     <string name="spot_map_description">Карта спотов</string>
     <string name="spot_map_select">Выбрать %1$s</string>
-    <string name="spot_map_hint">Долгим нажатием отметь пляж, откуда стартуешь, чтобы добавить спот.</string>
-    <string name="spot_map_tap_water">Теперь нажми на воду рядом с точкой — туда, где заходишь в воду. Так приложение поймёт, при каком ветре здесь можно кататься.</string>
-    <string name="spot_map_legend_ride">Ветер с зелёной стороны — можно кататься</string>
-    <string name="spot_map_legend_danger">Ветер с красной стороны дует с берега — опасно</string>
+    <string name="spot_map_title_new">Новый спот</string>
+    <string name="spot_map_tap_water">Нажми на воду там, где заходишь. Так приложение поймёт, при каком ветре здесь можно кататься.</string>
+    <string name="spot_map_legend_ride">Ветер с этой стороны: можно кататься</string>
+    <string name="spot_map_legend_danger">Ветер дует с берега: опасно</string>
+    <!-- Adding a spot in three steps. Step 1: where the rider launches, on the map or by coordinates -->
+    <string name="place_step">Шаг %1$d из %2$d</string>
+    <string name="place_source_map">На карте</string>
+    <string name="place_source_coordinates">По координатам</string>
+    <string name="place_question">Где стартуешь?</string>
+    <string name="place_hint">Двигай карту, пока метка не встанет на твой пляж.</string>
+    <string name="place_zoom_in">Приблизь карту, чтобы увидеть свой пляж.</string>
+    <string name="place_here">Стартую здесь</string>
+    <string name="place_field">Координаты или ссылка</string>
+    <string name="action_paste">Вставить</string>
+    <string name="place_found">Точка найдена. Проверь, что она на пляже:</string>
+    <string name="place_adjust">Подвинуть точку на карте</string>
+    <string name="place_formats">Подойдут числа из любых карт (54.6102, 8.3569 или 54°36'37"N 8°21'25"E), ссылка, в которой видны координаты, и сообщение из «Поделиться» целиком.</string>
+    <string name="place_link_without_place">В этой короткой ссылке нет координат.</string>
+    <string name="place_not_found">В этом тексте нет координат.</string>
+    <string name="place_nothing_to_paste">Пока ничего не скопировано.</string>
+    <string name="place_help_title">Как достать координаты</string>
+    <string name="place_help_open">Открой ссылку в картах.</string>
+    <string name="place_help_press">Нажми на пляж и подержи.</string>
+    <string name="place_help_copy">Скопируй числа вида 54.6102, 8.3569.</string>
+    <string name="place_help_paste">Вернись сюда и нажми «Вставить».</string>
+    <string name="place_easier_on_map">Проще найти на карте</string>
+    <string name="action_next">Дальше</string>
+    <!-- Step 2: where the water is -->
+    <string name="water_question">Где вода?</string>
+    <!-- Step 3: the name and the drive -->
+    <string name="name_question">Как назовёшь?</string>
+    <string name="name_hint">Название видишь ты и те, кому сам его отправишь.</string>
+    <string name="spot_map_move">Изменить место и воду</string>
+    <string name="spot_map_save_new">Сохранить и узнать, ехать ли</string>
     <string name="spot_map_water_label">вода</string>
-    <string name="spot_map_move_pin">Долгое нажатие переносит точку, нажатие на воду поворачивает стрелку.</string>
     <string name="spot_map_name">Название</string>
     <string name="spot_map_nearby">До спота «%1$s» %2$d м. Это он?</string>
     <string name="spot_map_use_nearby">Да, это «%1$s»</string>

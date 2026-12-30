@@ -1,6 +1,6 @@
 # 0013. Riders add spots on a map
 
-- Status: Accepted; the shared catalog ("One catalog for everyone", following, "Add to mine", the spot picker) is superseded by [0022](0022-own-spots-only.md)
+- Status: Accepted; the shared catalog ("One catalog for everyone", following, "Add to mine", the spot picker) is superseded by [0022](0022-own-spots-only.md), how a spot is placed by [0023](0023-a-spot-in-three-steps-and-sharing-as-text.md)
 - Date: 2026-10-27
 
 ## Context
@@ -31,7 +31,7 @@ A spot's sectors decide its verdicts: the same wind is GO on one shore and dange
 - Positive: one rule, in the engine, turns a spot into sectors on every platform and on the server.
 - Negative: sectors from one direction are rough for lagoons, spits and bays with water on several sides, and a wrong arrow gives wrong verdicts. The disclaimer stays; turning the arrow fixes a spot.
 - Negative: a public catalog collects duplicates and junk. The map offers an existing spot when a pin lands within a kilometre of one; reporting and hiding spots waits for the real server.
-- Negative: placing a spot needs to see the map. Screen readers hear the map and can pick its spots, but cannot drop a pin or point at the water.
+- Negative: placing a spot needs to see the map. Screen readers hear the map and can pick its spots, but cannot drop a pin or point at the water. (They can since [0023](0023-a-spot-in-three-steps-and-sharing-as-text.md).)
 - Negative: MapLibre Compose is before 1.0 and its iOS support is in beta, so its version is pinned and upgrades need its upgrade notes.
 - Revisit when: the catalog grows past what the app can load at once (then the server searches and sorts by distance), or riders ask for spots with water on several sides.
 

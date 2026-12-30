@@ -9,7 +9,7 @@ The first screen (Today, Issue #7) put its ViewModel, state rules, data combinat
 
 ## Decision
 
-- **Packages, not modules.** `:shared:app` keeps one Gradle module ([ADR 0002](0002-module-structure-and-dependency-rules.md)) and is organised by package under `io.github.esseckers.pursuitofwind`:
+- **Packages, not modules.** `:shared:app` keeps one Gradle module ([ADR 0002](0002-module-structure-and-dependency-rules.md)) and is organised by package under `id.esseckers.pursuitofwind`:
   - `app` — `App()`, the root Koin graph (`appModules`), platform entry points;
   - `core` — shared by all screens: `core.mvi` (the MVI base), the helpers every screen uses in `core` (`CollectEffects`, `launchFinishing`, `Clock.ticks`), `core.designsystem` (`theme`, `component`, `icon`), `core.ui` (formatting and labels), `core.resources` (generated `Res`);
   - `feature.<screen>` — one package per screen. A feature never imports another feature; what two features share moves to `core` or to `:shared:data`.

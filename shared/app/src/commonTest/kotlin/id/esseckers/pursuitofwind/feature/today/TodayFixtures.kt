@@ -1,0 +1,116 @@
+package id.esseckers.pursuitofwind.feature.today
+
+import id.esseckers.pursuitofwind.data.model.Cached
+import id.esseckers.pursuitofwind.data.model.GeoPoint
+import id.esseckers.pursuitofwind.data.model.Profile
+import id.esseckers.pursuitofwind.data.model.Spot
+import id.esseckers.pursuitofwind.data.model.WindUnit
+import id.esseckers.pursuitofwind.engine.model.Bearing
+import id.esseckers.pursuitofwind.engine.model.ForecastHour
+import id.esseckers.pursuitofwind.engine.model.ModelId
+import id.esseckers.pursuitofwind.engine.model.ModelWind
+import id.esseckers.pursuitofwind.engine.model.RiderProfile
+import id.esseckers.pursuitofwind.engine.model.Sector
+import id.esseckers.pursuitofwind.engine.model.SkillLevel
+import id.esseckers.pursuitofwind.engine.model.SpotId
+import id.esseckers.pursuitofwind.engine.model.ThunderRisk
+import id.esseckers.pursuitofwind.engine.model.WindSpeed
+import id.esseckers.pursuitofwind.feature.today.domain.entity.TodaySnapshotEntity
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+
+val BERLIN: TimeZone = TimeZone.of("Europe/Berlin")
+val THURSDAY: LocalDate = LocalDate(2026, 10, 22)
+val FRIDAY: LocalDate = THURSDAY.plus(DatePeriod(days = 1))
+val SATURDAY: LocalDate = THURSDAY.plus(DatePeriod(days = 2))
+val SUNDAY: LocalDate = THURSDAY.plus(DatePeriod(days = 3))
+
+/** 08:00 in Berlin, which is on summer time (UTC+2) until 25 October. */
+val THURSDAY_8AM: Instant = at(THURSDAY, 8)
+
+fun at(
+    date: LocalDate,
+    hour: Int,
+    minute: Int = 0,
+): Instant = LocalDateTime(date, LocalTime(hour, minute)).toInstant(BERLIN)
+
+/** The sample rider: 80 kg, intermediate, kites 7 / 9 / 12 m². */
+fun alex(unit: WindUnit = WindUnit.KNOTS): Profile =
+    Profile(own = RiderProfile(80.0, SkillLevel.INTERMEDIATE, listOf(7.0, 9.0, 12.0)), windUnit = unit)
+
+/** A spot 2 h away at [location], in Berlin's time zone unless [zone] says otherwise, that works with wind from 180° to 300°. */
+fun spot(
+    id: String,
+    name: String = id,
+    zone: TimeZone = BERLIN,
+    location: GeoPoint = GeoPoint(54.5, 8.8),
+): Spot =
+    Spot(
+        id = SpotId(id),
+        name = name,
+        location = location,
+        timeZone = zone,
+        rideableSectors = listOf(Sector.of(180.0, 300.0)),
+        dangerSectors = emptyList(),
+        water = Bearing(240.0),
+        drive = 2.hours,
+    )
+
+/**
+ * One forecast hour from [hour]:00 local time on [date]. Two models agree on [meanKn] from [bearingDeg]. Daylight from
+ * 08:00 to 17:00, as at the North Sea in late October.
+ */
+fun hour(
+    date: LocalDate,
+    hour: Int,
+    meanKn: Double,
+    gustKn: Double = meanKn + 4.0,
+    bearingDeg: Double = 240.0,
+): ForecastHour {
+    val wind = ModelWind(WindSpeed.knots(meanKn), WindSpeed.knots(gustKn), Bearing(bearingDeg))
+    return ForecastHour(
+        start = at(date, hour),
+        byModel = mapOf(ModelId.ECMWF to wind, ModelId.ICON to wind),
+        precipMm = 0.0,
+        tempC = 18.0,
+        thunderRisk = ThunderRisk.LOW,
+        isDaylight = hour in 8..16,
+    )
+}
+
+/** All 24 hours of [date], with the mean wind of each hour from [meanKn]. */
+fun day(
+    date: LocalDate,
+    bearingDeg: Double = 240.0,
+    meanKn: (hour: Int) -> Double,
+): List<ForecastHour> = (0..23).map { hour(date, it, meanKn(it), bearingDeg = bearingDeg) }
+
+/** Light wind on Thursday and Friday; Saturday 13:00–17:00 at 18–22 kn. */
+fun saturdayOn(): List<ForecastHour> =
+    day(THURSDAY) { 6.0 } +
+        day(FRIDAY) { 6.0 } +
+        day(SATURDAY) { hour ->
+            when (hour) {
+                13 -> 18.0
+                14 -> 20.0
+                15 -> 22.0
+                16 -> 20.0
+                else -> 6.0
+            }
+        }
+
+/** Alex with Nordstrand Bay as the only spot and [saturdayOn] cached, all fetched at [fetched]. */
+internal fun todaySnapshot(
+    fetched: Instant = THURSDAY_8AM - 20.minutes,
+    profile: Cached<Profile?> = Cached(alex(), fetched),
+    spots: Cached<List<Spot>> = Cached(listOf(spot("nordstrand-bay")), fetched),
+    forecasts: Map<SpotId, Cached<List<ForecastHour>>> = mapOf(SpotId("nordstrand-bay") to Cached(saturdayOn(), fetched)),
+): TodaySnapshotEntity = TodaySnapshotEntity(profile, spots, forecasts)

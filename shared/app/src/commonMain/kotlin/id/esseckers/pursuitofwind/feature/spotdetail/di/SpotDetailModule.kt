@@ -1,0 +1,24 @@
+package id.esseckers.pursuitofwind.feature.spotdetail.di
+
+import id.esseckers.pursuitofwind.engine.model.SpotId
+import id.esseckers.pursuitofwind.feature.spotdetail.data.repository.SpotDetailRepositoryImpl
+import id.esseckers.pursuitofwind.feature.spotdetail.domain.repository.SpotDetailRepository
+import id.esseckers.pursuitofwind.feature.spotdetail.presentation.viewmodel.SpotDetailViewModel
+import kotlinx.datetime.LocalDate
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
+
+/** The spot detail feature. The ViewModel takes the spot and the day to show as parameters. */
+internal val spotDetailModule: Module =
+    module {
+        factory<SpotDetailRepository> { SpotDetailRepositoryImpl(get(), get(), get()) }
+        viewModel { (spotId: SpotId, date: LocalDate?) ->
+            SpotDetailViewModel(
+                spotId = spotId,
+                date = date,
+                repository = get(),
+                clock = get(),
+            )
+        }
+    }

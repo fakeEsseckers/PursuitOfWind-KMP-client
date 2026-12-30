@@ -11,7 +11,7 @@ The fake backend is how tests get a server. The app does not run on it: since AD
 
 The whole data layer — serialization, headers, token refresh, error mapping, retries — runs for real against `FakePursuitOfWindServer`. The real backend is the same data layer with another `Environment` (base URL + Ktor engine), nothing else. Do not add fake repositories that bypass HTTP.
 
-## Building blocks (all in `:shared:data`, package `io.github.esseckers.pursuitofwind.data.fake`)
+## Building blocks (all in `:shared:data`, package `id.esseckers.pursuitofwind.data.fake`)
 
 | Piece | Responsibility |
 | --- | --- |
