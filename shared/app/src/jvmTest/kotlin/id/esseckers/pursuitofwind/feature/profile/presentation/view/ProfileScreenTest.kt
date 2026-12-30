@@ -21,7 +21,6 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -382,23 +381,24 @@ class ProfileScreenTest {
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
                 .assertIsOff()
                 .performClick()
-            onNodeWithTag("profile.rental").assert(hasText("Counts every common size, from 5 to 17 m², as available"))
-            onNodeWithTag("profile.kite.9").assertIsEnabled()
+            onNodeWithTag("profile.kite.9").performScrollTo().assertIsDisplayed()
+            onNodeWithTag("profile.rental.hint").assertDoesNotExist()
 
             assertEquals(listOf<ProfileIntent>(ProfileIntent.SetRentalKites(on = true)), intents)
         }
 
     @Test
-    fun `while rental kites are on the rider's own stay on the chips, which cannot be pressed, and a tap turns it off`() =
+    fun `while rental kites are on the chips give way to one line and a tap turns it off`() =
         runComposeUiTest {
             show(ProfilePreviewData.rental)
 
             onNodeWithTag("profile.rental").performScrollTo().assertIsOn()
+            onNodeWithTag("profile.rental.hint")
+                .performScrollTo()
+                .assert(hasText("The common sizes from 5 to 17 m² all count as available", substring = true))
             for (kite in ProfilePreviewData.rental.kites) {
-                val chip = onNodeWithTag("profile.kite.${formatKiteSize(kite.sizeM2)}").assertIsNotEnabled()
-                if (kite.owned) chip.assertIsSelected() else chip.assertIsNotSelected()
+                onNodeWithTag("profile.kite.${formatKiteSize(kite.sizeM2)}").assertDoesNotExist()
             }
-            assertTrue(ProfilePreviewData.rental.kites.any { it.owned })
             onNodeWithTag("profile.rental").performClick()
 
             assertEquals(listOf<ProfileIntent>(ProfileIntent.SetRentalKites(on = false)), intents)
@@ -410,10 +410,10 @@ class ProfileScreenTest {
             Locale.setDefault(Locale.forLanguageTag("ru"))
             show(ProfilePreviewData.rental)
 
-            onNodeWithTag("profile.rental")
+            onNodeWithTag("profile.rental").performScrollTo().assert(hasText("Беру в аренду"))
+            onNodeWithTag("profile.rental.hint")
                 .performScrollTo()
-                .assert(hasText("Беру в аренду"))
-                .assert(hasText("Считаем, что есть все ходовые размеры, от 5 до 17 м²"))
+                .assert(hasText("Считаем, что есть все ходовые размеры от 5 до 17 м²", substring = true))
         }
 
     @Test
