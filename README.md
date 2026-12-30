@@ -88,11 +88,12 @@ Text fields keep their own text and cursor while the form lives in the ViewModel
 
 ## Spots
 
-The Spots tab lists the rider's own spots by name; nobody else sees them, and there is no catalog to pick from ([ADR 0022](docs/adr/0022-own-spots-only.md)). "In forecast" has the spots Today and the notifications count, "All spots" has every one. Each card has a small map with the spot's pin, the switch into the forecast and out of it, "Change" (its name, drive, place and water), the route in a maps app, "Share", a menu with "Delete the spot", the drive from home in steps and the hourly forecast; "Add a spot" floats over the list.
+The Spots tab lists the rider's own spots by name; nobody else sees them, and there is no catalog to pick from ([ADR 0022](docs/adr/0022-own-spots-only.md)). "In forecast" has the spots Today and the notifications count, "All spots" has every one. Each card has a small map with the spot's pin, which opens the spot, the switch into the forecast and out of it, the route in a maps app, "Share", a menu with "Change the spot" (its name, drive, place and water) and "Delete the spot", the drive from home in steps and the hourly forecast; "Add a spot" floats over the list.
 
 - **In the forecast or not:** a new spot is in the forecast. The choice is kept on the phone and needs no connection; after a new installation every spot is in the forecast again ([ADR 0024](docs/adr/0024-which-spots-are-in-the-forecast.md)).
 - **The drive** changes on the card and is saved at once. Quick taps go out as a request or two, and a save that fails puts the old value back and says why.
 - **Delete and undo:** "Delete the spot" asks first and hides the spot at once, with "Undo" in the snackbar. A deleted spot is gone from the server, so "Undo" adds a new one with the same name, place, water and drive; session windows announced for the old one are not announced again. A removal that fails brings the spot back and says why, and either one finishes even if the rider leaves the tab meanwhile.
+- **The small maps show nothing but the place.** Their sources are named once, in a quiet line under the list that opens the licence of the data: OpenStreetMap asks for the credit, and on a map this small it would cover the map.
 - **Refresh:** the tab refreshes when it opens and on pull-to-refresh; there is no button for it. `SpotRepository` runs refreshes and writes of the spots one at a time, from any screen, so a refresh never brings back the list from before a change.
 
 ### Adding a spot
@@ -103,7 +104,7 @@ One question at a time ([ADR 0023](docs/adr/0023-a-spot-in-three-steps-and-shari
 2. **Water.** A tap on the water next to the pin turns the arrow; the app works out from it which winds are safe there.
 3. **Name and drive.** The drive from home goes in 15-minute steps, from one hour to start with, never more than the longest drive in the profile.
 
-"Change" opens the same form at its third step, with a button to the place and the water.
+"Change the spot" in the card's menu, or "Change" on the map of the spot's screen, opens the same form at its third step, with a button to the place and the water.
 
 ### Sharing
 

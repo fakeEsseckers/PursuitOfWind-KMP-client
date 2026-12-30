@@ -14,6 +14,8 @@
     <string name="disclaimer">Pursuit Of Wind helps you decide. It does not replace judging the conditions on the spot and is not safety advice.</string>
     <string name="forecast_source">Weather data by Open-Meteo.com</string>
     <string name="forecast_source_open">open the website</string>
+    <string name="map_source">Maps: OpenFreeMap © OpenMapTiles, data from OpenStreetMap</string>
+    <string name="map_source_open">open the licence of the map data</string>
     <string name="link_failed">No app could open the link</string>
     <string name="action_refresh">Refresh</string>
     <string name="action_retry">Retry</string>
@@ -276,8 +278,7 @@
     <string name="my_spots_delete_title">Delete %1$s?</string>
     <string name="my_spots_delete_body">The spot and its forecast go from your list.</string>
     <string name="my_spots_forecast">Hourly forecast</string>
-    <string name="action_change">Change</string>
-    <string name="my_spots_change">Change %1$s</string>
+    <string name="my_spots_change">Change the spot</string>
     <string name="my_spots_removed">%1$s deleted</string>
     <string name="action_undo">Undo</string>
     <string name="action_add_spot">Add a spot</string>

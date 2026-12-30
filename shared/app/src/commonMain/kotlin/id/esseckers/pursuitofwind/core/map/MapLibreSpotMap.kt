@@ -114,12 +114,20 @@ internal class MapLibreSpotMap(
                 interactions = interactions,
                 uiOptions = if (map.preview) previewOptions else MapUiOptions.Standard,
                 overlay = {
-                    include(if (map.preview) MapOverlay.AttributionOnly else MapOverlay.Default)
+                    include(map.ornaments())
                     Shore(currentMap, state, colors)
                 },
             )
         }
     }
+
+    /** What the library draws over the map: everything on a map to move, only the credits on a picture, or not even them. */
+    private fun SpotMapUi.ornaments(): MapOverlay =
+        when {
+            !preview -> MapOverlay.Default
+            credits -> MapOverlay.AttributionOnly
+            else -> MapOverlay.None
+        }
 
     private companion object {
         /** OpenFreeMap's general-purpose style: roads, water and place names. */

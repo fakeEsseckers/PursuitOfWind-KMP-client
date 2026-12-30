@@ -347,17 +347,18 @@ class AppNavigationTest {
         }
 
     @Test
-    fun `on a phone a spot is changed on the map from the Spots tab`() =
+    fun `on a phone a spot is changed on the map from its menu on the Spots tab`() =
         runSkikoComposeUiTest(size = Size(PHONE_WIDTH, PHONE_HEIGHT)) {
             val mine = NORDSTRAND.value
             showApp()
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("today.header")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("tab.spots").performClick()
             waitForTag("myspots.list")
-            val change = "myspots.change.$mine"
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(change)).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("myspots.list").performScrollToNode(hasTestTag(change))
-            onNodeWithTag(change).performClick()
+            val menu = "myspots.menu.$mine"
+            waitForTag(menu)
+            onNodeWithTag("myspots.list").performScrollToNode(hasTestTag(menu))
+            onNodeWithTag(menu).performClick()
+            onNodeWithTag("myspots.change.$mine").performClick()
 
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spotmap.name")).fetchSemanticsNodes().isNotEmpty() }
             onNode(isHeading() and hasText("Change the spot")).assertIsDisplayed()
@@ -369,6 +370,20 @@ class AppNavigationTest {
                 onAllNodes(hasTestTag("myspots.card.$mine") and hasAnyDescendant(hasText("North Spit"))).fetchSemanticsNodes().isNotEmpty()
             }
             onNodeWithTag("tab.spots").assertIsSelected()
+        }
+
+    @Test
+    fun `on a phone the small map on a spot's card opens the spot`() =
+        runSkikoComposeUiTest(size = Size(PHONE_WIDTH, PHONE_HEIGHT)) {
+            showApp()
+            waitForTag("today.header")
+            onNodeWithTag("tab.spots").performClick()
+            val card = "myspots.map.${NORDSTRAND.value}"
+            waitForTag(card)
+            onNodeWithTag(card).performClick()
+
+            waitForTag("spot.map")
+            onNode(isHeading() and hasText("Nordstrand Bay")).assertIsDisplayed()
         }
 
     @Test

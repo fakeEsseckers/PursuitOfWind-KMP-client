@@ -194,6 +194,25 @@ class RouteNavigationTest {
             assertEquals(listOf(FORECAST_SOURCE, FORECAST_SOURCE, FORECAST_SOURCE), launcher.opened)
         }
 
+    @Test
+    fun `the credit under the small maps opens the licence of their data and a message says so when nothing can`() =
+        runComposeUiTest {
+            showApp()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("tab.spots")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("tab.spots").performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("myspots.share.spt_0001")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("myspots.list").performScrollToNode(hasTestTag("myspots.mapSource"))
+
+            onNodeWithTag("myspots.mapSource").performSemanticsAction(SemanticsActions.OnClick)
+            waitUntil(timeoutMillis = TIMEOUT_MS) { launcher.opened.isNotEmpty() }
+            onNodeWithText("No app could open the link").assertDoesNotExist()
+
+            launcher.result = false
+            onNodeWithTag("myspots.mapSource").performSemanticsAction(SemanticsActions.OnClick)
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasText("No app could open the link")).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(List(2) { "https://www.openstreetmap.org/copyright" }, launcher.opened)
+        }
+
     /** The app on the test graph, at Today. */
     private fun ComposeUiTest.showApp() {
         setContent {

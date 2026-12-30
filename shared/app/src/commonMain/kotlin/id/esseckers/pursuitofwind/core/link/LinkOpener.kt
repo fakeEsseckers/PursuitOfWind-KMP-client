@@ -40,6 +40,19 @@ internal fun rememberForecastSourceOpener(
     return remember(open) { { open(FORECAST_SOURCE_LINK) } }
 }
 
+/** What the credit under the small maps does: opens the licence of their data ([MAP_SOURCE_LINK]), or says that it could not. */
+@Composable
+internal fun rememberMapSourceOpener(
+    snackbarHostState: SnackbarHostState,
+    launcher: LinkLauncher = koinInject(),
+): () -> Unit {
+    val open = rememberLinkOpener(snackbarHostState, stringResource(Res.string.link_failed), launcher)
+    return remember(open) { { open(MAP_SOURCE_LINK) } }
+}
+
+/** Where OpenStreetMap says who made the map data and under which licence (ODbL); its guidelines ask for this link. */
+internal const val MAP_SOURCE_LINK = "https://www.openstreetmap.org/copyright"
+
 /**
  * The site of the forecast's source. Its licence (CC BY 4.0) asks for a link to it next to the data, so the app names
  * the source where it shows a forecast. The server reads the forecast there; when the server's source changes, so does this.

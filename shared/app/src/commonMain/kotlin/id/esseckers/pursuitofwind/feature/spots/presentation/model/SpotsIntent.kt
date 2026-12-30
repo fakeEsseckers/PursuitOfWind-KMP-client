@@ -6,6 +6,9 @@ import id.esseckers.pursuitofwind.feature.spots.domain.entity.RemovedSpot
 
 /** What the rider can ask of the Spots tab. */
 internal sealed interface SpotsIntent {
+    /** Takes the rider away from the tab and changes nothing on it: another screen opens, or a site. */
+    sealed interface Leave : SpotsIntent
+
     /** Pull to refresh, or retry after an error. */
     data object Refresh : SpotsIntent
 
@@ -57,13 +60,16 @@ internal sealed interface SpotsIntent {
     /** Show the hourly forecast of [spotId]. */
     data class OpenSpot(
         val spotId: SpotId,
-    ) : SpotsIntent
+    ) : Leave
 
     /** Add a spot on the map. */
-    data object AddSpot : SpotsIntent
+    data object AddSpot : Leave
+
+    /** Show where the small maps come from. */
+    data object OpenMapSource : Leave
 
     /** Change [spotId]: its name, the drive, its place or its water. */
     data class Change(
         val spotId: SpotId,
-    ) : SpotsIntent
+    ) : Leave
 }
