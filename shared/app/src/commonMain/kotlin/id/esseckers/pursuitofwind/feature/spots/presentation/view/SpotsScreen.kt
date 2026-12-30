@@ -80,7 +80,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The Spots tab: the spots Today gives an answer for, all of the rider's spots beside them, and "Add a spot". Stateless;
  * `SpotsRoute` connects it to its ViewModel and shows [snackbarHostState]'s messages (removed, with undo; a change that
- * could not be saved). [map] draws the small map of each card. The list is fetched as the tab opens and on a pull;
+ * could not be saved). [map] draws the small map of each card. The list is fetched when it never was on this phone and on a pull;
  * screen readers get a "Refresh" action on the title for the pull.
  */
 @Composable

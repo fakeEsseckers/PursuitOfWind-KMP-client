@@ -94,7 +94,7 @@ The Spots tab lists the rider's own spots by name; nobody else sees them, and th
 - **The drive** changes on the card and is saved at once. Quick taps go out as a request or two, and a save that fails puts the old value back and says why.
 - **Delete and undo:** "Delete the spot" asks first and hides the spot at once, with "Undo" in the snackbar. A deleted spot is gone from the server, so "Undo" adds a new one with the same name, place, water and drive; session windows announced for the old one are not announced again. A removal that fails brings the spot back and says why, and either one finishes even if the rider leaves the tab meanwhile.
 - **The small maps show nothing but the place.** The larger maps name the sources: the one on the spot's screen, which a tap opens, the full map, and the one that shows a place given as text.
-- **Refresh:** the tab refreshes when it opens and on pull-to-refresh; there is no button for it. `SpotRepository` runs refreshes and writes of the spots one at a time, from any screen, so a refresh never brings back the list from before a change.
+- **Refresh:** the tab shows the spots kept on the phone from its first frame and asks the server only on pull-to-refresh, or when they were never fetched: only the rider changes them, and Today fetches them with the forecasts. The indicator shows only for a pull. `SpotRepository` runs refreshes and writes of the spots one at a time, from any screen, so a refresh never brings back the list from before a change.
 
 ### Adding a spot
 

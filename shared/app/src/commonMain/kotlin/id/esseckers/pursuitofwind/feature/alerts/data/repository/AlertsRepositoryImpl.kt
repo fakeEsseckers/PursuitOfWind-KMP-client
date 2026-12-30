@@ -1,6 +1,6 @@
 package id.esseckers.pursuitofwind.feature.alerts.data.repository
 
-import co.touchlab.kermit.Logger
+import id.esseckers.pursuitofwind.core.readAgainAfterFailure
 import id.esseckers.pursuitofwind.data.model.NotifiedWindow
 import id.esseckers.pursuitofwind.data.model.Outcome
 import id.esseckers.pursuitofwind.data.model.Profile
@@ -18,13 +18,9 @@ import id.esseckers.pursuitofwind.feature.alerts.domain.repository.AlertsReposit
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.retryWhen
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * [AlertsRepository] over the app's shared repositories. The profile and the spots come from the cache: only
@@ -38,11 +34,8 @@ internal class AlertsRepositoryImpl(
 ) : AlertsRepository {
     override val choice: Flow<Boolean> =
         alerts.enabled
-            .retryWhen { failure, attempt ->
-                Logger.withTag("Alerts").e(failure) { "Reading the alerts choice failed" }
-                delay(retryDelay(attempt))
-                true
-            }.distinctUntilChanged()
+            .readAgainAfterFailure("Alerts")
+            .distinctUntilChanged()
 
     override suspend fun enabled(): Boolean = outcomeOf { alerts.enabled.first() }.valueOrNull() ?: false
 
@@ -90,11 +83,4 @@ internal class AlertsRepositoryImpl(
     }
 
     private suspend fun hoursOf(spot: Spot) = forecasts.forecast(spot.id).first().value
-
-    private companion object {
-        const val MAX_DOUBLINGS = 6L
-
-        /** One second, doubling up to about a minute: a settings file that fails now may read a moment later. */
-        fun retryDelay(attempt: Long): Duration = (1 shl attempt.coerceAtMost(MAX_DOUBLINGS).toInt()).seconds
-    }
 }
