@@ -14,6 +14,8 @@
     <string name="disclaimer">Pursuit Of Wind helps you decide. It does not replace judging the conditions on the spot and is not safety advice.</string>
     <string name="forecast_source">Weather data by Open-Meteo.com</string>
     <string name="forecast_source_open">open the website</string>
+    <string name="map_source">Maps: OpenFreeMap © OpenMapTiles.org, data from OpenStreetMap</string>
+    <string name="map_source_open">open the licence of the map data</string>
     <string name="link_failed">No app could open the link</string>
     <string name="action_refresh">Refresh</string>
     <string name="action_retry">Retry</string>
@@ -193,9 +195,8 @@
     <string name="level_advanced">Advanced</string>
     <string name="profile_kites">Your kites</string>
     <string name="profile_rental_switch">I rent kites</string>
-    <string name="profile_rental_hint">Counts every common size, from %1$s to %2$s m², as available</string>
+    <string name="profile_rental_hint">The common sizes from %1$s to %2$s m² all count as available, and each window comes with the one to take. Your own kites are kept and come back when you turn this off.</string>
     <string name="profile_kites_hint">Tap the sizes you own, up to %1$d. Every window comes with the one to take.</string>
-    <string name="profile_kites_hint_rental">These count again when “I rent kites” is off.</string>
     <string name="kite_size">%1$s m²</string>
     <string name="profile_unit">Show wind in</string>
     <string name="unit_name_knots">Knots</string>
@@ -277,8 +278,7 @@
     <string name="my_spots_delete_title">Delete %1$s?</string>
     <string name="my_spots_delete_body">The spot and its forecast go from your list.</string>
     <string name="my_spots_forecast">Hourly forecast</string>
-    <string name="action_change">Change</string>
-    <string name="my_spots_change">Change %1$s</string>
+    <string name="my_spots_change">Change the spot</string>
     <string name="my_spots_removed">%1$s deleted</string>
     <string name="action_undo">Undo</string>
     <string name="action_add_spot">Add a spot</string>

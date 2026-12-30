@@ -115,12 +115,11 @@ class SpotsScreenTest {
                 .performClick()
             onNodeWithTag("myspots.route.salt-lagoon").assert(hasContentDescription("Show the route to Salt Lagoon in maps")).performClick()
             onNodeWithTag("myspots.share.salt-lagoon").assert(hasContentDescription("Share Salt Lagoon")).performClick()
-            onNodeWithTag("myspots.change.salt-lagoon")
-                .assert(hasText("Change"))
-                .assert(hasContentDescription("Change Salt Lagoon"))
-                .performClick()
             onNodeWithContentDescription("Longer drive to Salt Lagoon").performClick()
             onNodeWithTag("myspots.menu.salt-lagoon").assert(hasContentDescription("More for Salt Lagoon")).performClick()
+            onNodeWithTag("myspots.change.salt-lagoon").assert(hasText("Change the spot")).performClick()
+            onNodeWithTag("myspots.change.salt-lagoon").assertDoesNotExist()
+            onNodeWithTag("myspots.menu.salt-lagoon").performClick()
             onNodeWithTag("myspots.remove.salt-lagoon").assert(hasText("Delete the spot")).performClick()
             onNodeWithTag("myspots.remove.salt-lagoon").assertDoesNotExist()
             onNodeWithTag("myspots.add").performClick()
@@ -130,8 +129,8 @@ class SpotsScreenTest {
                     SpotsIntent.OpenSpot(saltLagoon),
                     SpotsIntent.Route(saltLagoon),
                     SpotsIntent.Share(saltLagoon),
-                    SpotsIntent.Change(saltLagoon),
                     SpotsIntent.ChangeDrive(saltLagoon, Step.UP),
+                    SpotsIntent.Change(saltLagoon),
                     SpotsIntent.AskToRemove(saltLagoon),
                     SpotsIntent.AddSpot,
                 ),
@@ -205,17 +204,32 @@ class SpotsScreenTest {
         }
 
     @Test
-    fun `the small map shows the place and a tap on it changes the spot`() =
+    fun `the small map shows the place without credits and a tap on it opens the spot`() =
         runComposeUiTest {
             show(SpotsPreviewData.removal.copy(removal = null))
 
             scrollTo("myspots.card.salt-lagoon")
-            onNodeWithTag("myspots.map.salt-lagoon").performClick()
+            onNodeWithTag("myspots.map.salt-lagoon").assert(clickLabel("Open the forecast for Salt Lagoon")).performClick()
 
-            assertEquals(listOf<SpotsIntent>(SpotsIntent.Change(saltLagoon)), intents)
+            assertEquals(listOf<SpotsIntent>(SpotsIntent.OpenSpot(saltLagoon)), intents)
             val shown = assertNotNull(map.preview)
-            assertTrue(shown.preview && !shown.dark)
+            assertTrue(shown.preview && !shown.dark && !shown.credits)
             assertEquals(MapCameraUi.SPOT_ZOOM, shown.start.zoom)
+        }
+
+    @Test
+    fun `one line under the list names the sources of the small maps and a tap on it opens their licence`() =
+        runComposeUiTest {
+            show(SpotsPreviewData.ready)
+
+            scrollTo("myspots.mapSource")
+            onNodeWithTag("myspots.mapSource")
+                .assertIsDisplayed()
+                .assert(hasText("Maps: OpenFreeMap © OpenMapTiles.org, data from OpenStreetMap"))
+                .assert(clickLabel("open the licence of the map data"))
+                .performClick()
+
+            assertEquals(listOf<SpotsIntent>(SpotsIntent.OpenMapSource), intents)
         }
 
     @Test
@@ -277,7 +291,7 @@ class SpotsScreenTest {
             onNodeWithTag("myspots.saving.nordstrand-bay").assert(hasContentDescription("Restoring…"))
             // The map is only a picture until then.
             onNodeWithTag("myspots.map.nordstrand-bay").assertHasNoClickAction()
-            val offered = listOf("open", "route", "share", "change", "menu", "forecast", "drive")
+            val offered = listOf("open", "route", "share", "menu", "forecast", "drive")
             for (link in offered) {
                 onNodeWithTag("myspots.$link.nordstrand-bay").assertDoesNotExist()
             }
@@ -346,6 +360,8 @@ class SpotsScreenTest {
             onNodeWithTag("myspots.forecast.nordstrand-bay").assert(hasText("В прогнозе"))
             onNodeWithContentDescription("Ещё: Nordstrand Bay").assertExists()
             onNodeWithTag("myspots.add").assert(hasText("Добавить спот"))
+            scrollTo("myspots.mapSource")
+            onNodeWithTag("myspots.mapSource").assert(hasText("Карты: OpenFreeMap © OpenMapTiles.org, данные OpenStreetMap"))
         }
 
     @Test
@@ -356,14 +372,15 @@ class SpotsScreenTest {
             val checked = mutableSetOf<String>()
             val cutOff = mutableSetOf<String>()
             // The list only lays out what is on screen, so bring each card in before measuring its text.
-            listOf("lake-weiss", "nordstrand-bay", "salt-lagoon").forEach { id ->
-                scrollTo("myspots.card.$id")
+            listOf("card.lake-weiss", "card.nordstrand-bay", "card.salt-lagoon", "mapSource").forEach { item ->
+                scrollTo("myspots.$item")
                 val fit = checkTexts()
                 checked += fit.checked
                 cutOff += fit.cutOff
             }
 
             assertTrue("Salt Lagoon" in checked, "The last card was never measured: $checked")
+            assertTrue(checked.any { it.startsWith("Maps: ") }, "The credit was never measured: $checked")
             assertEquals(emptySet(), cutOff)
         }
 }

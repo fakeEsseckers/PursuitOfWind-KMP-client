@@ -246,6 +246,7 @@ class SpotDetailScreenTest {
             preview.performClick()
             assertEquals(1, mapOpened)
             val shown = checkNotNull(runOnIdle { map.preview })
+            assertTrue(shown.credits, "This screen names no source of the map itself")
             assertTrue(shown.preview)
             assertEquals(data.spot().location, shown.pin)
             assertEquals(data.spot().water, shown.water)

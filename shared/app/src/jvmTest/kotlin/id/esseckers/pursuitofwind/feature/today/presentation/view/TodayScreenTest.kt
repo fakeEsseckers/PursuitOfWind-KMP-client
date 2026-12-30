@@ -32,6 +32,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
@@ -315,17 +316,20 @@ class TodayScreenTest {
         }
 
     @Test
-    fun `a NO-GO card with several spots opens each spot from its chip and with one spot as a whole`() =
+    fun `a NO-GO card opens each spot from its chip and with one spot as a whole too`() =
         runComposeUiTest {
             show(TodayPreviewData.ready)
 
             onNodeWithTag("today.day.2026-10-22").assert(hasClickAction().not())
             onNodeWithTag("today.spot.2026-10-22.nordstrand-bay").performClick()
-            onNodeWithTag("today.day.2026-10-23").performClick()
+            // One spot is named as well, and its chip and the card lead to the same place.
+            onNodeWithTag("today.spot.2026-10-23.nordstrand-bay").assert(hasText("Nordstrand Bay")).performClick()
+            onNodeWithTag("today.day.2026-10-23").performSemanticsAction(SemanticsActions.OnClick)
 
             assertEquals(
                 listOf<TodayIntent>(
                     TodayIntent.OpenSpot(SpotId("nordstrand-bay"), LocalDate(2026, 10, 22)),
+                    TodayIntent.OpenSpot(SpotId("nordstrand-bay"), LocalDate(2026, 10, 23)),
                     TodayIntent.OpenSpot(SpotId("nordstrand-bay"), LocalDate(2026, 10, 23)),
                 ),
                 intents,

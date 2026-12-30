@@ -74,7 +74,7 @@ A new rider starts at a welcome screen that says what the app answers, then sets
 - **About you:** weight, level, and the kites they own (chips, up to ten). Units, language, notifications and "More settings" have defaults that suit most riders and are in the Profile tab, which one line says. "More settings" holds the riding hours (9:00 to 21:00 unless the rider changes them), the shortest session worth the drive, the longest drive and a personal wind range. Fields are checked against the limits in the API contract, and errors appear under their fields once the rider tries to continue.
 - **Your first spot:** three steps on the map ([Adding a spot](#adding-a-spot)), and then Today with the first answer. There is no way on without a spot: a rider who has a profile and no spot starts the app on this map. A rider whose account turns out to have spots, on a new installation, goes on to Today without adding another; a list that was never fetched says nothing about the spots, so such a start opens Today, which fetches it.
 
-A rider without their own kites, at a resort for example, turns on "I rent kites" under "Your kites". While it is on, the app counts the common sizes from 5 to 17 m² (twelve of them) as available and recommends the one to take; the rider's own kites stay on the chips, which cannot be pressed until it is turned off. It applies at once, is kept on the phone only and is never sent to the server, which always has the rider's own kites ([ADR 0021](docs/adr/0021-rental-kites-are-a-device-setting.md)).
+A rider without their own kites, at a resort for example, turns on "I rent kites" under "Your kites". While it is on, the app counts the common sizes from 5 to 17 m² (twelve of them) as available and recommends the one to take; one line takes the place of the size chips, and the rider's own kites are kept and come back with the chips when it is turned off. It applies at once, is kept on the phone only and is never sent to the server, which always has the rider's own kites ([ADR 0021](docs/adr/0021-rental-kites-are-a-device-setting.md)).
 
 The app speaks English and Russian. It follows the phone, and the profile has a language choice (each language by its own name) that applies at once and stays on the device. Strings come from Compose Multiplatform resources, which read the platform's locale, so a new language composes the screens again; the back stack and every screen's ViewModel live above that, and the rider stays where they were, with what they typed.
 
@@ -88,11 +88,12 @@ Text fields keep their own text and cursor while the form lives in the ViewModel
 
 ## Spots
 
-The Spots tab lists the rider's own spots by name; nobody else sees them, and there is no catalog to pick from ([ADR 0022](docs/adr/0022-own-spots-only.md)). "In forecast" has the spots Today and the notifications count, "All spots" has every one. Each card has a small map with the spot's pin, the switch into the forecast and out of it, "Change" (its name, drive, place and water), the route in a maps app, "Share", a menu with "Delete the spot", the drive from home in steps and the hourly forecast; "Add a spot" floats over the list.
+The Spots tab lists the rider's own spots by name; nobody else sees them, and there is no catalog to pick from ([ADR 0022](docs/adr/0022-own-spots-only.md)). "In forecast" has the spots Today and the notifications count, "All spots" has every one. Each card has a small map with the spot's pin, which opens the spot, the switch into the forecast and out of it, the route in a maps app, "Share", a menu with "Change the spot" (its name, drive, place and water) and "Delete the spot", the drive from home in steps and the hourly forecast; "Add a spot" floats over the list.
 
 - **In the forecast or not:** a new spot is in the forecast. The choice is kept on the phone and needs no connection; after a new installation every spot is in the forecast again ([ADR 0024](docs/adr/0024-which-spots-are-in-the-forecast.md)).
 - **The drive** changes on the card and is saved at once. Quick taps go out as a request or two, and a save that fails puts the old value back and says why.
 - **Delete and undo:** "Delete the spot" asks first and hides the spot at once, with "Undo" in the snackbar. A deleted spot is gone from the server, so "Undo" adds a new one with the same name, place, water and drive; session windows announced for the old one are not announced again. A removal that fails brings the spot back and says why, and either one finishes even if the rider leaves the tab meanwhile.
+- **The small maps show nothing but the place.** Their sources are named once, in a quiet line under the list that opens the licence of the data: OpenStreetMap asks for the credit, and on a map this small it would cover the map.
 - **Refresh:** the tab refreshes when it opens and on pull-to-refresh; there is no button for it. `SpotRepository` runs refreshes and writes of the spots one at a time, from any screen, so a refresh never brings back the list from before a change.
 
 ### Adding a spot
@@ -103,7 +104,7 @@ One question at a time ([ADR 0023](docs/adr/0023-a-spot-in-three-steps-and-shari
 2. **Water.** A tap on the water next to the pin turns the arrow; the app works out from it which winds are safe there.
 3. **Name and drive.** The drive from home goes in 15-minute steps, from one hour to start with, never more than the longest drive in the profile.
 
-"Change" opens the same form at its third step, with a button to the place and the water.
+"Change the spot" in the card's menu, or "Change" on the map of the spot's screen, opens the same form at its third step, with a button to the place and the water.
 
 ### Sharing
 
@@ -125,7 +126,7 @@ The first screen answers "go?" for today and the next two days, across the rider
 - **GO** names the spot, the window in the spot's local time, the wind range in the rider's unit, the kite, when to leave (or "leave now"), and how much the weather models agree. The other spots with a window that day follow as chips with the spot's name only, each opening that spot, and "Route" and "Share" are the last thing on the card.
 - **Route:** opens Google Maps with the way to the spot (the Maps app when it is installed, otherwise the browser; the same link on iOS). Only the spot's coordinates go into the link: the app does not read or send the rider's position for it, and it passes no travel mode, so Maps chooses. When nothing can open the link, a short message says so on Android; iOS gives the app no answer, so there is none there ([ADR 0020](docs/adr/0020-route-to-a-spot-with-a-web-link.md)).
 - **Share:** sends the session to a friend as a message ([Sharing](#sharing)).
-- **NO-GO** gives the main reason in plain words and the next good day; with several spots, each is a chip with its name that opens that spot's forecast.
+- **NO-GO** names its spots, each a chip that opens that spot's forecast, with the main reason in plain words and the next good day.
 - Every state is designed: placeholders while the first answer loads, a prompt when the profile or a spot is missing, an error with retry when there is nothing cached, and cached answers with a notice when the device is offline or the forecast is getting old.
 - The screen refreshes when it opens, when it comes back after half an hour or after a failed refresh, as soon as a new spot is added, and on pull-to-refresh. Decisions are recomputed every minute, so "leave by" stays true while the screen is open; once the time to leave has passed, the card shows only the riding time that is left.
 - **The forecast's source is named where a forecast is shown.** Under the disclaimer, on Today and on a spot's screen, one quiet underlined line reads "Weather data by Open-Meteo.com" and opens that site: the licence of the data (CC BY 4.0) asks for a link next to them. When nothing can open the link, a short message says so.

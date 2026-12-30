@@ -1,6 +1,6 @@
 # 0023. A spot in three steps, its place as text, and sharing as a message
 
-- Status: Accepted, except "The Spots tab shows, it does not edit", superseded by [0024](0024-which-spots-are-in-the-forecast.md); replaces how a spot is placed in [0013](0013-riders-add-spots-on-a-map.md) and what the profile shows while rental kites are on in [0021](0021-rental-kites-are-a-device-setting.md)
+- Status: Accepted, except "The Spots tab shows, it does not edit", superseded by [0024](0024-which-spots-are-in-the-forecast.md), and the kite chips while "I rent kites" is on, back to [0021](0021-rental-kites-are-a-device-setting.md); replaces how a spot is placed in [0013](0013-riders-add-spots-on-a-map.md)
 - Date: 2026-12-29
 
 ## Context
@@ -28,7 +28,7 @@ Back goes one step back and keeps what was said, the system's back included; fro
 
 A friend with the app pastes the whole message into "By coordinates" and has the place; one without it opens the link. The two are held together by a test: every message the app writes has to be read back to the same place.
 
-**Onboarding asks for the weight, the level and the kites.** Units, language, notifications and "More settings" have working defaults and are in the Profile tab; one line says so. While "I rent kites" is on, the chips of the rider's own kites stay in sight and cannot be pressed: before, they went away and a paragraph had to say that they come back.
+**Onboarding asks for the weight, the level and the kites.** Units, language, notifications and "More settings" have working defaults and are in the Profile tab; one line says so. While "I rent kites" is on, the chips of the rider's own kites stay in sight and cannot be pressed: before, they went away and a paragraph had to say that they come back. (Taken back on 2026-12-30: the owner tried it on a phone and wants the chips hidden, as in ADR 0021.)
 
 **The Spots tab shows, it does not edit.** A card has the name, the drive, the forecast, and "Share", "Change" and "Remove". The drive is changed where the rest of the spot is, on the map's form. That takes with it the tab's own queue of saves, edits laid over the cache and "Saving…".
 

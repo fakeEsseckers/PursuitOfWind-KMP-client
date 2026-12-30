@@ -48,9 +48,7 @@ internal class SpotsViewModel(
             is SpotsIntent.Undo -> undo(intent.removed)
             is SpotsIntent.Route -> about(intent.spotId) { SpotsEffect.OpenRoute(it.location) }
             is SpotsIntent.Share -> about(intent.spotId) { SpotsEffect.Share(it) }
-            is SpotsIntent.OpenSpot -> postEffect(SpotsEffect.OpenSpot(intent.spotId))
-            SpotsIntent.AddSpot -> postEffect(SpotsEffect.AddSpot)
-            is SpotsIntent.Change -> postEffect(SpotsEffect.Change(intent.spotId))
+            is SpotsIntent.Leave -> postEffect(intent.toEffect())
         }
     }
 
@@ -177,3 +175,12 @@ internal class SpotsViewModel(
         }
     }
 }
+
+/** Where the rider goes from the tab; the route takes them there. */
+private fun SpotsIntent.Leave.toEffect(): SpotsEffect =
+    when (this) {
+        is SpotsIntent.OpenSpot -> SpotsEffect.OpenSpot(spotId)
+        SpotsIntent.AddSpot -> SpotsEffect.AddSpot
+        is SpotsIntent.Change -> SpotsEffect.Change(spotId)
+        SpotsIntent.OpenMapSource -> SpotsEffect.OpenMapSource
+    }

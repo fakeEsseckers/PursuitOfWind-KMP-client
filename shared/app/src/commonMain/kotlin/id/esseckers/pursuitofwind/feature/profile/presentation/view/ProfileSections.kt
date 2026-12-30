@@ -42,7 +42,6 @@ import id.esseckers.pursuitofwind.core.resources.decimal_separator
 import id.esseckers.pursuitofwind.core.resources.kite_size
 import id.esseckers.pursuitofwind.core.resources.profile_kites
 import id.esseckers.pursuitofwind.core.resources.profile_kites_hint
-import id.esseckers.pursuitofwind.core.resources.profile_kites_hint_rental
 import id.esseckers.pursuitofwind.core.resources.profile_language
 import id.esseckers.pursuitofwind.core.resources.profile_level
 import id.esseckers.pursuitofwind.core.resources.profile_level_hint
@@ -134,10 +133,7 @@ internal fun LevelChoice(
     }
 }
 
-/**
- * The kites the rider owns, and the switch for a rider who rents. While it is on the chips stay, with the rider's own
- * kites on them, but cannot be pressed: every common size counts until it is off again.
- */
+/** The switch for a rider who rents, and the kites the rider owns, which give way to one line while it is on. */
 @Composable
 internal fun KiteChoices(
     kites: List<KiteChoice>,
@@ -146,37 +142,40 @@ internal fun KiteChoices(
     onSetRentalKites: (Boolean) -> Unit,
 ) {
     val separator = stringResource(Res.string.decimal_separator).first()
-    ChoiceGroup(
-        title = stringResource(Res.string.profile_kites),
-        hint =
-            if (rentalKites) {
-                stringResource(Res.string.profile_kites_hint_rental)
-            } else {
-                stringResource(Res.string.profile_kites_hint, ProfileLimits.MAX_KITES)
-            },
-    ) {
-        kites.forEach { kite ->
-            ChoiceChip(
-                label = stringResource(Res.string.kite_size, formatKiteSize(kite.sizeM2, separator)),
-                selected = kite.owned,
-                enabled = kite.enabled && !rentalKites,
-                onClick = { onEdit(ProfileEdit.Kite(kite.sizeM2, owned = !kite.owned)) },
-                modifier = Modifier.testTag("profile.kite.${formatKiteSize(kite.sizeM2)}"),
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        SectionTitle(text = stringResource(Res.string.profile_kites))
+        SwitchRow(
+            label = stringResource(Res.string.profile_rental_switch),
+            checked = rentalKites,
+            onChange = onSetRentalKites,
+            modifier = Modifier.testTag("profile.rental"),
+        )
+        if (rentalKites) {
+            // The rider's own kites stay in the draft, out of sight, and come back with the chips.
+            Hint(
+                text =
+                    stringResource(
+                        Res.string.profile_rental_hint,
+                        formatKiteSize(ProfileLimits.KITE_SIZES_M2.min(), separator),
+                        formatKiteSize(ProfileLimits.KITE_SIZES_M2.max(), separator),
+                    ),
+                modifier = Modifier.testTag("profile.rental.hint"),
             )
+        } else {
+            Hint(text = stringResource(Res.string.profile_kites_hint, ProfileLimits.MAX_KITES))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                kites.forEach { kite ->
+                    ChoiceChip(
+                        label = stringResource(Res.string.kite_size, formatKiteSize(kite.sizeM2, separator)),
+                        selected = kite.owned,
+                        enabled = kite.enabled,
+                        onClick = { onEdit(ProfileEdit.Kite(kite.sizeM2, owned = !kite.owned)) },
+                        modifier = Modifier.testTag("profile.kite.${formatKiteSize(kite.sizeM2)}"),
+                    )
+                }
+            }
         }
     }
-    SwitchRow(
-        label = stringResource(Res.string.profile_rental_switch),
-        checked = rentalKites,
-        onChange = onSetRentalKites,
-        modifier = Modifier.testTag("profile.rental"),
-        hint =
-            stringResource(
-                Res.string.profile_rental_hint,
-                formatKiteSize(ProfileLimits.KITE_SIZES_M2.min(), separator),
-                formatKiteSize(ProfileLimits.KITE_SIZES_M2.max(), separator),
-            ),
-    )
 }
 
 @Composable
@@ -352,7 +351,7 @@ private fun WindLimitFields(
     }
 }
 
-/** A titled group of chips that wraps onto more lines, so long labels and large fonts fit, with [hint] under them. */
+/** A titled group of chips that wraps onto more lines, so long labels and large fonts fit. */
 @Composable
 private fun ChoiceGroup(
     title: String,
@@ -362,11 +361,11 @@ private fun ChoiceGroup(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         SectionTitle(text = title)
+        hint?.let { Hint(text = it) }
         FlowRow(
             modifier = if (singleChoice) Modifier.selectableGroup() else Modifier,
             horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         ) { chips() }
-        hint?.let { Hint(text = it) }
     }
 }
 

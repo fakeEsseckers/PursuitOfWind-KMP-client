@@ -228,7 +228,7 @@ internal fun RefreshActionButton(
 /**
  * The decision-support disclaimer. It stays visible on Welcome, on Today and on a spot's forecast. Where a forecast is
  * shown, the caller gives [onOpenSource] and the disclaimer ends with the credit to the forecast's source
- * ([ForecastCredit]); Welcome shows no forecast and gives none.
+ * ([SourceCredit]); Welcome shows no forecast and gives none.
  */
 @Composable
 internal fun Disclaimer(
@@ -251,27 +251,38 @@ internal fun Disclaimer(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            onOpenSource?.let { ForecastCredit(onOpen = it) }
+            onOpenSource?.let {
+                SourceCredit(
+                    text = stringResource(Res.string.forecast_source),
+                    openLabel = stringResource(Res.string.forecast_source_open),
+                    onOpen = it,
+                    modifier = Modifier.testTag("forecast.source"),
+                )
+            }
         }
     }
 }
 
 /**
- * Whose forecast the app shows, as the licence of the source asks next to its data: one quiet underlined line that opens
- * the source's site with [onOpen]. As tall as a touch target, although the line itself is small.
+ * Whose data the app shows, a forecast or a map, as the licence of the source asks next to them: one quiet underlined
+ * line that opens the source's site with [onOpen]. As tall as a touch target, although the line itself is small.
  */
 @Composable
-private fun ForecastCredit(onOpen: () -> Unit) {
+internal fun SourceCredit(
+    text: String,
+    openLabel: String,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Text(
-        text = stringResource(Res.string.forecast_source),
+        text = text,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textDecoration = TextDecoration.Underline,
         modifier =
-            Modifier
-                .clickable(onClickLabel = stringResource(Res.string.forecast_source_open), role = Role.Button, onClick = onOpen)
-                .minimumInteractiveComponentSize()
-                .testTag("forecast.source"),
+            modifier
+                .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
+                .minimumInteractiveComponentSize(),
     )
 }
 

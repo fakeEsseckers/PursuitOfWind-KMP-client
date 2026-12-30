@@ -49,6 +49,7 @@ import id.esseckers.pursuitofwind.core.map.SpotMap
 import id.esseckers.pursuitofwind.core.resources.Res
 import id.esseckers.pursuitofwind.core.resources.action_route_description
 import id.esseckers.pursuitofwind.core.resources.action_share_description
+import id.esseckers.pursuitofwind.core.resources.my_spots_change
 import id.esseckers.pursuitofwind.core.resources.my_spots_delete
 import id.esseckers.pursuitofwind.core.resources.my_spots_forecast
 import id.esseckers.pursuitofwind.core.resources.my_spots_menu
@@ -141,7 +142,7 @@ private fun Name(
     }
 }
 
-/** The route and sharing in one tap; deleting, which is rare, behind the menu. */
+/** The route and sharing in one tap; changing the spot and deleting it, which are rare, behind the menu. */
 @Composable
 private fun Actions(
     spot: MySpotUi,
@@ -169,6 +170,14 @@ private fun Actions(
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.my_spots_change)) },
+                onClick = {
+                    open = false
+                    onIntent(SpotsIntent.Change(spot.id))
+                },
+                modifier = Modifier.testTag("myspots.change.${spot.id.value}"),
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.my_spots_delete)) },
                 onClick = {
@@ -266,7 +275,7 @@ private fun Restoring(spot: MySpotUi) {
     )
 }
 
-/** Up to this font size the name and its three buttons share a line, and so do the two chips on the map. */
+/** Up to this font size the name and its three buttons share a line, and the switch fits beside the pin on the map. */
 internal const val ONE_LINE_MAX_FONT_SCALE = 1.3f
 
 /** Room for the usual drives, so the buttons stay where they are as the value changes under the rider's finger. */

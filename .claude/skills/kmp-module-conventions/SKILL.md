@@ -72,7 +72,7 @@ id.esseckers.pursuitofwind/
     refresh/                # a screen's refresh status and the notice above its content
     designsystem/           # theme/, component/, icon/
     platform/               # platform UI services: ShareLauncher, LinkLauncher, notifications, location
-    link/                   # links the app hands to other apps: routeLink (Google Maps), the forecast source's site, and what opens them
+    link/                   # links the app hands to other apps: routeLink (Google Maps), the sites of the forecast's and the maps' sources, and what opens them
     map/                    # SpotMap and its MapLibre implementation
     ui/                     # formatting and labels shared by screens
     resources/              # generated Res (packageOfResClass)

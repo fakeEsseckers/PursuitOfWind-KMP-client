@@ -231,6 +231,7 @@ class SpotMapScreenTest {
             onNodeWithTag("spotmap.coordinates").assert(hasText("54.400, 8.600"))
             runOnIdle {
                 assertEquals(beach, map.preview?.pin)
+                assertEquals(true, map.preview?.credits)
                 assertEquals(MapCameraUi(beach, MapCameraUi.SPOT_ZOOM), map.preview?.start)
             }
             onNodeWithTag("spotmap.preview").performScrollTo().performClick()

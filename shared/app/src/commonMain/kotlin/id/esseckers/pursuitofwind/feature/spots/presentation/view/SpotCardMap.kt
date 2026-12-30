@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -39,20 +37,20 @@ import id.esseckers.pursuitofwind.core.map.MapPreview
 import id.esseckers.pursuitofwind.core.map.SpotMap
 import id.esseckers.pursuitofwind.core.map.SpotMapUi
 import id.esseckers.pursuitofwind.core.resources.Res
-import id.esseckers.pursuitofwind.core.resources.action_change
-import id.esseckers.pursuitofwind.core.resources.my_spots_change
 import id.esseckers.pursuitofwind.core.resources.my_spots_forecast_switch
 import id.esseckers.pursuitofwind.core.resources.my_spots_in_forecast
 import id.esseckers.pursuitofwind.core.resources.my_spots_map
 import id.esseckers.pursuitofwind.core.resources.my_spots_to_forecast
+import id.esseckers.pursuitofwind.core.resources.open_spot
 import id.esseckers.pursuitofwind.feature.spots.presentation.model.MySpotUi
 import id.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsIntent
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Where the spot is, at the top of its card: a small map with a pin in its middle. A tap on it, or on "Change", opens the
- * spot on the full map. The switch on the left takes the spot into the daily forecast or out of it. The map stands still,
- * in dark colors in the dark theme; without a connection a quiet strip with the pin takes its place.
+ * Where the spot is, at the top of its card: a small map with a pin in its middle. A tap on it opens the spot's forecast.
+ * The switch on it takes the spot into the daily forecast or out of it. The map stands still, in dark colors in the dark
+ * theme, and names its sources under the list and not on itself; without a connection a quiet strip with the pin takes
+ * its place.
  */
 @Composable
 internal fun SpotCardMap(
@@ -65,33 +63,30 @@ internal fun SpotCardMap(
     key(spot.location) {
         var baseMapFailed by remember { mutableStateOf(false) }
         val fontScale = LocalDensity.current.fontScale
-        val tall = fontScale > ONE_LINE_MAX_FONT_SCALE
-        val change = { onIntent(SpotsIntent.Change(spot.id)) }
         MapPreview(
             preview =
                 SpotMapUi(
                     start = MapCameraUi(spot.location, MapCameraUi.SPOT_ZOOM),
                     preview = true,
                     dark = MaterialTheme.colorScheme.background.luminance() < DARK_LUMINANCE,
+                    credits = false,
                 ),
             map = map,
             baseMapFailed = baseMapFailed,
-            height = if (tall) MAP_HEIGHT * fontScale else MAP_HEIGHT,
+            height = if (fontScale > ONE_LINE_MAX_FONT_SCALE) MAP_HEIGHT * fontScale else MAP_HEIGHT,
             description = stringResource(Res.string.my_spots_map, spot.name),
-            openLabel = stringResource(Res.string.my_spots_change, spot.name),
+            openLabel = stringResource(Res.string.open_spot, spot.name),
             tag = "myspots.map.${spot.id.value}",
             onBaseMap = { baseMapFailed = !it },
-            onOpen = change.takeUnless { spot.restoring },
+            onOpen = { onIntent(SpotsIntent.OpenSpot(spot.id)) }.takeUnless { spot.restoring },
             modifier = modifier,
             shape = RectangleShape,
             offline = null,
         ) {
             CenterPin(covered = PaddingValues())
             if (!spot.restoring) {
-                // At a large font the two do not fit side by side: one stands above the pin and one below it.
                 Box(modifier = Modifier.matchParentSize().padding(horizontal = Spacing.s)) {
                     ForecastSwitch(spot, onIntent, modifier = Modifier.align(Alignment.TopStart))
-                    ChangeChip(spot, change, modifier = Modifier.align(if (tall) Alignment.BottomEnd else Alignment.TopEnd))
                 }
             }
         }
@@ -124,33 +119,11 @@ private fun ForecastSwitch(
 }
 
 @Composable
-private fun ChangeChip(
-    spot: MySpotUi,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val description = stringResource(Res.string.my_spots_change, spot.name)
-    AssistChip(
-        onClick = onClick,
-        label = { Text(stringResource(Res.string.action_change)) },
-        leadingIcon = { ChipIcon(AppIcons.Edit) },
-        shape = CircleShape,
-        colors =
-            AssistChipDefaults.assistChipColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                leadingIconContentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-        border = null,
-        modifier = modifier.semantics { contentDescription = description }.testTag("myspots.change.${spot.id.value}"),
-    )
-}
-
-@Composable
 private fun ChipIcon(icon: ImageVector) {
     Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(Sizes.iconSmall))
 }
 
-/** Enough for the pin between the two chips; it grows with a large font, which puts them above and below the pin. */
+/** Enough for the pin beside the switch; it grows with a large font, whose wider switch then stands above the pin. */
 private val MAP_HEIGHT = 112.dp
 
 /** A background darker than this belongs to the dark theme. */
