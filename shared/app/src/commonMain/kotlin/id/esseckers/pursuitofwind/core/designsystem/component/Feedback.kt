@@ -226,9 +226,10 @@ internal fun RefreshActionButton(
 }
 
 /**
- * The decision-support disclaimer. It stays visible on Welcome, on Today and on a spot's forecast. Where a forecast is
- * shown, the caller gives [onOpenSource] and the disclaimer ends with the credit to the forecast's source
- * ([ForecastCredit]); Welcome shows no forecast and gives none.
+ * The decision-support disclaimer. It stays visible on Welcome, on Today and on a spot's forecast. The spot's screen,
+ * which shows the forecast itself, gives [onOpenSource], and the disclaimer ends with the credit to the forecast's source
+ * ([ForecastCredit]); Welcome shows no forecast, and Today what the app works out of it (the window, the kite, the
+ * range of the wind), so they give none.
  */
 @Composable
 internal fun Disclaimer(

@@ -559,6 +559,7 @@ class SpotDetailScreenTest {
                 "spot.route",
             ).assert(hasText("Маршрут")).assert(hasContentDescription("Показать маршрут до Nordstrand Bay на карте"))
             onNodeWithTag("spot.day").assert(hasText("Сегодня"))
+            onNodeWithTag("forecast.source").assert(hasText("Данные о погоде: Open-Meteo.com"))
         }
 
     @Test

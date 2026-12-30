@@ -22,9 +22,6 @@ internal sealed interface TodayEffect {
         val day: DayUi.Go,
     ) : TodayEffect
 
-    /** Open the site of the forecast's source. */
-    data object OpenForecastSource : TodayEffect
-
     /** Navigate to the profile. */
     data object OpenProfile : TodayEffect
 

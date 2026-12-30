@@ -169,29 +169,24 @@ class RouteNavigationTest {
         }
 
     @Test
-    fun `the credit under a forecast opens the site of its source, on Today and on a spot, and a message says so when nothing can`() =
+    fun `the credit under a spot's forecast opens the site of its source and a message says so when nothing can`() =
         runComposeUiTest {
             showApp()
             val saturday = "today.day.$SATURDAY"
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag(saturday)).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("today.days").performScrollToNode(hasTestTag(saturday))
+            onNodeWithTag(saturday).performSemanticsAction(SemanticsActions.OnClick)
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.ready")).fetchSemanticsNodes().isNotEmpty() }
 
-            onNodeWithTag("today.days").performScrollToNode(hasTestTag("forecast.source"))
-            onNodeWithTag("forecast.source").assertIsDisplayed().performClick()
+            onNodeWithTag("forecast.source").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
             waitUntil(timeoutMillis = TIMEOUT_MS) { launcher.opened.isNotEmpty() }
             assertEquals(listOf(FORECAST_SOURCE), launcher.opened)
             onNodeWithText("No app could open the link").assertDoesNotExist()
 
             launcher.result = false
-            onNodeWithTag("forecast.source").performClick()
+            onNodeWithTag("forecast.source").performSemanticsAction(SemanticsActions.OnClick)
             waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasText("No app could open the link")).fetchSemanticsNodes().isNotEmpty() }
             assertEquals(listOf(FORECAST_SOURCE, FORECAST_SOURCE), launcher.opened)
-
-            launcher.result = true
-            onNodeWithTag("today.days").performScrollToNode(hasTestTag(saturday))
-            onNodeWithTag(saturday).performSemanticsAction(SemanticsActions.OnClick)
-            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("spot.ready")).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("forecast.source").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
-            assertEquals(listOf(FORECAST_SOURCE, FORECAST_SOURCE, FORECAST_SOURCE), launcher.opened)
         }
 
     /** The app on the test graph, at Today. */
