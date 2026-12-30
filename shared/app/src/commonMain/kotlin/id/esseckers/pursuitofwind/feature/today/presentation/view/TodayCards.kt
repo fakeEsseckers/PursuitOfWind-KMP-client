@@ -194,7 +194,7 @@ private fun confidenceHint(confidence: Confidence): String? =
         Confidence.HIGH, Confidence.MEDIUM -> null
     }
 
-/** With one spot the whole card opens it; with several, each spot is a chip that opens that spot. */
+/** Names the spots it is about, a chip each that opens its spot; with one spot the whole card opens it too. */
 @Composable
 private fun NoGoCard(
     day: DayUi.NoGo,
@@ -213,14 +213,11 @@ private fun NoGoCard(
             text = stringResource(dayReasonLabel(day.reason, isToday = day.label == DayLabel.Today, rentalKites = day.rentalKites)),
             style = MaterialTheme.typography.titleMedium,
         )
-        // One spot is not a chip: the whole card opens it.
-        if (day.spots.size > 1) {
-            SpotChips(
-                spots = day.spots,
-                tag = { "today.spot.${day.date}.${it.value}" },
-                onOpenSpot = onOpenSpot,
-            )
-        }
+        SpotChips(
+            spots = day.spots,
+            tag = { "today.spot.${day.date}.${it.value}" },
+            onOpenSpot = onOpenSpot,
+        )
         Text(
             text =
                 day.nextGoDay?.let {
