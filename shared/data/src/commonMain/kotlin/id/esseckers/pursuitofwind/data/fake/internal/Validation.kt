@@ -3,6 +3,7 @@ package id.esseckers.pursuitofwind.data.fake.internal
 import id.esseckers.pursuitofwind.contract.ApiLimits
 import id.esseckers.pursuitofwind.contract.GeoPointDto
 import id.esseckers.pursuitofwind.contract.RiderProfileDto
+import id.esseckers.pursuitofwind.contract.WindReportDto
 import kotlinx.datetime.TimeZone
 
 /**
@@ -80,6 +81,13 @@ internal object Validation {
             "ridingToHour must be from ${limits.RIDING_TO_HOUR_MIN} to ${limits.RIDING_TO_HOUR_MAX}, was ${profile.ridingToHour}"
         }
         check422(profile.ridingFromHour < profile.ridingToHour) { "ridingFromHour must be below ridingToHour" }
+    }
+
+    fun windReport(report: WindReportDto) {
+        check422(report.windowStart < report.windowEnd) { "windowStart must be before windowEnd" }
+        check422(report.windMinMps >= 0.0 && report.windMinMps <= report.windMaxMps) {
+            "windMinMps must not be negative or above windMaxMps"
+        }
     }
 
     private fun requireText(

@@ -52,6 +52,8 @@ class OpenApiContractTest {
             "ModelWind" to ModelWindDto.serializer(),
             "ForecastHour" to ForecastHourDto.serializer(),
             "SpotForecast" to SpotForecastDto.serializer(),
+            "WindAnswer" to WindAnswerDto.serializer(),
+            "WindReport" to WindReportDto.serializer(),
         )
 
     @Test

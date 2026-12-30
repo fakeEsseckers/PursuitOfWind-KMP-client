@@ -8,6 +8,7 @@ import id.esseckers.pursuitofwind.contract.SpotDto
 import id.esseckers.pursuitofwind.contract.SpotForecastDto
 import id.esseckers.pursuitofwind.contract.SpotListDto
 import id.esseckers.pursuitofwind.contract.SpotUpdateDto
+import id.esseckers.pursuitofwind.contract.WindReportDto
 import id.esseckers.pursuitofwind.data.fake.ForecastProfile
 import id.esseckers.pursuitofwind.data.fake.Seed
 import id.esseckers.pursuitofwind.data.internal.startOfHour
@@ -79,6 +80,15 @@ internal class SpotRoutes(
         state.forecastRuns[spot.spot.id] = run
         val forecast = SpotForecastDto(spot.spot.id, call.now, ForecastGenerator.hours(spot, from, count, seed.randomSeed, run))
         return json(SpotForecastDto.serializer(), forecast)
+    }
+
+    /** Kept with the spot, and gone with it. */
+    fun reportWind(call: FakeCall): FakeResponse {
+        val spot = ownSpot(call)
+        val report = call.decode(WindReportDto.serializer())
+        Validation.windReport(report)
+        state.spots[spot.spot.id] = spot.with(report)
+        return noContent()
     }
 
     private fun ownSpot(call: FakeCall): RiderSpot {

@@ -11,9 +11,12 @@ import id.esseckers.pursuitofwind.contract.RiderProfileDto
 import id.esseckers.pursuitofwind.contract.SkillLevelDto
 import id.esseckers.pursuitofwind.contract.SpotDto
 import id.esseckers.pursuitofwind.contract.SpotUpdateDto
+import id.esseckers.pursuitofwind.contract.WindAnswerDto
+import id.esseckers.pursuitofwind.contract.WindReportDto
 import id.esseckers.pursuitofwind.contract.WindUnitDto
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 
 val ALEX_PROFILE =
     RiderProfileDto(
@@ -42,6 +45,16 @@ val MOVED =
         location = GeoPointDto(54.6015, 8.3548),
         waterBearingDeg = 225.0,
         driveMinutes = 75,
+    )
+
+/** What a rider says after a session the app recommended. */
+val WIND_REPORT =
+    WindReportDto(
+        windowStart = Instant.parse("2026-07-18T11:00:00Z"),
+        windowEnd = Instant.parse("2026-07-18T16:00:00Z"),
+        windMinMps = 8.2,
+        windMaxMps = 10.8,
+        answer = WindAnswerDto.WEAKER,
     )
 
 /**
@@ -96,6 +109,13 @@ private class Tour(
         expect(422) { get(ApiRoute.GET_SPOT_FORECAST, added.id, token = alex, query = mapOf("hours" to "500")) }
         expect(404) { call(ApiRoute.GET_SPOT_FORECAST, "atlantis", token = alex) }
 
+        expect(204) { send(ApiRoute.REPORT_WIND, added.id, token = alex, value = WIND_REPORT, idempotencyKey = FakeApiDriver.key(4)) }
+        expect(204) { send(ApiRoute.REPORT_WIND, added.id, token = alex, value = WIND_REPORT, idempotencyKey = FakeApiDriver.key(4)) }
+        expect(404) { send(ApiRoute.REPORT_WIND, "atlantis", token = alex, value = WIND_REPORT) }
+        expect(422) { send(ApiRoute.REPORT_WIND, added.id, token = alex, value = WIND_REPORT.copy(windMinMps = -1.0)) }
+        expect(422) { send(ApiRoute.REPORT_WIND, added.id, token = alex, value = WIND_REPORT.copy(windMinMps = 12.0)) }
+        expect(422) { send(ApiRoute.REPORT_WIND, added.id, token = alex, value = WIND_REPORT.copy(windowEnd = WIND_REPORT.windowStart)) }
+
         expect(200) { send(ApiRoute.UPDATE_SPOT, added.id, token = alex, value = MOVED) }
         expect(404) { send(ApiRoute.UPDATE_SPOT, "atlantis", token = alex, value = MOVED) }
         expect(422) { send(ApiRoute.UPDATE_SPOT, added.id, token = alex, value = MOVED.copy(name = " ")) }
@@ -111,6 +131,7 @@ private class Tour(
         expect(200) { call(ApiRoute.LIST_SPOTS, token = mira) }
         expect(404) { call(ApiRoute.GET_SPOT_FORECAST, added.id, token = mira) }
         expect(404) { send(ApiRoute.UPDATE_SPOT, added.id, token = mira, value = MOVED) }
+        expect(404) { send(ApiRoute.REPORT_WIND, added.id, token = mira, value = WIND_REPORT) }
         expect(404) { call(ApiRoute.DELETE_SPOT, added.id, token = mira) }
     }
 

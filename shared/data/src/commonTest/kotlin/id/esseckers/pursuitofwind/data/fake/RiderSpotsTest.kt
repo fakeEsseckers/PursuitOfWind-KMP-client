@@ -8,7 +8,9 @@ import id.esseckers.pursuitofwind.contract.SpotDto
 import id.esseckers.pursuitofwind.contract.SpotForecastDto
 import id.esseckers.pursuitofwind.contract.SpotListDto
 import id.esseckers.pursuitofwind.contract.SpotUpdateDto
+import id.esseckers.pursuitofwind.contract.WindAnswerDto
 import id.esseckers.pursuitofwind.data.fake.internal.PlaceForecasts
+import id.esseckers.pursuitofwind.data.fake.internal.RiderSpot
 import id.esseckers.pursuitofwind.engine.DecisionEngine
 import id.esseckers.pursuitofwind.engine.model.Bearing
 import kotlinx.coroutines.test.runTest
@@ -16,6 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 
 /** Spots riders add: each rider has their own, with the weather of its place. */
@@ -97,6 +100,17 @@ class RiderSpotsTest {
             assertEquals(listOf(SectorDto(sectors.rideable.from.degrees, sectors.rideable.to.degrees)), moved.rideableSectors)
             assertEquals(listOf(SectorDto(sectors.danger.from.degrees, sectors.danger.to.degrees)), moved.dangerSectors)
             assertTrue(southern > northern + 2.0, "$northern °C in the north, $southern °C in the south")
+        }
+
+    @Test
+    fun `a later report about the same window takes the place of the earlier`() =
+        runTest {
+            val driver = fakeDriver()
+            val spot = RiderSpot("usr_0001", driver.add(driver.signIn()), PlaceForecasts.profile(SANDBANK.location, seed = 1))
+            val nextDay = WIND_REPORT.copy(windowStart = WIND_REPORT.windowStart + 1.days, windowEnd = WIND_REPORT.windowEnd + 1.days)
+            val changed = WIND_REPORT.copy(answer = WindAnswerDto.STRONGER)
+
+            assertEquals(listOf(nextDay, changed), listOf(WIND_REPORT, nextDay, changed).fold(spot, RiderSpot::with).windReports)
         }
 
     @Test
