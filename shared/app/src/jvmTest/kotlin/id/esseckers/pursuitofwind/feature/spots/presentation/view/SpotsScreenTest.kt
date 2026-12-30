@@ -225,7 +225,7 @@ class SpotsScreenTest {
             scrollTo("myspots.mapSource")
             onNodeWithTag("myspots.mapSource")
                 .assertIsDisplayed()
-                .assert(hasText("Maps: OpenFreeMap © OpenMapTiles, data from OpenStreetMap"))
+                .assert(hasText("Maps: OpenFreeMap © OpenMapTiles.org, data from OpenStreetMap"))
                 .assert(clickLabel("open the licence of the map data"))
                 .performClick()
 
@@ -291,7 +291,7 @@ class SpotsScreenTest {
             onNodeWithTag("myspots.saving.nordstrand-bay").assert(hasContentDescription("Restoring…"))
             // The map is only a picture until then.
             onNodeWithTag("myspots.map.nordstrand-bay").assertHasNoClickAction()
-            val offered = listOf("open", "route", "share", "change", "menu", "forecast", "drive")
+            val offered = listOf("open", "route", "share", "menu", "forecast", "drive")
             for (link in offered) {
                 onNodeWithTag("myspots.$link.nordstrand-bay").assertDoesNotExist()
             }
@@ -360,6 +360,8 @@ class SpotsScreenTest {
             onNodeWithTag("myspots.forecast.nordstrand-bay").assert(hasText("В прогнозе"))
             onNodeWithContentDescription("Ещё: Nordstrand Bay").assertExists()
             onNodeWithTag("myspots.add").assert(hasText("Добавить спот"))
+            scrollTo("myspots.mapSource")
+            onNodeWithTag("myspots.mapSource").assert(hasText("Карты: OpenFreeMap © OpenMapTiles.org, данные OpenStreetMap"))
         }
 
     @Test
@@ -370,14 +372,15 @@ class SpotsScreenTest {
             val checked = mutableSetOf<String>()
             val cutOff = mutableSetOf<String>()
             // The list only lays out what is on screen, so bring each card in before measuring its text.
-            listOf("lake-weiss", "nordstrand-bay", "salt-lagoon").forEach { id ->
-                scrollTo("myspots.card.$id")
+            listOf("card.lake-weiss", "card.nordstrand-bay", "card.salt-lagoon", "mapSource").forEach { item ->
+                scrollTo("myspots.$item")
                 val fit = checkTexts()
                 checked += fit.checked
                 cutOff += fit.cutOff
             }
 
             assertTrue("Salt Lagoon" in checked, "The last card was never measured: $checked")
+            assertTrue(checked.any { it.startsWith("Maps: ") }, "The credit was never measured: $checked")
             assertEquals(emptySet(), cutOff)
         }
 }

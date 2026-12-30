@@ -30,8 +30,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * A picture of one place: the base map with its pin, at least [height] tall, in [shape]. The whole picture is one
- * button that [onOpen]s the map ([openLabel] says so to screen readers, and [description] what the picture is of); the
- * map itself takes no touches. Without a base map (no connection) a quiet placeholder of the same size covers it, and
+ * button that does [onOpen] ([openLabel] says what to screen readers, and [description] what the picture is of); the map
+ * itself takes no touches. Without a base map (no connection) a quiet placeholder of the same size covers it, and
  * nothing else on the screen changes; [offline] is what it says, nothing for a picture too small for words. [content]
  * lies over the picture and grows it when it needs more room. Tagged [tag], the placeholder `<tag>.offline`. The map
  * opens where [preview] says and stays there: put another place in a `key` of its own.
@@ -86,7 +86,7 @@ internal fun MapPreview(
             }
         }
         // The click target lies over the map, not under it: a platform map view takes every touch that reaches it. The
-        // map below gets none, and its credits stay visible.
+        // map below gets none, and its credits, if it has them, stay visible.
         Box(
             modifier =
                 Modifier

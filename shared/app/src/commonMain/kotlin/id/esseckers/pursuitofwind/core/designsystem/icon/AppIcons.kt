@@ -45,9 +45,6 @@ internal object AppIcons {
             "M8.3 13.2L15.7 17.3",
         )
 
-    /** A pencil: "change this". */
-    val Edit: ImageVector = icon("Edit", "M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19Z", "M13.5 7l3.5 3.5")
-
     /** Three dots: a menu of the rarer actions. */
     val More: ImageVector =
         icon(

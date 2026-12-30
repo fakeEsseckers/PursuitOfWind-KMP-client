@@ -55,10 +55,11 @@ import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
 
 /**
- * [SpotMap] drawn by MapLibre with OpenFreeMap's vector tiles (OpenStreetMap data, free and without a key; MapLibre
- * shows the attribution). Bound on Android and iOS. The JVM runs tests only, and there MapLibre needs Java 25 and a
- * GPU, so tests bind a map of their own. [previewOptions] are the options a preview draws with (no gestures or buttons
- * come from them); Android passes the texture render mode, which only it has.
+ * [SpotMap] drawn by MapLibre with OpenFreeMap's vector tiles (OpenStreetMap data, free and without a key). MapLibre
+ * shows the attribution, except on a picture whose screen does ([SpotMapUi.credits]). Bound on Android and iOS. The JVM
+ * runs tests only, and there MapLibre needs Java 25 and a GPU, so tests bind a map of their own. [previewOptions] are the
+ * options a preview draws with (no gestures or buttons come from them); Android passes the texture render mode, which
+ * only it has.
  */
 internal class MapLibreSpotMap(
     private val previewOptions: MapUiOptions = MapUiOptions.None,
@@ -106,7 +107,8 @@ internal class MapLibreSpotMap(
                 }
             }
             // The credits OpenStreetMap's licence asks for, and MapLibre's scale bar and compass, stay above what the screen
-            // draws over. The zoom buttons are the app's own ([MapControls]), so the library's are not included.
+            // draws over; a picture has the credits alone, or nothing when its screen names the sources. The zoom buttons
+            // are the app's own ([MapControls]), so the library's are not included.
             MaplibreMap(
                 modifier = modifier,
                 state = state,

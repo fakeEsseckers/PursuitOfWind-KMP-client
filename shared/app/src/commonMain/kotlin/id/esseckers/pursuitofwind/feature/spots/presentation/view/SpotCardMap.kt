@@ -123,7 +123,7 @@ private fun ChipIcon(icon: ImageVector) {
     Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(Sizes.iconSmall))
 }
 
-/** Enough for the pin beside the switch; it grows with a large font, whose switch is as wide as the pin and stands above it. */
+/** Enough for the pin beside the switch; it grows with a large font, whose wider switch then stands above the pin. */
 private val MAP_HEIGHT = 112.dp
 
 /** A background darker than this belongs to the dark theme. */
