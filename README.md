@@ -8,7 +8,7 @@ Kitesurfers who live hours from the water lose whole days to forecasts that look
 
 ## What is in this repository
 
-A Kotlin Multiplatform client for Android and iOS with a shared Compose Multiplatform UI. The backend is a separate project, [`PursuitOfWind-backend`](https://github.com/fakeEsseckers/PursuitOfWind-backend) (Ktor on PostgreSQL), which implements the same API contract and uses the engine and the contract from here as Maven artifacts. Every build of the app talks to a server; the address is given to the build and is not in this repository ([ADR 0018](docs/adr/0018-every-build-talks-to-a-server.md)). An in-app fake backend remains for automated tests.
+A Kotlin Multiplatform client for Android and iOS with a shared Compose Multiplatform UI. The backend is a separate project in a private repository (Ktor on PostgreSQL), which implements the same API contract and uses the engine and the contract from here as Maven artifacts. Every build of the app talks to a server; the address is given to the build and is not in this repository ([ADR 0018](docs/adr/0018-every-build-talks-to-a-server.md)). An in-app fake backend remains for automated tests.
 
 ```mermaid
 graph LR
@@ -246,7 +246,7 @@ A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full che
 10. Every build talks to a server; the fake backend is for tests only — done (the iOS half is built only in CI, which gives the address on the command line; `Config.local.xcconfig` is not yet tried on a Mac)
 11. Deleting an account: the contract (`DELETE /v1/me`), the data layer, the Profile action and the server's half — done
 12. One rider, own spots: crews, the shared catalog and the rider's name are out of the contract (version 2.0.0), the data layer and the app — done ([ADR 0022](docs/adr/0022-own-spots-only.md)); a shorter first launch, a spot in three steps or by coordinates, and sharing — done, not yet run on a phone ([ADR 0023](docs/adr/0023-a-spot-in-three-steps-and-sharing-as-text.md)); choosing which spots are in the forecast, with a small map on each card — done, not yet run on a phone ([ADR 0024](docs/adr/0024-which-spots-are-in-the-forecast.md)); asking how the wind was after a session — done in the app, not yet run on a phone, the server side is next ([ADR 0025](docs/adr/0025-the-app-asks-how-the-wind-was.md))
-13. Server phase, in its [own repository](https://github.com/fakeEsseckers/PursuitOfWind-backend): the API and a staging are running on contract 2.0.0 — done; next is trying the app on phones, then the first store release, on Android first
+13. Server phase, in its own private repository: the API and a staging are running on contract 2.0.0 — done; next is trying the app on phones, then the first store release, on Android first
 
 ## Disclaimer
 
