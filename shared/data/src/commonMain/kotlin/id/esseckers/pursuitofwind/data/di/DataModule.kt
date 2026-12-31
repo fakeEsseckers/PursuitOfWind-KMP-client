@@ -12,6 +12,7 @@ import id.esseckers.pursuitofwind.data.repository.ForecastRepository
 import id.esseckers.pursuitofwind.data.repository.PreferencesRepository
 import id.esseckers.pursuitofwind.data.repository.ProfileRepository
 import id.esseckers.pursuitofwind.data.repository.SpotRepository
+import id.esseckers.pursuitofwind.data.repository.WindReportRepository
 import id.esseckers.pursuitofwind.data.repository.WindowAlertsRepository
 import io.ktor.client.engine.HttpClientEngine
 import org.koin.core.module.Module
@@ -70,6 +71,7 @@ fun dataModule(
         singleOf(::SpotRepository)
         singleOf(::ForecastRepository)
         singleOf(::WindowAlertsRepository)
+        singleOf(::WindReportRepository)
     }
 
 private fun Environment.baseUrl(): String =

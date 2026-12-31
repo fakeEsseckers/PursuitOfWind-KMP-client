@@ -5,12 +5,17 @@ import id.esseckers.pursuitofwind.contract.ApiRoute
 import id.esseckers.pursuitofwind.contract.PlatformDto
 import id.esseckers.pursuitofwind.data.fake.FakeApiDriver
 import id.esseckers.pursuitofwind.data.fake.NetworkMode
+import id.esseckers.pursuitofwind.data.internal.mapping.UnsentWindReport
+import id.esseckers.pursuitofwind.data.internal.mapping.toReport
 import id.esseckers.pursuitofwind.data.model.AppError
 import id.esseckers.pursuitofwind.data.model.AppLanguage
 import id.esseckers.pursuitofwind.data.model.NotifiedWindow
 import id.esseckers.pursuitofwind.data.model.Outcome
+import id.esseckers.pursuitofwind.data.model.PlannedSession
+import id.esseckers.pursuitofwind.data.model.WindAnswer
 import id.esseckers.pursuitofwind.data.network.answerLost
 import id.esseckers.pursuitofwind.data.network.forwardingEngine
+import id.esseckers.pursuitofwind.engine.model.WindSpeed
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -26,7 +31,7 @@ import kotlin.time.Duration.Companion.hours
 
 /** `AccountRepository.deleteAccount()` on the real data layer over the fake backend. */
 class AccountDeletionRepositoryTest {
-    /** A rider with a profile, a spot, announced windows, a language and the alerts on. */
+    /** A rider with a profile, a spot, announced windows, a session to ask about, an unsent answer, a language and the alerts on. */
     private suspend fun DataHarness.settleIn() {
         profiles.save(ALEX).value()
         val spot = addSpot()
@@ -36,6 +41,9 @@ class AccountDeletionRepositoryTest {
         alerts.setEnabled(true).value()
         val start = clock.now() + 5.hours
         alerts.saveNotified(listOf(NotifiedWindow(spot.id, LocalDate(2026, 7, 16), start, start + 3.hours))).value()
+        val session = PlannedSession(spot.id, start, start + 3.hours, WindSpeed(8.0), WindSpeed(10.0), askAt = start + 3.hours)
+        reports.plan(session).value()
+        settings.answerPlannedSession(UnsentWindReport(spot.id, "key", session.toReport(WindAnswer.WEAKER))) { it }
         assertTrue(preferences.claimLocationAsk().value())
         tables().forEach { assertTrue(rows(it) > 0, it) }
     }
@@ -70,6 +78,8 @@ class AccountDeletionRepositoryTest {
                 assertEquals(emptyList(), alex.cachedSpots())
                 assertFalse(alex.alerts.enabled.first())
                 assertEquals(emptyList(), alex.alerts.notified().value())
+                assertEquals(emptyList(), alex.reports.planned.first())
+                assertEquals(emptyList(), alex.settings.unsentWindReports())
                 assertEquals(AppLanguage.RUSSIAN, alex.preferences.language.first())
                 assertFalse(alex.preferences.claimLocationAsk().value())
                 assertNull(alex.settings.cacheOwner())

@@ -8,6 +8,7 @@ import id.esseckers.pursuitofwind.contract.SpotDto
 import id.esseckers.pursuitofwind.contract.SpotForecastDto
 import id.esseckers.pursuitofwind.contract.SpotListDto
 import id.esseckers.pursuitofwind.contract.SpotUpdateDto
+import id.esseckers.pursuitofwind.contract.WindReportDto
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.HttpRequestBuilder
@@ -80,6 +81,14 @@ internal class PursuitOfWindApi(
             parameter("from", from.toString())
             parameter("hours", hours)
         }.ok().body()
+
+    suspend fun reportWind(
+        spotId: String,
+        report: WindReportDto,
+        key: String,
+    ) {
+        send(ApiRoute.REPORT_WIND, spotId, key = key) { json(report) }.ok()
+    }
 
     private suspend fun send(
         route: ApiRoute,
