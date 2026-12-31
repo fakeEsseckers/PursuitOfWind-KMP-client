@@ -24,6 +24,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -71,6 +72,7 @@ import kotlin.test.assertTrue
 class ProfileScreenTest {
     private val intents = mutableListOf<ProfileIntent>()
     private var backs = 0
+    private var policyOpened = 0
     private val systemLocale = Locale.getDefault()
 
     @BeforeTest
@@ -97,6 +99,7 @@ class ProfileScreenTest {
                         mode = mode,
                         onIntent = { intents += it },
                         onBack = { backs++ },
+                        onOpenPrivacyPolicy = { policyOpened++ },
                         alertsOffered = alertsOffered,
                         deletionOffered = true,
                     )
@@ -557,6 +560,33 @@ class ProfileScreenTest {
             onNodeWithTag("profile.delete").performClick()
 
             assertEquals(listOf<ProfileIntent>(ProfileIntent.AskToDeleteAccount), intents)
+        }
+
+    @Test
+    fun `the tab opens the privacy policy from right above Delete account, and onboarding does not have it`() =
+        runComposeUiTest {
+            var mode by mutableStateOf(ProfileMode.TAB)
+            setContent {
+                PursuitOfWindTheme(darkTheme = false) {
+                    ProfileScreen(
+                        state = ProfilePreviewData.saved,
+                        mode = mode,
+                        onIntent = { intents += it },
+                        onOpenPrivacyPolicy = { policyOpened++ },
+                        deletionOffered = true,
+                    )
+                }
+            }
+
+            onNodeWithTag("profile.privacy").performScrollTo().assert(hasText("Privacy policy")).performClick()
+            assertEquals(1, policyOpened)
+            assertEquals(emptyList(), intents)
+            val policy = onNodeWithTag("profile.privacy").getUnclippedBoundsInRoot()
+            val delete = onNodeWithTag("profile.delete").getUnclippedBoundsInRoot()
+            assertTrue(policy.bottom <= delete.top, "The policy $policy is not above the deletion $delete")
+
+            mode = ProfileMode.SET_UP
+            onNodeWithTag("profile.privacy").assertDoesNotExist()
         }
 
     @Test

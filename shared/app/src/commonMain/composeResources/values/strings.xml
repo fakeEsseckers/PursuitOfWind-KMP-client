@@ -238,6 +238,10 @@
     <string name="profile_fix_fields">Check the fields marked above.</string>
     <string name="profile_saved">Profile saved</string>
 
+    <!-- What the app keeps about the rider: a quiet button near the end of the Profile tab, and the page it opens -->
+    <string name="profile_privacy">Privacy policy</string>
+    <string name="privacy_policy_link">https://github.com/fakeEsseckers/PursuitOfWind-KMP-client/blob/main/docs/privacy-policy.md</string>
+
     <!-- Deleting the account: a quiet button at the end of the Profile tab, and its dialog -->
     <string name="profile_delete_account">Delete account</string>
     <string name="profile_delete_title">Delete account?</string>

@@ -249,6 +249,10 @@
     <string name="profile_fix_fields">Проверь отмеченные поля выше.</string>
     <string name="profile_saved">Профиль сохранён</string>
 
+    <!-- What the app keeps about the rider: a quiet button near the end of the Profile tab, and the page it opens -->
+    <string name="profile_privacy">Политика конфиденциальности</string>
+    <string name="privacy_policy_link">https://github.com/fakeEsseckers/PursuitOfWind-KMP-client/blob/main/docs/privacy-policy.ru.md</string>
+
     <!-- Deleting the account: a quiet button at the end of the Profile tab, and its dialog -->
     <string name="profile_delete_account">Удалить аккаунт</string>
     <string name="profile_delete_title">Удалить аккаунт?</string>

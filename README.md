@@ -82,6 +82,8 @@ After that the app opens on Today, with Today, Spots and Profile as tabs. The Pr
 
 The profile also has the switch for [notifications](#notifications), off until the rider turns it on. There is no separate Settings screen: units, language and the alerts switch are in the profile.
 
+Near the end of the Profile tab, "Privacy policy" opens the page that says what is kept, why and for how long, in the app's language ([English](docs/privacy-policy.md), [Russian](docs/privacy-policy.ru.md)). It opens from the main branch, so a change of the text needs no release; the files must keep their names, which released builds carry.
+
 At the bottom of the Profile tab a quiet "Delete account" button removes the account for good. A dialog says what goes: the profile, the spots and the notification settings, for good. The request runs in the dialog; when it succeeds the phone forgets the user (tokens, installation id, settings, cached data; the language and the position question stay) and the app starts over at the welcome screen. The next sign-in from the same phone is a new, empty user. A rider the server no longer knows, for whatever reason, starts over the same way ([ADR 0019](docs/adr/0019-deleting-an-account.md)).
 
 Text fields keep their own text and cursor while the form lives in the ViewModel's state, so typing never waits for the state to come back; a form filled or rewritten from outside (the saved profile arriving, wind limits converted to a new unit) resets them.

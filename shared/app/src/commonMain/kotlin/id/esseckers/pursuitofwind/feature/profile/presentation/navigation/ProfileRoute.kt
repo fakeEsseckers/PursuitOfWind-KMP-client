@@ -11,6 +11,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.esseckers.pursuitofwind.core.AppFeatures
 import id.esseckers.pursuitofwind.core.CollectEffects
+import id.esseckers.pursuitofwind.core.link.rememberPrivacyPolicyOpener
 import id.esseckers.pursuitofwind.core.platform.BackgroundRefreshScheduler
 import id.esseckers.pursuitofwind.core.platform.NotificationPermission
 import id.esseckers.pursuitofwind.core.resources.Res
@@ -86,6 +87,7 @@ internal fun ProfileRoute(
         mode = mode,
         onIntent = viewModel::onIntent,
         onBack = onBack,
+        onOpenPrivacyPolicy = rememberPrivacyPolicyOpener(snackbarHostState),
         snackbarHostState = snackbarHostState,
         alertsOffered = notifications != null,
         deletionOffered = features.accountDeletion,

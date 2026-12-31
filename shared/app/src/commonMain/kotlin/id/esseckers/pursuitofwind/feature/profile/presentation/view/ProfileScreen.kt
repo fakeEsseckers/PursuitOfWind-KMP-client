@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -50,6 +51,7 @@ import id.esseckers.pursuitofwind.core.resources.action_back
 import id.esseckers.pursuitofwind.core.resources.action_continue
 import id.esseckers.pursuitofwind.core.resources.action_save
 import id.esseckers.pursuitofwind.core.resources.profile_fix_fields
+import id.esseckers.pursuitofwind.core.resources.profile_privacy
 import id.esseckers.pursuitofwind.core.resources.profile_setup_intro
 import id.esseckers.pursuitofwind.core.resources.profile_setup_later
 import id.esseckers.pursuitofwind.core.resources.profile_setup_title
@@ -69,7 +71,8 @@ import org.jetbrains.compose.resources.stringResource
  * once there is something to save ([saveOffered]).
  * [snackbarHostState] shows the tab's "Profile saved". With [alertsOffered] false the form leaves out the alerts about
  * new session windows: this device cannot check for them while the app is closed. Only with [deletionOffered] does
- * the tab have "Delete account" and show its dialog; a caller that says nothing offers neither.
+ * the tab have "Delete account" and show its dialog; a caller that says nothing offers neither. [onOpenPrivacyPolicy]
+ * opens the page that says what the app keeps about the rider, from the tab only.
  */
 @Composable
 internal fun ProfileScreen(
@@ -78,6 +81,7 @@ internal fun ProfileScreen(
     onIntent: (ProfileIntent) -> Unit,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
+    onOpenPrivacyPolicy: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     alertsOffered: Boolean = true,
     deletionOffered: Boolean = false,
@@ -110,7 +114,7 @@ internal fun ProfileScreen(
             if (state.loading) {
                 Box(modifier = Modifier.fillMaxSize().padding(padding).testTag("profile.loading"))
             } else {
-                ProfileForm(state, mode, alertsOffered, canDelete, onIntent, modifier = Modifier.padding(padding))
+                ProfileForm(state, mode, alertsOffered, canDelete, onIntent, onOpenPrivacyPolicy, modifier = Modifier.padding(padding))
             }
             NavigationBarScrim(modifier = Modifier.align(Alignment.BottomCenter))
         }
@@ -132,6 +136,7 @@ private fun ProfileForm(
     alertsOffered: Boolean,
     canDelete: Boolean,
     onIntent: (ProfileIntent) -> Unit,
+    onOpenPrivacyPolicy: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val focus = LocalFocusManager.current
@@ -175,6 +180,9 @@ private fun ProfileForm(
                     ProfileMode.TAB -> Preferences(state, alertsOffered, onIntent)
                 }
                 if (floating == null) save?.invoke(Modifier)
+                if (mode == ProfileMode.TAB) {
+                    PrivacyPolicyButton(onClick = onOpenPrivacyPolicy, modifier = Modifier.align(Alignment.CenterHorizontally))
+                }
                 // The last thing in the tab, and not part of onboarding.
                 if (canDelete) {
                     DeleteAccountButton(
@@ -229,6 +237,17 @@ private fun KeepFocusAbove(
                     }
                 },
         ) { content() }
+    }
+}
+
+/** Opens the page that says what the app keeps about the rider: as quiet as "Delete account" under it. */
+@Composable
+private fun PrivacyPolicyButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    TextButton(onClick = onClick, modifier = modifier.testTag("profile.privacy")) {
+        Text(text = stringResource(Res.string.profile_privacy), style = MaterialTheme.typography.labelLarge)
     }
 }
 
