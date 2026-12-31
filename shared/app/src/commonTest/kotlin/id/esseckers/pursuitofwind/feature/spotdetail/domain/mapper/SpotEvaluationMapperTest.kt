@@ -37,6 +37,7 @@ class SpotEvaluationMapperTest {
         assertEquals(at(SATURDAY, 8), today.hours.first().start)
         assertEquals(at(SATURDAY, 23), today.hours.last().start)
         assertEquals(listOf(SATURDAY), today.dates())
+        assertEquals(SATURDAY, today.date)
         assertEquals(16, today.hours.size)
         assertEquals(at(SATURDAY, 20), evaluate(now = at(SATURDAY, 20, 59)).hours.first().start)
     }
@@ -46,6 +47,7 @@ class SpotEvaluationMapperTest {
         val sunday = evaluate(date = SUNDAY)
 
         assertEquals(listOf(SUNDAY), sunday.dates())
+        assertEquals(SUNDAY, sunday.date)
         assertEquals(at(SUNDAY, 0), sunday.hours.first().start)
         assertEquals(25, sunday.hours.size)
         assertEquals(evaluate(date = MONDAY).hours.first().start, at(MONDAY, 0))

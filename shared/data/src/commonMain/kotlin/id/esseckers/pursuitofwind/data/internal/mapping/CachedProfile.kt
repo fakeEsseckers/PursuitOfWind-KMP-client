@@ -6,7 +6,6 @@ import id.esseckers.pursuitofwind.contract.ContractJson
 import id.esseckers.pursuitofwind.contract.RiderProfileDto
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 
 /**
@@ -30,8 +29,6 @@ internal fun cachedProfile(stored: String): RiderProfileDto? =
         Logger.withTag("Cache").w(e) { "The cached profile cannot be read" }
         null
     }
-
-private fun JsonObject.text(name: String): String? = (get(name) as? JsonPrimitive)?.contentOrNull
 
 /** Riding hours outside this version's rules (a later one might allow hours past midnight) become 9 to 21. */
 private fun RiderProfileDto.withUsableRidingHours(): RiderProfileDto {

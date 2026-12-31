@@ -12,11 +12,17 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import id.esseckers.pursuitofwind.contract.ContractJson
 import id.esseckers.pursuitofwind.contract.RiderProfileDto
+import id.esseckers.pursuitofwind.data.internal.mapping.UnsentWindReport
 import id.esseckers.pursuitofwind.data.internal.mapping.cachedProfile
 import id.esseckers.pursuitofwind.data.internal.mapping.notifiedWindows
+import id.esseckers.pursuitofwind.data.internal.mapping.plannedSessions
+import id.esseckers.pursuitofwind.data.internal.mapping.plannedSessionsToStored
 import id.esseckers.pursuitofwind.data.internal.mapping.toStored
+import id.esseckers.pursuitofwind.data.internal.mapping.unsentWindReports
+import id.esseckers.pursuitofwind.data.internal.mapping.unsentWindReportsToStored
 import id.esseckers.pursuitofwind.data.model.AppLanguage
 import id.esseckers.pursuitofwind.data.model.NotifiedWindow
+import id.esseckers.pursuitofwind.data.model.PlannedSession
 import id.esseckers.pursuitofwind.engine.model.SpotId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +44,8 @@ internal data class StoredProfile(
 /**
  * Small values in DataStore Preferences: the rider's profile, the id of the user the cache belongs to, the app's
  * language, whether the app asked for the rider's location, whether the rider asked to be told about new session
- * windows, whether the rider rents kites, the spots left out of the forecast, and the windows already announced.
+ * windows, whether the rider rents kites, the spots left out of the forecast, the windows already announced, and the
+ * sessions to ask the rider about with their answers on the way to the server.
  */
 @Suppress("TooManyFunctions") // One save per stored value.
 internal class LocalSettings(
@@ -70,6 +77,9 @@ internal class LocalSettings(
     /** The spots the rider took out of Today's forecast. A spot is in it until the rider says otherwise. */
     val spotsLeftOut: Flow<Set<SpotId>> =
         store.data.map { preferences -> preferences[SPOTS_LEFT_OUT].orEmpty().mapTo(mutableSetOf(), ::SpotId) }.storageErrors()
+
+    /** The sessions to ask the rider about; none when nothing was stored or it cannot be read. */
+    val plannedSessions: Flow<List<PlannedSession>> = store.data.map { it.plannedSessions() }.storageErrors()
 
     private fun Preferences.storedProfile(): StoredProfile? =
         this[PROFILE_UPDATED_AT]?.let { updatedAt ->
@@ -162,12 +172,45 @@ internal class LocalSettings(
         }
     }
 
+    /** Replaces the sessions to ask about by what [change] makes of them, in one edit of the file. */
+    suspend fun updatePlannedSessions(change: (List<PlannedSession>) -> List<PlannedSession>) {
+        storage { store.edit { it[PLANNED_SESSIONS] = plannedSessionsToStored(change(it.plannedSessions())) } }
+    }
+
+    /** Keeps [report] to be sent and [remaining] of the sessions to ask about, in one edit: neither is there without the other. */
+    suspend fun answerPlannedSession(
+        report: UnsentWindReport,
+        remaining: (List<PlannedSession>) -> List<PlannedSession>,
+    ) {
+        storage {
+            store.edit {
+                it[PLANNED_SESSIONS] = plannedSessionsToStored(remaining(it.plannedSessions()))
+                it[UNSENT_WIND_REPORTS] = unsentWindReportsToStored(it.unsentWindReports() + report)
+            }
+        }
+    }
+
+    /** The answers the server has not confirmed yet, in the order the rider gave them. */
+    suspend fun unsentWindReports(): List<UnsentWindReport> = storage { store.data.first().unsentWindReports() }
+
+    suspend fun removeUnsentWindReport(key: String) {
+        storage {
+            store.edit { preferences ->
+                preferences[UNSENT_WIND_REPORTS] = unsentWindReportsToStored(preferences.unsentWindReports().filterNot { it.key == key })
+            }
+        }
+    }
+
+    private fun Preferences.plannedSessions(): List<PlannedSession> = this[PLANNED_SESSIONS]?.let(::plannedSessions).orEmpty()
+
+    private fun Preferences.unsentWindReports(): List<UnsentWindReport> = this[UNSENT_WIND_REPORTS]?.let(::unsentWindReports).orEmpty()
+
     /** The user whose data the cache holds, null on a fresh install. */
     suspend fun cacheOwner(): String? = storage { store.data.first()[CACHE_OWNER] }
 
     /**
-     * Drops the profile, the choice of spots for the forecast and the announced windows, and records [userId] as the new
-     * owner of the cache.
+     * Drops the profile, the choice of spots for the forecast, the announced windows and the questions about the wind with
+     * their answers, and records [userId] as the new owner of the cache.
      */
     suspend fun switchOwner(userId: String) {
         storage {
@@ -180,9 +223,9 @@ internal class LocalSettings(
 
     /**
      * Drops what belongs to the account that was deleted: the profile, the choice of spots for the forecast, the
-     * announced windows and the owner of the cache, and turns "tell me about new windows" and "I rent kites" off. The
-     * alerts go off first, since they are what can still act for the user. The language and the location question stay:
-     * they are the phone's.
+     * announced windows, the questions about the wind with their answers and the owner of the cache, and turns "tell me
+     * about new windows" and "I rent kites" off. The alerts go off first, since they are what can still act for the
+     * user. The language and the location question stay: they are the phone's.
      */
     suspend fun forgetUser() {
         storage {
@@ -210,12 +253,15 @@ internal class LocalSettings(
         private val LOCATION_ASKED = booleanPreferencesKey("location_asked")
         private val NOTIFIED_WINDOWS = stringPreferencesKey("notified_windows")
         private val SPOTS_LEFT_OUT = stringSetPreferencesKey("spots_left_out")
+        private val PLANNED_SESSIONS = stringPreferencesKey("planned_sessions")
+        private val UNSENT_WIND_REPORTS = stringPreferencesKey("unsent_wind_reports")
 
         /**
          * What belongs to the user, dropped for a new owner; the language, the alerts choice, the rental kites choice,
          * the location question and the owner are the device's.
          */
-        private val USER_KEYS = listOf(PROFILE, PROFILE_UPDATED_AT, NOTIFIED_WINDOWS, SPOTS_LEFT_OUT)
+        private val USER_KEYS =
+            listOf(PROFILE, PROFILE_UPDATED_AT, NOTIFIED_WINDOWS, SPOTS_LEFT_OUT, PLANNED_SESSIONS, UNSENT_WIND_REPORTS)
 
         /**
          * One open store per file per process: open it once (Koin `single`) and [close] it before opening the file

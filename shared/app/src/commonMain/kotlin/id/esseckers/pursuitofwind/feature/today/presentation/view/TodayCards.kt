@@ -51,7 +51,6 @@ import id.esseckers.pursuitofwind.core.ui.dayLabel
 import id.esseckers.pursuitofwind.core.ui.dayReasonLabel
 import id.esseckers.pursuitofwind.core.ui.formatKiteSize
 import id.esseckers.pursuitofwind.core.ui.windRangeText
-import id.esseckers.pursuitofwind.data.model.GeoPoint
 import id.esseckers.pursuitofwind.engine.model.Confidence
 import id.esseckers.pursuitofwind.engine.model.SpotId
 import id.esseckers.pursuitofwind.engine.model.Verdict
@@ -70,7 +69,7 @@ internal fun DayCard(
     day: DayUi,
     onOpenSpot: (SpotId) -> Unit,
     modifier: Modifier = Modifier,
-    onOpenRoute: (GeoPoint) -> Unit = {},
+    onOpenRoute: (DayUi.Go) -> Unit = {},
     onShare: (DayUi.Go) -> Unit = {},
 ) {
     val cardModifier =
@@ -88,7 +87,7 @@ internal fun DayCard(
 private fun GoCard(
     day: DayUi.Go,
     onOpenSpot: (SpotId) -> Unit,
-    onOpenRoute: (GeoPoint) -> Unit,
+    onOpenRoute: (DayUi.Go) -> Unit,
     onShare: (DayUi.Go) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -146,7 +145,7 @@ private fun GoCard(
 @Composable
 private fun GoCardButtons(
     day: DayUi.Go,
-    onOpenRoute: (GeoPoint) -> Unit,
+    onOpenRoute: (DayUi.Go) -> Unit,
     onShare: (DayUi.Go) -> Unit,
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
@@ -154,7 +153,7 @@ private fun GoCardButtons(
             icon = AppIcons.Route,
             text = stringResource(Res.string.action_route),
             description = stringResource(Res.string.action_route_description, day.spotName),
-            onClick = { onOpenRoute(day.location) },
+            onClick = { onOpenRoute(day) },
             modifier = Modifier.testTag("today.route.${day.date}"),
         )
         CardButton(

@@ -518,7 +518,8 @@ class SpotsViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
-                assertEquals(SpotsEffect.OpenRoute(GeoPoint(53.0712, 8.2156)), awaitItem())
+                val destination = assertIs<SpotsEffect.OpenRoute>(awaitItem()).spot
+                assertEquals(saltLagoon to GeoPoint(53.0712, 8.2156), destination.id to destination.location)
                 expectNoEvents()
             }
         }

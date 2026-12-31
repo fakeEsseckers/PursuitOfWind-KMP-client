@@ -23,7 +23,8 @@ import org.koin.compose.viewmodel.koinViewModel
 /**
  * Connects [TodayScreen] to its [TodayViewModel]. [onOpenSpot] navigates to a spot's forecast, [onOpenProfile] to the
  * profile, [onAddSpot] to the map to add a spot and [onOpenSpots] to the list of them. "Route" opens a maps app and,
- * when none can, says so in a snackbar; "Share" opens the system's share sheet. No layout here.
+ * when none can, says so in a snackbar; "Share" opens the system's share sheet. Both mean the rider is going, so they
+ * also call [onPlanned] with the spot and the day. No layout here.
  */
 @Composable
 internal fun TodayRoute(
@@ -31,6 +32,7 @@ internal fun TodayRoute(
     onOpenProfile: () -> Unit,
     onAddSpot: () -> Unit,
     onOpenSpots: () -> Unit,
+    onPlanned: (SpotId, LocalDate) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TodayViewModel = koinViewModel(),
 ) {
@@ -41,8 +43,8 @@ internal fun TodayRoute(
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
             is TodayEffect.OpenSpot -> onOpenSpot(effect.spotId, effect.date)
-            is TodayEffect.OpenRoute -> openRoute(effect.destination)
-            is TodayEffect.Share -> share { sessionMessage(effect.day) }
+            is TodayEffect.OpenRoute -> openRoute(effect.day.location).also { onPlanned(effect.day.spotId, effect.day.date) }
+            is TodayEffect.Share -> share { sessionMessage(effect.day) }.also { onPlanned(effect.day.spotId, effect.day.date) }
             TodayEffect.OpenProfile -> onOpenProfile()
             TodayEffect.AddSpot -> onAddSpot()
             TodayEffect.OpenSpots -> onOpenSpots()

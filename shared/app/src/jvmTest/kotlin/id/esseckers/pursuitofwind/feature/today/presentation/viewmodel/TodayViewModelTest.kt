@@ -295,10 +295,10 @@ class TodayViewModelTest {
     fun `asking for a route asks the app to open it once, with the spot's place`() =
         runTest(dispatcher) {
             val viewModel = viewModel()
-            viewModel.onIntent(TodayIntent.OpenRoute(GeoPoint(54.5, 8.8)))
+            viewModel.onIntent(TodayIntent.OpenRoute(TodayPreviewData.saturdayOn))
 
             viewModel.effects.test(timeout = TURBINE_TIMEOUT) {
-                assertEquals(TodayEffect.OpenRoute(GeoPoint(54.5, 8.8)), awaitItem())
+                assertEquals(TodayEffect.OpenRoute(TodayPreviewData.saturdayOn), awaitItem())
                 expectNoEvents()
             }
         }

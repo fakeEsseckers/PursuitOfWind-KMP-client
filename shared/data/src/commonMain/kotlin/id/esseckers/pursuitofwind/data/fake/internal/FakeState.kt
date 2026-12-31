@@ -2,6 +2,7 @@ package id.esseckers.pursuitofwind.data.fake.internal
 
 import id.esseckers.pursuitofwind.contract.RiderProfileDto
 import id.esseckers.pursuitofwind.contract.SpotDto
+import id.esseckers.pursuitofwind.contract.WindReportDto
 import id.esseckers.pursuitofwind.data.fake.ForecastProfile
 import id.esseckers.pursuitofwind.data.fake.Seed
 import kotlin.random.Random
@@ -25,12 +26,16 @@ internal data class StoredResponse(
     val storedAt: Instant,
 )
 
-/** A spot, whose it is, and the weather the fake makes for it. */
+/** A spot, whose it is, the weather the fake makes for it, and what its rider said about the wind there. */
 internal data class RiderSpot(
     val userId: String,
     val spot: SpotDto,
     val weather: ForecastProfile,
-)
+    val windReports: List<WindReportDto> = emptyList(),
+) {
+    /** With [report] in place of an earlier one about the same window. */
+    fun with(report: WindReportDto): RiderSpot = copy(windReports = windReports.filterNot { it.windowStart == report.windowStart } + report)
+}
 
 /**
  * Everything the fake server knows. Not thread-safe on its own: [id.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer]

@@ -36,3 +36,25 @@ public data class SpotForecastDto(
     val generatedAt: Instant,
     val hours: List<ForecastHourDto>,
 )
+
+/** How the wind was against the forecast; [DID_NOT_RIDE] says nothing about it. */
+@Serializable
+public enum class WindAnswerDto {
+    AS_FORECAST,
+    WEAKER,
+    STRONGER,
+    DID_NOT_RIDE,
+}
+
+/**
+ * `POST /v1/spots/{spotId}/wind-reports`: what the app recommended at the spot, the window and the lowest and highest
+ * mean wind it showed for it, and what the rider said afterwards.
+ */
+@Serializable
+public data class WindReportDto(
+    val windowStart: Instant,
+    val windowEnd: Instant,
+    val windMinMps: Double,
+    val windMaxMps: Double,
+    val answer: WindAnswerDto,
+)

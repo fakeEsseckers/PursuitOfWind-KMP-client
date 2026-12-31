@@ -28,3 +28,4 @@ One decision per file, numbered in order, never renumbered. Superseded records s
 | [0022](0022-own-spots-only.md) | Own spots only: no crews, no shared catalog, no name | Accepted; which spots Today counts superseded by 0024 |
 | [0023](0023-a-spot-in-three-steps-and-sharing-as-text.md) | A spot in three steps, its place as text, and sharing as a message | Accepted; what a card of the Spots tab does superseded by 0024, the kite chips while renting back to 0021 |
 | [0024](0024-which-spots-are-in-the-forecast.md) | Which spots are in the forecast is the phone's choice, and the Spots tab edits again | Accepted |
+| [0025](0025-the-app-asks-how-the-wind-was.md) | The app asks how the wind was | Accepted |

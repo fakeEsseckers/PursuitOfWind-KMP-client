@@ -1,6 +1,5 @@
 package id.esseckers.pursuitofwind.feature.spots.presentation.model
 
-import id.esseckers.pursuitofwind.data.model.GeoPoint
 import id.esseckers.pursuitofwind.data.model.Spot
 import id.esseckers.pursuitofwind.engine.model.SpotId
 import id.esseckers.pursuitofwind.feature.spots.domain.entity.RemovedSpot
@@ -21,9 +20,9 @@ internal sealed interface SpotsEffect {
         val spotId: SpotId,
     ) : SpotsEffect
 
-    /** Open the way to [destination] in a maps app. */
+    /** Open the way to [spot] in a maps app. */
     data class OpenRoute(
-        val destination: GeoPoint,
+        val spot: Spot,
     ) : SpotsEffect
 
     /** Offer the message about [spot] to the apps that take text. */

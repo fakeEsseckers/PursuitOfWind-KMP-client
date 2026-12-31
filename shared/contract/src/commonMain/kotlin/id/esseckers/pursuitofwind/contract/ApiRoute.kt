@@ -21,6 +21,7 @@ public enum class ApiRoute(
     UPDATE_SPOT("PUT", "/v1/spots/{spotId}"),
     DELETE_SPOT("DELETE", "/v1/spots/{spotId}"),
     GET_SPOT_FORECAST("GET", "/v1/spots/{spotId}/forecast"),
+    REPORT_WIND("POST", "/v1/spots/{spotId}/wind-reports"),
     ;
 
     /** The spec's `operationId`: `SIGN_IN_ANONYMOUSLY` is `signInAnonymously`. */

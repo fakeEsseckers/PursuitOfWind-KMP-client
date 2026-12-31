@@ -5,6 +5,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.header
 import io.ktor.client.request.request
@@ -14,10 +15,12 @@ import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -39,6 +42,11 @@ internal class HeldRequests(
 
     /** How many requests [matching] were sent so far. */
     val sent: Int get() = count.get()
+
+    private val accepted = CopyOnWriteArrayList<String>()
+
+    /** The bodies of the requests [matching] that the server answered with a success, without the attempts it turned down. */
+    val taken: List<String> get() = accepted
 
     /** While set, requests [matching] get this status and an empty body, and never reach the server. */
     @Volatile
@@ -85,6 +93,7 @@ internal class HeldRequests(
                     request.headers.forEach { name, values -> values.forEach { header(name, it) } }
                     setBody(request.body)
                 }
+            if (matching(request) && answer.status.isSuccess()) accepted += request.body.toByteArray().decodeToString()
             val headers = Headers.build { answer.headers.forEach { name, values -> appendAll(name, values) } }
             respond(answer.bodyAsText(), answer.status, headers)
         }

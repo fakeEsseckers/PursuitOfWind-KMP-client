@@ -22,8 +22,8 @@ import org.koin.core.parameter.parametersOf
 /**
  * Connects [SpotDetailScreen] to its [SpotDetailViewModel] for [spotId], opened at [date] (local to the spot) if given,
  * and to the platform's [map], which draws the preview. [onBack] leaves the screen; [onOpenMap] opens the map on this spot.
- * "Route" opens a maps app and, when none can, says so in a snackbar; "Share" opens the system's share sheet. No layout
- * here.
+ * "Route" opens a maps app and, when none can, says so in a snackbar; "Share" opens the system's share sheet. Both call
+ * [onPlanned] with the day on screen, if there is one: the rider is going there. No layout here.
  */
 @Composable
 internal fun SpotDetailRoute(
@@ -31,6 +31,7 @@ internal fun SpotDetailRoute(
     date: LocalDate?,
     onBack: () -> Unit,
     onOpenMap: () -> Unit,
+    onPlanned: (LocalDate?) -> Unit,
     modifier: Modifier = Modifier,
     map: SpotMap = koinInject(),
     viewModel: SpotDetailViewModel = koinViewModel { parametersOf(spotId, date) },
@@ -38,14 +39,21 @@ internal fun SpotDetailRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val share = rememberMessageSharer()
+    val openRoute = rememberRouteOpener(snackbarHostState)
     SpotDetailScreen(
         state = state,
         map = map,
         onIntent = viewModel::onIntent,
         onBack = onBack,
         onOpenMap = onOpenMap,
-        onRoute = rememberRouteOpener(snackbarHostState),
-        onShare = { name, location -> share { placeMessage(name, location) } },
+        onRoute = { destination ->
+            openRoute(destination)
+            onPlanned(state.date)
+        },
+        onShare = { name, location ->
+            share { placeMessage(name, location) }
+            onPlanned(state.date)
+        },
         onOpenForecastSource = rememberForecastSourceOpener(snackbarHostState),
         modifier = modifier,
         snackbarHostState = snackbarHostState,

@@ -32,6 +32,7 @@ internal class FakeApi(
             ApiRoute.UPDATE_SPOT to spots::update,
             ApiRoute.DELETE_SPOT to spots::delete,
             ApiRoute.GET_SPOT_FORECAST to spots::forecast,
+            ApiRoute.REPORT_WIND to spots::reportWind,
         )
 
     init {

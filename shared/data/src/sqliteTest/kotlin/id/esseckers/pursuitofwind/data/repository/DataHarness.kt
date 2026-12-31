@@ -48,6 +48,7 @@ internal class DataHarness(
     val spots = SpotRepository(network.api, database, settings, clock)
     val forecasts = ForecastRepository(network.api, database, clock)
     val alerts = WindowAlertsRepository(settings)
+    val reports = WindReportRepository(network.api, settings, clock)
 
     override fun close() {
         database.close()

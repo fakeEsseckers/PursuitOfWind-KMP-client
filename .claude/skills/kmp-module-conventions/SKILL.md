@@ -76,7 +76,7 @@ id.esseckers.pursuitofwind/
     map/                    # SpotMap and its MapLibre implementation
     ui/                     # formatting and labels shared by screens
     resources/              # generated Res (packageOfResClass)
-  feature/<screen>/         # welcome, today, spotdetail, profile, spots, spotmap, alerts (no screen)
+  feature/<screen>/         # welcome, today, spotdetail, profile, spots, spotmap, windquestion (a dialog over Today), alerts (no screen)
     domain/entity/          # the feature's domain types, named *Entity
     domain/mapper/          # pure rules over those types that one layer uses (`RefreshErrorMapper`, `TodayEvaluationMapper`), with tests
     domain/repository/      # the repository interface the feature needs

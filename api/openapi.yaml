@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pursuit Of Wind API
-  version: 2.0.0
+  version: 2.1.0
   summary: Kitesurf session decisions.
   description: |
     Contract between the Pursuit Of Wind clients (Android, iOS) and the backend. The apps talk to a real server that
@@ -332,6 +332,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SpotForecast'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /v1/spots/{spotId}/wind-reports:
+    parameters:
+      - $ref: '#/components/parameters/SpotId'
+    post:
+      tags: [Forecast]
+      operationId: reportWind
+      summary: Say how the wind was against the forecast
+      description: |
+        The app asks a rider who opened the route to a spot, or shared it, once the session window it recommended there
+        is over. The server keeps the answer with what was forecast, to measure how good its forecasts are on the water;
+        it changes no forecast by itself. There is one report for a spot and a `windowStart`: a later one takes the place
+        of the earlier, so one that is sent again days later, after its `Idempotency-Key` is forgotten, is not counted
+        twice. Reports go when the spot or the account is deleted. A spot of another rider is `404`, like one that does
+        not exist.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WindReport'
+      responses:
+        '204':
+          description: The report is kept.
+          headers:
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayed'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -894,3 +931,41 @@ components:
               temperatureC: 19.5
               thunderRisk: LOW
               isDaylight: true
+
+    WindAnswer:
+      type: string
+      description: |
+        How the wind was: as forecast, weaker, stronger, or unknown because the rider did not go.
+      enum: [AS_FORECAST, WEAKER, STRONGER, DID_NOT_RIDE]
+      examples: [WEAKER]
+    WindReport:
+      type: object
+      description: |
+        What the app recommended and what the rider answered. `windowStart` is before `windowEnd`, and `windMinMps` is at
+        most `windMaxMps`.
+      required: [windowStart, windowEnd, windMinMps, windMaxMps, answer]
+      properties:
+        windowStart:
+          type: string
+          format: date-time
+          description: When the rider could have been on the water, as the app showed it.
+        windowEnd:
+          type: string
+          format: date-time
+          description: The end of the recommended window.
+        windMinMps:
+          type: number
+          minimum: 0
+          description: The lowest mean wind the app showed for the window.
+        windMaxMps:
+          type: number
+          minimum: 0
+          description: The highest mean wind the app showed for the window.
+        answer:
+          $ref: '#/components/schemas/WindAnswer'
+      examples:
+        - windowStart: '2026-07-18T11:00:00Z'
+          windowEnd: '2026-07-18T16:00:00Z'
+          windMinMps: 8.2
+          windMaxMps: 10.8
+          answer: WEAKER
