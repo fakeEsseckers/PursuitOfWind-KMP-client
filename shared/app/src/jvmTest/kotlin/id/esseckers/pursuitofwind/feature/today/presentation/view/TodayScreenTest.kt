@@ -178,7 +178,7 @@ class TodayScreenTest {
         }
 
     @Test
-    fun `a GO card has a Route button that sends the spot's place and does not open the spot`() =
+    fun `a GO card has a Route button that sends the day and does not open the spot`() =
         runSkikoComposeUiTest(size = Size(PHONE_WIDTH_PX, PHONE_HEIGHT_PX), density = Density(PHONE_DENSITY)) {
             show(TodayPreviewData.ready)
             scrollTo("today.route.2026-10-24")
@@ -190,7 +190,7 @@ class TodayScreenTest {
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
                 .performClick()
 
-            assertEquals(listOf<TodayIntent>(TodayIntent.OpenRoute(TodayPreviewData.nordstrandBay)), intents)
+            assertEquals(listOf<TodayIntent>(TodayIntent.OpenRoute(TodayPreviewData.saturdayOn)), intents)
             val button = onNodeWithTag("today.route.2026-10-24").getUnclippedBoundsInRoot()
             assertTrue(button.height >= Sizes.touchTarget && button.width >= Sizes.touchTarget, "$button")
             // The last thing on the card: under the confidence chip and the other spots.
@@ -308,8 +308,8 @@ class TodayScreenTest {
 
             assertEquals(
                 listOf<TodayIntent>(
-                    TodayIntent.OpenRoute(second.location),
-                    TodayIntent.OpenRoute(TodayPreviewData.nordstrandBay),
+                    TodayIntent.OpenRoute(second),
+                    TodayIntent.OpenRoute(TodayPreviewData.saturdayOn),
                 ),
                 intents,
             )

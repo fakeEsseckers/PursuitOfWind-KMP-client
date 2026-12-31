@@ -126,6 +126,7 @@ The first screen answers "go?" for today and the next two days, across the rider
 - **GO** names the spot, the window in the spot's local time, the wind range in the rider's unit, the kite, when to leave (or "leave now"), and how much the weather models agree. The other spots with a window that day follow as chips with the spot's name only, each opening that spot, and "Route" and "Share" are the last thing on the card.
 - **Route:** opens Google Maps with the way to the spot (the Maps app when it is installed, otherwise the browser; the same link on iOS). Only the spot's coordinates go into the link: the app does not read or send the rider's position for it, and it passes no travel mode, so Maps chooses. When nothing can open the link, a short message says so on Android; iOS gives the app no answer, so there is none there ([ADR 0020](docs/adr/0020-route-to-a-spot-with-a-web-link.md)).
 - **Share:** sends the session to a friend as a message ([Sharing](#sharing)).
+- **How was the wind?** After "Route" or "Share" on any screen the app keeps the recommended session, and asks about it over Today the first time it is opened once the session is over: as forecast, weaker, stronger, or "I didn't ride". The answer goes to the server with the spot, the hours and the wind that was forecast, so we learn how good the forecast is on the water; it waits on the phone while there is no connection ([ADR 0025](docs/adr/0025-the-app-asks-how-the-wind-was.md)). An Android debug build asks 30 seconds after the press.
 - **NO-GO** names its spots, each a chip that opens that spot's forecast, with the main reason in plain words and the next good day.
 - Every state is designed: placeholders while the first answer loads, a prompt when the profile or a spot is missing, an error with retry when there is nothing cached, and cached answers with a notice when the device is offline or the forecast is getting old.
 - The screen refreshes when it opens, when it comes back after half an hour or after a failed refresh, as soon as a new spot is added, and on pull-to-refresh. Decisions are recomputed every minute, so "leave by" stays true while the screen is open; once the time to leave has passed, the card shows only the riding time that is left.
@@ -229,6 +230,7 @@ A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full che
 | [0022](docs/adr/0022-own-spots-only.md) | Own spots only: no crews, no shared catalog, no name |
 | [0023](docs/adr/0023-a-spot-in-three-steps-and-sharing-as-text.md) | A spot in three steps, its place as text, and sharing as a message |
 | [0024](docs/adr/0024-which-spots-are-in-the-forecast.md) | Which spots are in the forecast is the phone's choice, and the Spots tab edits again |
+| [0025](docs/adr/0025-the-app-asks-how-the-wind-was.md) | The app asks how the wind was |
 
 ## Roadmap
 
@@ -243,7 +245,7 @@ A tag `vX.Y.Z` runs [`release.yml`](.github/workflows/release.yml): the full che
 9. Ready for a server: a build takes its address, the engine and the contract are published for it, release builds with R8 — done; store listings come with the first store release
 10. Every build talks to a server; the fake backend is for tests only — done (the iOS half is built only in CI, which gives the address on the command line; `Config.local.xcconfig` is not yet tried on a Mac)
 11. Deleting an account: the contract (`DELETE /v1/me`), the data layer, the Profile action and the server's half — done
-12. One rider, own spots: crews, the shared catalog and the rider's name are out of the contract (version 2.0.0), the data layer and the app — done ([ADR 0022](docs/adr/0022-own-spots-only.md)); a shorter first launch, a spot in three steps or by coordinates, and sharing — done, not yet run on a phone ([ADR 0023](docs/adr/0023-a-spot-in-three-steps-and-sharing-as-text.md)); choosing which spots are in the forecast, with a small map on each card — done, not yet run on a phone ([ADR 0024](docs/adr/0024-which-spots-are-in-the-forecast.md))
+12. One rider, own spots: crews, the shared catalog and the rider's name are out of the contract (version 2.0.0), the data layer and the app — done ([ADR 0022](docs/adr/0022-own-spots-only.md)); a shorter first launch, a spot in three steps or by coordinates, and sharing — done, not yet run on a phone ([ADR 0023](docs/adr/0023-a-spot-in-three-steps-and-sharing-as-text.md)); choosing which spots are in the forecast, with a small map on each card — done, not yet run on a phone ([ADR 0024](docs/adr/0024-which-spots-are-in-the-forecast.md)); asking how the wind was after a session — done in the app, not yet run on a phone, the server side is next ([ADR 0025](docs/adr/0025-the-app-asks-how-the-wind-was.md))
 13. Server phase, in its [own repository](https://github.com/fakeEsseckers/PursuitOfWind-backend): the API and a staging are running on contract 2.0.0 — done; next is trying the app on phones, then the first store release, on Android first
 
 ## Disclaimer

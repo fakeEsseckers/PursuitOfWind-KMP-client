@@ -5,6 +5,7 @@ import id.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import id.esseckers.pursuitofwind.core.ui.DayLabel
 import id.esseckers.pursuitofwind.data.model.GeoPoint
 import id.esseckers.pursuitofwind.feature.spotdetail.domain.entity.SpotEvaluationEntity
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.StringResource
 import kotlin.time.Duration
 
@@ -31,6 +32,9 @@ internal data class SpotDetailState(
     val evaluation: SpotEvaluationEntity? = null,
     val route: GeoPoint? = null,
 ) {
+    /** The day the rider is looking at, local to the spot; null while no chart is shown. */
+    val date: LocalDate? get() = evaluation?.date
+
     sealed interface Content {
         data object Loading : Content
 

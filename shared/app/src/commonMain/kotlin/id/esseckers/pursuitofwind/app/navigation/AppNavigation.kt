@@ -59,9 +59,13 @@ import id.esseckers.pursuitofwind.feature.spotmap.presentation.navigation.SpotMa
 import id.esseckers.pursuitofwind.feature.spots.presentation.navigation.SpotsRoute
 import id.esseckers.pursuitofwind.feature.today.presentation.navigation.TodayRoute
 import id.esseckers.pursuitofwind.feature.welcome.presentation.view.WelcomeScreen
+import id.esseckers.pursuitofwind.feature.windquestion.presentation.navigation.WindQuestionRoute
+import id.esseckers.pursuitofwind.feature.windquestion.presentation.viewmodel.WindQuestionViewModel
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * The app's screens and how they connect (Navigation 3). A rider without a profile starts at Welcome and goes through
@@ -72,7 +76,8 @@ import org.koin.compose.koinInject
  *
  * The back stack is a list of [Destination]s in saved state; every entry gets its own ViewModel store, so a screen's
  * ViewModel lives exactly as long as the screen is on the stack. Features do not know each other: this is the only
- * place where, say, Today's "open a spot" becomes the spot detail screen.
+ * place where, say, Today's "open a spot" becomes the spot detail screen, and where "Route" or "Share" on any of them
+ * becomes the question how the wind was, asked over Today the next time the app is opened after the session.
  */
 @Composable
 internal fun AppNavigation(modifier: Modifier = Modifier) {
@@ -106,6 +111,8 @@ internal fun AppNavigation(
     // Outside the language scope, so a new language keeps the back stack and every screen's ViewModel. Saved state of
     // the screens (scroll positions) starts over with the language: its holder cannot be shared across the switch.
     val viewModels = rememberViewModelStoreNavEntryDecorator<NavKey>()
+    // The app window's, not a screen's: it looks for a question when the app is opened, whatever screen that is on.
+    val windQuestion: WindQuestionViewModel = koinViewModel()
     // Back pops one entry, as everywhere: from a forecast beside the list, back leaves the list with its placeholder.
     // The default pops until the panes change, and a placeholder in the detail pane counts as no change.
     val listDetail =
@@ -126,17 +133,24 @@ internal fun AppNavigation(
             popTransitionSpec = { noTransition() },
             // Under the back gesture the screen on top stays until the gesture is through, then the one below is there.
             predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished },
-            entryProvider = entries(navigator),
+            entryProvider = entries(navigator, onPlanned = windQuestion::onPlanned),
         )
+        WindQuestionRoute(windQuestion, visible = backStack.lastOrNull() == Destination.Today)
     }
 }
 
-/** Each destination's screen, with its navigation lambdas. */
-private fun entries(navigator: Navigator): (NavKey) -> NavEntry<NavKey> =
+/**
+ * Each destination's screen, with its navigation lambdas. [onPlanned] hears of every spot the rider opens the way to or
+ * shares, with the day they did it from, if any.
+ */
+private fun entries(
+    navigator: Navigator,
+    onPlanned: (SpotId, LocalDate?) -> Unit,
+): (NavKey) -> NavEntry<NavKey> =
     entryProvider {
         onboarding(navigator)
-        tabs(navigator)
-        screensOnTop(navigator)
+        tabs(navigator, onPlanned)
+        screensOnTop(navigator, onPlanned)
     }
 
 /** Welcome, the rider's profile, and the map to add the first spot, which the screens that show spots open too. */
@@ -165,7 +179,10 @@ private fun EntryProviderScope<NavKey>.onboarding(navigator: Navigator) {
 }
 
 /** The tabs, each with the tab bar or rail beside it. */
-private fun EntryProviderScope<NavKey>.tabs(navigator: Navigator) {
+private fun EntryProviderScope<NavKey>.tabs(
+    navigator: Navigator,
+    onPlanned: (SpotId, LocalDate?) -> Unit,
+) {
     entry<Destination.Today> {
         TabScreen(AppTab.TODAY, navigator) {
             TodayRoute(
@@ -173,6 +190,7 @@ private fun EntryProviderScope<NavKey>.tabs(navigator: Navigator) {
                 onOpenProfile = { navigator.selectTab(AppTab.PROFILE) },
                 onAddSpot = { navigator.open(Destination.SpotMap()) },
                 onOpenSpots = { navigator.selectTab(AppTab.SPOTS) },
+                onPlanned = onPlanned,
             )
         }
     }
@@ -184,6 +202,7 @@ private fun EntryProviderScope<NavKey>.tabs(navigator: Navigator) {
                     onAddSpot = { navigator.open(Destination.SpotMap()) },
                     onChange = { spotId -> navigator.open(Destination.SpotMap(editing = spotId.value)) },
                     onRemoved = { spotId -> navigator.back(from = Destination.SpotDetail(spotId.value, besideList = true)) },
+                    onPlanned = { spotId -> onPlanned(spotId, null) },
                 )
             }
         }
@@ -196,7 +215,10 @@ private fun EntryProviderScope<NavKey>.tabs(navigator: Navigator) {
 }
 
 /** Screens opened on top of a tab. */
-private fun EntryProviderScope<NavKey>.screensOnTop(navigator: Navigator) {
+private fun EntryProviderScope<NavKey>.screensOnTop(
+    navigator: Navigator,
+    onPlanned: (SpotId, LocalDate?) -> Unit,
+) {
     entry<Destination.SpotDetail>(metadata = { key -> if (key.besideList) spotDetailPane else emptyMap() }) { key ->
         PaneInsets(away = WindowInsetsSides.Start) {
             SpotDetailRoute(
@@ -204,6 +226,7 @@ private fun EntryProviderScope<NavKey>.screensOnTop(navigator: Navigator) {
                 date = key.date,
                 onBack = { navigator.back(from = key) },
                 onOpenMap = { navigator.open(Destination.SpotMap(showing = key.spotId)) },
+                onPlanned = { day -> onPlanned(SpotId(key.spotId), day) },
             )
         }
     }

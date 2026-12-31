@@ -50,7 +50,7 @@ internal class SpotsViewModel(
             SpotsIntent.KeepSpot -> dispatchResult(SpotsResult.RemovalAsked(null))
             is SpotsIntent.Remove -> remove(intent.spotId)
             is SpotsIntent.Undo -> undo(intent.removed)
-            is SpotsIntent.Route -> about(intent.spotId) { SpotsEffect.OpenRoute(it.location) }
+            is SpotsIntent.Route -> about(intent.spotId) { SpotsEffect.OpenRoute(it) }
             is SpotsIntent.Share -> about(intent.spotId) { SpotsEffect.Share(it) }
             is SpotsIntent.Leave -> postEffect(intent.toEffect())
         }

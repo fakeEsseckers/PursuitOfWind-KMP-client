@@ -32,8 +32,8 @@ import org.koin.compose.viewmodel.koinViewModel
 /**
  * Connects [SpotsScreen] to its [SpotsViewModel]. [onOpenSpot] navigates to a spot's forecast, [onAddSpot] to the
  * map to add one and [onChange] to the map to change one; [onRemoved] closes what still shows a removed spot.
- * Removals and failed saves become snackbars, a removal with "Undo"; "Share" opens the system's
- * share sheet and "Route" a maps app. No layout here.
+ * Removals and failed saves become snackbars, a removal with "Undo"; "Share" opens the system's share sheet and "Route"
+ * a maps app, and both call [onPlanned] with the spot: the rider is going. No layout here.
  */
 @Composable
 internal fun SpotsRoute(
@@ -41,6 +41,7 @@ internal fun SpotsRoute(
     onAddSpot: () -> Unit,
     onChange: (SpotId) -> Unit,
     onRemoved: (SpotId) -> Unit,
+    onPlanned: (SpotId) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SpotsViewModel = koinViewModel(),
     map: SpotMap = koinInject(),
@@ -65,11 +66,13 @@ internal fun SpotsRoute(
             }
 
             is SpotsEffect.OpenRoute -> {
-                openRoute(effect.destination)
+                openRoute(effect.spot.location)
+                onPlanned(effect.spot.id)
             }
 
             is SpotsEffect.Share -> {
                 share { placeMessage(effect.spot.name, effect.spot.location) }
+                onPlanned(effect.spot.id)
             }
 
             is SpotsEffect.Removed -> {

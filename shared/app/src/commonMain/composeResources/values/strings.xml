@@ -119,6 +119,14 @@
     <!-- Followed by the coordinates, so the app and any map can read the place from the message -->
     <string name="share_place">Spot: %1$s</string>
 
+    <!-- Asked after a session the app recommended: the spot, the day inside a sentence, the hours, the wind with its unit -->
+    <string name="wind_question_title">How was the wind?</string>
+    <string name="wind_question_body">%1$s, %2$s, %3$s. The forecast was %4$s.</string>
+    <string name="wind_answer_as_forecast">As forecast</string>
+    <string name="wind_answer_weaker">Weaker</string>
+    <string name="wind_answer_stronger">Stronger</string>
+    <string name="wind_answer_did_not_ride">I didn’t ride</string>
+
     <!-- Spot detail -->
     <string name="action_back">Back</string>
     <string name="spot_loading">Loading the forecast</string>

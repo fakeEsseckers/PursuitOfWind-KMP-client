@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import id.esseckers.pursuitofwind.app.language.AndroidAppLocale
 import id.esseckers.pursuitofwind.app.language.AppLocale
+import id.esseckers.pursuitofwind.core.AppFeatures
 import id.esseckers.pursuitofwind.core.map.MapLibreSpotMap
 import id.esseckers.pursuitofwind.core.map.SpotMap
 import id.esseckers.pursuitofwind.core.platform.AndroidClipboardReader
@@ -26,18 +27,22 @@ import id.esseckers.pursuitofwind.data.Environment
 import org.koin.dsl.module
 import org.maplibre.compose.map.AndroidRenderMode
 import org.maplibre.compose.map.MapUiOptions
+import kotlin.time.Duration
 
 /**
  * Starts the app's dependency graph. Call from `Application.onCreate`, before any screen is shown. [apiBaseUrl] is the
  * origin of the server the build was made for (`https://api.example.com`); the app always talks to a server, so a
- * blank or malformed address fails the start ([Environment.of]).
+ * blank or malformed address fails the start ([Environment.of]). A debug build passes [windQuestionAfter] to be asked
+ * how the wind was that soon after "Route" or "Share"; without it the app asks once the recommended window is over.
  */
 fun startPursuitOfWind(
     application: Application,
     apiBaseUrl: String,
+    windQuestionAfter: Duration? = null,
 ) {
     startKoinOnce(
         environment = Environment.of(apiBaseUrl),
+        features = AppFeatures(windQuestionAfter = windQuestionAfter),
         platform =
             module {
                 single<Context> { application }

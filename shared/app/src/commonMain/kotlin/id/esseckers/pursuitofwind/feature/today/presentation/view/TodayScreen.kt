@@ -189,7 +189,7 @@ private fun ReadyDays(
             DayCard(
                 day = day,
                 onOpenSpot = { spotId -> onIntent(TodayIntent.OpenSpot(spotId, day.date)) },
-                onOpenRoute = { destination -> onIntent(TodayIntent.OpenRoute(destination)) },
+                onOpenRoute = { go -> onIntent(TodayIntent.OpenRoute(go)) },
                 onShare = { go -> onIntent(TodayIntent.Share(go)) },
                 modifier = Modifier.semantics { customActions = refreshAction },
             )

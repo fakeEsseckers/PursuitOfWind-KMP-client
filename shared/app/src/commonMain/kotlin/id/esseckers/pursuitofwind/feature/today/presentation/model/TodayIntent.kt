@@ -1,6 +1,5 @@
 package id.esseckers.pursuitofwind.feature.today.presentation.model
 
-import id.esseckers.pursuitofwind.data.model.GeoPoint
 import id.esseckers.pursuitofwind.engine.model.SpotId
 import kotlinx.datetime.LocalDate
 
@@ -15,9 +14,9 @@ internal sealed interface TodayIntent {
         val date: LocalDate,
     ) : TodayIntent
 
-    /** "Route": show the way to the spot at [destination] in a maps app. */
+    /** "Route": show the way to the spot of [day] in a maps app. */
     data class OpenRoute(
-        val destination: GeoPoint,
+        val day: DayUi.Go,
     ) : TodayIntent
 
     /** "Share": send the session of [day] to a friend. */
