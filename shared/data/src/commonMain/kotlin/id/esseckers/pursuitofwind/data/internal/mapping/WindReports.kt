@@ -38,7 +38,6 @@ internal fun plannedSessionsToStored(sessions: List<PlannedSession>): String =
             put(END, session.end.toString())
             put(WIND_LOW, session.windLow.metersPerSecond)
             put(WIND_HIGH, session.windHigh.metersPerSecond)
-            put(ASK_AT, session.askAt.toString())
         }
     }
 
@@ -48,12 +47,12 @@ internal fun plannedSessions(stored: String): List<PlannedSession> =
 
 private fun plannedSession(fields: JsonObject): PlannedSession? {
     val spot = fields.text(SPOT)?.takeIf { it.isNotBlank() }
-    val times = listOf(START, END, ASK_AT).mapNotNull(fields::instant)
+    val times = listOf(START, END).mapNotNull(fields::instant)
     val winds = listOf(WIND_LOW, WIND_HIGH).mapNotNull(fields::number).map(::WindSpeed)
-    if (spot == null || times.size < TIMES || winds.size < 2) return null
-    val (start, end, askAt) = times
+    if (spot == null || times.size < 2 || winds.size < 2) return null
+    val (start, end) = times
     val (low, high) = winds
-    return PlannedSession(SpotId(spot), start, end, windLow = low, windHigh = high, askAt = askAt)
+    return PlannedSession(SpotId(spot), start, end, windLow = low, windHigh = high)
 }
 
 internal fun unsentWindReportsToStored(reports: List<UnsentWindReport>): String =
@@ -79,11 +78,7 @@ private fun unsentWindReport(fields: JsonObject): UnsentWindReport? {
 private const val SPOT = "spotId"
 private const val START = "start"
 private const val END = "end"
-private const val ASK_AT = "askAt"
 private const val WIND_LOW = "windLowMps"
 private const val WIND_HIGH = "windHighMps"
 private const val KEY = "key"
 private const val REPORT = "report"
-
-/** The start, the end and when to ask. */
-private const val TIMES = 3

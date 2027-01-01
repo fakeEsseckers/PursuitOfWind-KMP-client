@@ -48,11 +48,11 @@ public class WindReportRepository internal constructor(
             }
         }
 
-    /** The sessions the rider can be asked about now, the one that was due first at the head. */
+    /** The sessions the rider can be asked about now, the one that ended first at the head. */
     public suspend fun due(): Outcome<List<PlannedSession>> =
         outcome {
             val now = clock.now()
-            planned.first().filter { it.askAt <= now && !it.isOver(now) }.sortedBy { it.askAt }
+            planned.first().filter { it.end <= now && !it.isOver(now) }.sortedBy { it.end }
         }
 
     /**

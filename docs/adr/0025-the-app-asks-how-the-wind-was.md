@@ -17,8 +17,6 @@ The owner asked for it before the test with riders: a question after a session, 
 
 **The answer goes to the server** with what was forecast (`POST /v1/spots/{spotId}/wind-reports`, contract 2.1.0). It is kept on the phone first and sent under one idempotency key until the server confirms it, so an answer given without a connection arrives the next time the app is opened with one. The server keeps one report for a spot and a window's start, so an answer that arrives twice, days apart, counts once. An answer that could not be sent for 30 days is dropped. Questions and unsent answers belong to the user: they go with the account and with a change of user. The answers change no forecast by themselves.
 
-**An Android debug build asks 30 seconds after the press** (`AppFeatures.windQuestionAfter`, set by `PursuitOfWindApplication`), so the way from the press to the answer can be tried in a minute. A release and the iOS app wait for the window's end.
-
 ## Alternatives considered
 
 - **A notification after the session** — reaches a rider who does not open the app, at the price of one more interruption and of the permission. Can come later if few answers arrive.
@@ -29,8 +27,11 @@ The owner asked for it before the test with riders: a question after a session, 
 ## Consequences
 
 - An answer says which way the forecast was off, not by how much. The hours and the wind it was about are with it, so the server can compare it with its own record.
-- An answer sent before its window has ended comes from a debug build. The server knows when it arrived and can leave it out.
 - The store listing's data-safety form has to name these answers as something the app collects.
 - A session planned at a spot that is then deleted is not asked about, also when the deletion is undone: the spot comes back under a new id.
 - Until the server has the operation it answers `404`, and the app drops the answer, as it does for a spot that is gone.
 - Not run on a phone or a simulator when this was written.
+
+## Update: one timing for every build (2027-01-01)
+
+Until now an Android debug build asked 30 seconds after the press, so that the question could be tried in a minute. The owner tried it on a phone, and the shortcut is gone: every build asks after the recommended window has ended. An answer that reached the server before its window's end came from such a build.

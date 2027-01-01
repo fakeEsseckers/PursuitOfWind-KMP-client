@@ -6,7 +6,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
-import id.esseckers.pursuitofwind.core.AppFeatures
 import id.esseckers.pursuitofwind.core.mvi.MviViewModel
 import id.esseckers.pursuitofwind.data.fake.ControllableClock
 import id.esseckers.pursuitofwind.data.fake.FakePursuitOfWindServer
@@ -64,13 +63,11 @@ class WindQuestionViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val clock = ControllableClock(THURSDAY_8AM)
     private val reports = HeldRequests { it.url.encodedPath.endsWith("/wind-reports") }
-    private var askAfter: Duration? = null
     private val lazyGraph =
         lazy {
             testGraph(
                 clock,
                 module { single<HttpClientEngine> { reports.engine(get<FakePursuitOfWindServer>()) } },
-                features = AppFeatures(windQuestionAfter = askAfter),
             )
         }
     private val koin: Koin get() = lazyGraph.value.koin
@@ -145,21 +142,6 @@ class WindQuestionViewModelTest {
             clock.set(at(THURSDAY, 12))
 
             opened(viewModel) { assertNull(expectMostRecentItem().question) }
-        }
-
-    @Test
-    fun `a build for testing asks as soon as its time has passed`() =
-        runTest(dispatcher) {
-            askAfter = 30.seconds
-            riderWithForecast()
-            val viewModel = viewModel()
-            opened(viewModel) { viewModel.plan(NORDSTRAND) }
-
-            clock.advanceBy(29.seconds)
-            opened(viewModel) { assertNull(expectMostRecentItem().question) }
-            clock.advanceBy(1.seconds)
-
-            opened(viewModel) { assertNotNull(expectMostRecentItem().question) }
         }
 
     @Test

@@ -21,8 +21,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class PlannedSessionMapperTest {
@@ -32,11 +30,10 @@ class PlannedSessionMapperTest {
         hours: List<ForecastHour> = saturdayOn(),
         date: LocalDate? = null,
         now: Instant = THURSDAY_8AM,
-        askAfter: Duration? = null,
-    ): PlannedSession? = PlannedSessionMapper(now, BERLIN, askAfter).map(alex(), nordstrand, hours, date)
+    ): PlannedSession? = PlannedSessionMapper(now, BERLIN).map(alex(), nordstrand, hours, date)
 
     @Test
-    fun `the recommended window is kept with its wind and asked about once it is over`() {
+    fun `the recommended window is kept with its wind`() {
         assertEquals(
             PlannedSession(
                 spotId = nordstrand.id,
@@ -44,16 +41,9 @@ class PlannedSessionMapperTest {
                 end = at(SATURDAY, 17),
                 windLow = WindSpeed.knots(18.0),
                 windHigh = WindSpeed.knots(22.0),
-                askAt = at(SATURDAY, 17),
             ),
             planned(),
         )
-    }
-
-    @Test
-    fun `a build for testing asks soon after the rider sets out`() {
-        assertEquals(THURSDAY_8AM + 30.seconds, planned(askAfter = 30.seconds)?.askAt)
-        assertEquals(at(SATURDAY, 17), planned(askAfter = 30.seconds)?.end)
     }
 
     @Test

@@ -21,7 +21,7 @@ class WindReportSendingTest {
                 val alex = device(recording(this@runTest, sent))
                 val session = sandbank.copy(spotId = alex.addSpot().id)
                 alex.reports.plan(session).value()
-                clock.set(session.askAt)
+                clock.set(session.end)
 
                 alex.reports
                     .answer(

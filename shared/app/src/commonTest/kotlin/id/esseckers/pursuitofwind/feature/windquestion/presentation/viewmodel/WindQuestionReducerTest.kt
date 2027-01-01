@@ -21,7 +21,6 @@ class WindQuestionReducerTest {
             end = at(SATURDAY, 17),
             windLow = WindSpeed.knots(18.0),
             windHigh = WindSpeed.knots(22.0),
-            askAt = at(SATURDAY, 17),
         )
     private val elsewhere = session.copy(spotId = SpotId("salt-lagoon"))
 

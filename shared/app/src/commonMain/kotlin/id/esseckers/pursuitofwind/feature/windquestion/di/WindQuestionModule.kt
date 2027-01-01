@@ -1,6 +1,5 @@
 package id.esseckers.pursuitofwind.feature.windquestion.di
 
-import id.esseckers.pursuitofwind.core.AppFeatures
 import id.esseckers.pursuitofwind.feature.windquestion.data.repository.WindQuestionRepositoryImpl
 import id.esseckers.pursuitofwind.feature.windquestion.domain.mapper.PlannedSessionMapper
 import id.esseckers.pursuitofwind.feature.windquestion.domain.repository.WindQuestionRepository
@@ -22,13 +21,7 @@ internal val windQuestionModule: Module =
                 spots = get(),
                 forecasts = get(),
                 reports = get(),
-                sessionMapper = {
-                    PlannedSessionMapper(
-                        now = get<Clock>().now(),
-                        riderZone = get(),
-                        askAfter = get<AppFeatures>().windQuestionAfter,
-                    )
-                },
+                sessionMapper = { PlannedSessionMapper(now = get<Clock>().now(), riderZone = get()) },
             )
         }
         viewModel { WindQuestionViewModel(repository = get(), clock = get(), riderZone = { get() }) }

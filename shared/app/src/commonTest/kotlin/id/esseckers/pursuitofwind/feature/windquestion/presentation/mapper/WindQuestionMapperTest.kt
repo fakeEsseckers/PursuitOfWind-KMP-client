@@ -25,7 +25,6 @@ class WindQuestionMapperTest {
             end = at(SATURDAY, 17),
             windLow = WindSpeed.knots(17.6),
             windHigh = WindSpeed.knots(22.4),
-            askAt = at(SATURDAY, 17),
         )
     private val question = WindQuestionEntity(session, "Nordstrand Bay", BERLIN, WindUnit.KNOTS)
 

@@ -23,7 +23,6 @@ internal val windQuestionPreview =
                 end = Instant.parse("2026-07-18T16:00:00Z"),
                 windLow = WindSpeed.knots(16.0),
                 windHigh = WindSpeed.knots(21.0),
-                askAt = Instant.parse("2026-07-18T16:00:00Z"),
             ),
         spotName = "Nordstrand Bay",
         day = DayLabel.Today,

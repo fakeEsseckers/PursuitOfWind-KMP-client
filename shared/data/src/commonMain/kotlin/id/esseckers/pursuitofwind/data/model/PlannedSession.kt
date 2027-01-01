@@ -7,7 +7,7 @@ import kotlin.time.Instant
 /**
  * A session window the rider set out for (they opened the way to [spotId] or shared it), kept to ask them afterwards how
  * the wind was: when the app said they could ride, from [start] to [end], and the lowest and highest mean wind it showed
- * for that time. The question is due at [askAt].
+ * for that time. The question is due once it is over, at [end].
  */
 public data class PlannedSession(
     val spotId: SpotId,
@@ -15,7 +15,6 @@ public data class PlannedSession(
     val end: Instant,
     val windLow: WindSpeed,
     val windHigh: WindSpeed,
-    val askAt: Instant,
 ) {
     /** Whether this and [other] share some time: a rider can be at only one of them. */
     public fun overlaps(other: PlannedSession): Boolean = start < other.end && other.start < end
