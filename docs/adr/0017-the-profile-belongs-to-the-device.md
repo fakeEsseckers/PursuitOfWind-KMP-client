@@ -48,3 +48,7 @@ The follow-up named above is in the server's repository since 2026-12-14 (its AD
 ## Update: what comes back after a reinstall (2026-12-29)
 
 The profile and the rider's own spots. There is no crew membership any more, and deleting the account erases the spots too ([ADR 0022](0022-own-spots-only.md)).
+
+## Update: the privacy policy (2026-12-31)
+
+The repository has one now, in [English](../privacy-policy.md) and [Russian](../privacy-policy.ru.md): it names the device-bound id and how to have the account deleted, also when the app is gone from the phone. The Profile tab and the welcome screen open it.

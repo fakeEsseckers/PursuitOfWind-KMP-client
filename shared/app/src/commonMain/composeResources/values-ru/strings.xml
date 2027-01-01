@@ -197,6 +197,10 @@
     <string name="welcome_point_decision">Чёткое «едем» или «не едем» по твоим спотам на сегодня и два дня вперёд</string>
     <string name="welcome_point_kite">Окно, нужный кайт и когда выезжать</string>
     <string name="action_get_started">Начать</string>
+    <!-- %1$s is welcome_consent_policy, the underlined part of the line. -->
+    <string name="welcome_consent">Продолжая, ты принимаешь %1$s</string>
+    <string name="welcome_consent_policy">политику конфиденциальности</string>
+    <string name="privacy_policy_open">открыть политику конфиденциальности</string>
 
     <!-- Profile -->
     <string name="profile_title">Профиль</string>

@@ -24,6 +24,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import id.esseckers.pursuitofwind.core.designsystem.theme.PursuitOfWindTheme
 import id.esseckers.pursuitofwind.core.link.AppLink
+import id.esseckers.pursuitofwind.core.platform.LinkLauncher
 import id.esseckers.pursuitofwind.data.fake.ControllableClock
 import id.esseckers.pursuitofwind.data.repository.ProfileRepository
 import id.esseckers.pursuitofwind.data.repository.SpotRepository
@@ -31,6 +32,7 @@ import id.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import id.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import id.esseckers.pursuitofwind.feature.spotdetail.alex
 import id.esseckers.pursuitofwind.feature.spotdetail.at
+import id.esseckers.pursuitofwind.testing.RecordingLinkLauncher
 import id.esseckers.pursuitofwind.testing.addSpot
 import id.esseckers.pursuitofwind.testing.addSpotOnMap
 import id.esseckers.pursuitofwind.testing.releaseMainDispatcher
@@ -138,6 +140,23 @@ class OnboardingNavigationTest {
                         .single()
                 assertEquals("Sand Spit" to 60.minutes, added.name to added.drive)
             }
+        }
+
+    @Test
+    fun `the privacy policy opens from Welcome and a message says so when nothing can`() =
+        runComposeUiTest {
+            val launcher = graph.koin.get<LinkLauncher>() as RecordingLinkLauncher
+            showApp()
+            waitForTag("welcome")
+
+            onNodeWithTag("welcome.privacy").performScrollTo().performClick()
+            assertEquals(listOf(PRIVACY_POLICY), launcher.opened)
+            onNodeWithTag("welcome").assertIsDisplayed()
+
+            launcher.result = false
+            onNodeWithTag("welcome.privacy").performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasText("No app could open the link")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("welcome").assertIsDisplayed()
         }
 
     @Test
@@ -257,5 +276,7 @@ class OnboardingNavigationTest {
     private companion object {
         /** Room, DataStore and the HTTP engine run on real threads here; leave room for a cold JVM on CI. */
         const val TIMEOUT_MS = 10_000L
+
+        const val PRIVACY_POLICY = "https://github.com/fakeEsseckers/PursuitOfWind-KMP-client/blob/main/docs/privacy-policy.md"
     }
 }

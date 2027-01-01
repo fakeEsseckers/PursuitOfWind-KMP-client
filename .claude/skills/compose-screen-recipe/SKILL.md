@@ -38,7 +38,7 @@ feature/today/
   di/TodayModule.kt             // factory<TodayRepository>, viewModel { }; listed in app/di/AppModules.kt
 ```
 
-A screen without one-off events has no `Effect` file and declares `Nothing`. A screen with no state at all (Welcome: text and one button) has only `view/` and calls its navigation lambda directly; it has no ViewModel. Everything in a feature package is `internal`: the iOS framework exports only `App()`, `MainViewController()`, `startPursuitOfWindIos()` and `openLink()`. A feature never imports another feature; what two features need moves to `core` or to `:shared:data`.
+A screen without one-off events has no `Effect` file and declares `Nothing`. A screen with no state at all (Welcome: text, one button and a link) has no ViewModel: its route in `navigation/` only passes the navigation lambda on and binds the link. Everything in a feature package is `internal`: the iOS framework exports only `App()`, `MainViewController()`, `startPursuitOfWindIos()` and `openLink()`. A feature never imports another feature; what two features need moves to `core` or to `:shared:data`.
 
 Shared code next to `feature/`:
 

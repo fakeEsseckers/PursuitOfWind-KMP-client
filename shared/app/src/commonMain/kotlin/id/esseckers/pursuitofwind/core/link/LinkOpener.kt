@@ -42,9 +42,10 @@ internal fun rememberForecastSourceOpener(
 }
 
 /**
- * What "Privacy policy" does in the Profile tab: opens the page with it in the app's language, through [launcher], and
- * when nothing can open it, says so in [snackbarHostState]. The pages are `docs/privacy-policy*.md` of this repository on
- * its main branch, so a change of the text needs no release; moving the files does.
+ * What the privacy policy's line on Welcome and its button in the Profile tab do: opens the page with it in the app's
+ * language, through [launcher], and when nothing can open it, says so in [snackbarHostState]. The pages are
+ * `docs/privacy-policy*.md` of this repository on its main branch, so a change of the text needs no release; moving the
+ * files does.
  */
 @Composable
 internal fun rememberPrivacyPolicyOpener(

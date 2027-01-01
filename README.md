@@ -69,7 +69,7 @@ Choices and trade-offs: [ADR 0006](docs/adr/0006-room-3-as-the-offline-cache.md)
 
 ## Onboarding and profile
 
-A new rider starts at a welcome screen that says what the app answers, then sets it up in two steps:
+A new rider starts at a welcome screen that says what the app answers. Under its "Get started" one line says that going on accepts the [privacy policy](docs/privacy-policy.md), and opens it: the profile goes to the server right after. Then the rider sets the app up in two steps:
 
 - **About you:** weight, level, and the kites they own (chips, up to ten). Units, language, notifications and "More settings" have defaults that suit most riders and are in the Profile tab, which one line says. "More settings" holds the riding hours (9:00 to 21:00 unless the rider changes them), the shortest session worth the drive, the longest drive and a personal wind range. Fields are checked against the limits in the API contract, and errors appear under their fields once the rider tries to continue.
 - **Your first spot:** three steps on the map ([Adding a spot](#adding-a-spot)), and then Today with the first answer. There is no way on without a spot: a rider who has a profile and no spot starts the app on this map. A rider whose account turns out to have spots, on a new installation, goes on to Today without adding another; a list that was never fetched says nothing about the spots, so such a start opens Today, which fetches it.
@@ -82,7 +82,7 @@ After that the app opens on Today, with Today, Spots and Profile as tabs. The Pr
 
 The profile also has the switch for [notifications](#notifications), off until the rider turns it on. There is no separate Settings screen: units, language and the alerts switch are in the profile.
 
-Near the end of the Profile tab, "Privacy policy" opens the page that says what is kept, why and for how long, in the app's language ([English](docs/privacy-policy.md), [Russian](docs/privacy-policy.ru.md)). It opens from the main branch, so a change of the text needs no release; the files must keep their names, which released builds carry.
+Near the end of the Profile tab, "Privacy policy" opens the same page, which says what is kept, why and for how long, in the app's language ([English](docs/privacy-policy.md), [Russian](docs/privacy-policy.ru.md)). It opens from the main branch, so a change of the text needs no release; the files must keep their names, which released builds carry.
 
 At the bottom of the Profile tab a quiet "Delete account" button removes the account for good. A dialog says what goes: the profile, the spots and the notification settings, for good. The request runs in the dialog; when it succeeds the phone forgets the user (tokens, installation id, settings, cached data; the language and the position question stay) and the app starts over at the welcome screen. The next sign-in from the same phone is a new, empty user. A rider the server no longer knows, for whatever reason, starts over the same way ([ADR 0019](docs/adr/0019-deleting-an-account.md)).
 

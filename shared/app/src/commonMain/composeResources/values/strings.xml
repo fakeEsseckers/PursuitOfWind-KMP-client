@@ -186,6 +186,10 @@
     <string name="welcome_point_decision">A clear GO or NO-GO for your spots, today and the next two days</string>
     <string name="welcome_point_kite">The window, the kite to take and when to leave</string>
     <string name="action_get_started">Get started</string>
+    <!-- %1$s is welcome_consent_policy, the underlined part of the line. -->
+    <string name="welcome_consent">By continuing, you accept the %1$s</string>
+    <string name="welcome_consent_policy">privacy policy</string>
+    <string name="privacy_policy_open">open the privacy policy</string>
 
     <!-- Profile -->
     <string name="profile_title">Profile</string>
