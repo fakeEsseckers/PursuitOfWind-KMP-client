@@ -33,7 +33,7 @@ What the server keeps are the coordinates of the spot you marked yourself. Every
 
 ## Who receives data
 
-- **Railway** hosts the server and the database. Where they are kept: TODO_REGION.
+- **Railway** hosts the server and the database. Where they are kept: Virginia, USA.
 - **Open-Meteo** receives from our server the coordinates of a place, rounded to a hundredth of a degree (about a kilometre), without anything about whose spot it is.
 - **OpenFreeMap** provides the map, including the small maps of your spots. The phone asks it directly, so the service sees the IP address and the parts of the map shown on the screen.
 - **Google Maps** opens when you press "Route". Google receives the spot's coordinates, and its own rules apply from there.
