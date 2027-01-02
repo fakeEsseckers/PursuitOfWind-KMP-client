@@ -150,6 +150,11 @@
     <string name="details_wind">%1$s, gusts %2$s, wind %3$s</string>
     <string name="details_temperature">%1$d °C</string>
 
+    <!-- The wind over the small map of a spot: %1$s is "21 kn", %2$s where it comes from -->
+    <string name="map_wind">%1$s %2$s</string>
+    <string name="map_wind_at">%1$s, %2$s</string>
+    <string name="map_wind_now">Wind now: %1$s</string>
+
     <!-- Where the wind comes from -->
     <string name="compass_n_long">from the north</string>
     <string name="compass_ne_long">from the northeast</string>
@@ -186,6 +191,10 @@
     <string name="welcome_point_decision">A clear GO or NO-GO for your spots, today and the next two days</string>
     <string name="welcome_point_kite">The window, the kite to take and when to leave</string>
     <string name="action_get_started">Get started</string>
+    <!-- %1$s is welcome_consent_policy, the underlined part of the line. -->
+    <string name="welcome_consent">By continuing, you accept the %1$s</string>
+    <string name="welcome_consent_policy">privacy policy</string>
+    <string name="privacy_policy_open">open the privacy policy</string>
 
     <!-- Profile -->
     <string name="profile_title">Profile</string>
@@ -237,6 +246,10 @@
     <string name="profile_error_wind_order">Must be above your lowest wind</string>
     <string name="profile_fix_fields">Check the fields marked above.</string>
     <string name="profile_saved">Profile saved</string>
+
+    <!-- What the app keeps about the rider: a quiet button near the end of the Profile tab, and the page it opens -->
+    <string name="profile_privacy">Privacy policy</string>
+    <string name="privacy_policy_link">https://github.com/fakeEsseckers/PursuitOfWind-KMP-client/blob/main/docs/privacy-policy.md</string>
 
     <!-- Deleting the account: a quiet button at the end of the Profile tab, and its dialog -->
     <string name="profile_delete_account">Delete account</string>

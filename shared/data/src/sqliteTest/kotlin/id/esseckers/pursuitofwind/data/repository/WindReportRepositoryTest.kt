@@ -19,16 +19,16 @@ import kotlin.time.Duration.Companion.minutes
 /** The questions kept for the rider: when they are due, and when they go. */
 class WindReportRepositoryTest {
     @Test
-    fun `a session is due from its time on until the rider no longer remembers the wind`() =
+    fun `a session is due once it is over until the rider no longer remembers the wind`() =
         runTest {
             world {
                 val alex = device()
                 alex.reports.plan(sandbank).value()
 
                 assertEquals(emptyList(), alex.reports.due().value())
-                clock.set(sandbank.askAt - 1.minutes)
+                clock.set(sandbank.end - 1.minutes)
                 assertEquals(emptyList(), alex.reports.due().value())
-                clock.set(sandbank.askAt)
+                clock.set(sandbank.end)
                 assertEquals(listOf(sandbank), alex.reports.due().value())
                 clock.set(sandbank.end + 3.days - 1.minutes)
                 assertEquals(listOf(sandbank), alex.reports.due().value())
@@ -43,11 +43,11 @@ class WindReportRepositoryTest {
             world {
                 val alex = device()
                 val moved = sandbank.copy(start = sandbank.start + 1.hours, end = sandbank.end + 1.hours, windHigh = WindSpeed(12.0))
-                val elsewhere = sandbank.copy(spotId = SpotId("spt_0002"), askAt = sandbank.askAt + 1.minutes)
-                val nextDay = sandbank.copy(start = sandbank.start + 1.days, end = sandbank.end + 1.days, askAt = sandbank.askAt + 1.days)
+                val elsewhere = sandbank.copy(spotId = SpotId("spt_0002"), end = sandbank.end + 2.hours)
+                val nextDay = sandbank.copy(start = sandbank.start + 1.days, end = sandbank.end + 1.days)
                 listOf(nextDay, elsewhere, sandbank, moved).forEach { alex.reports.plan(it).value() }
 
-                clock.set(nextDay.askAt)
+                clock.set(nextDay.end)
 
                 assertEquals(listOf(moved, elsewhere, nextDay), alex.reports.due().value())
             }
@@ -62,7 +62,7 @@ class WindReportRepositoryTest {
                 alex.addSpot()
                 val elsewhere = sandbank.copy(spotId = SpotId("spt_0002"), start = sandbank.end - 1.hours, end = sandbank.end + 3.hours)
                 val later = sandbank.copy(spotId = SpotId("spt_0003"), start = sandbank.end, end = sandbank.end + 3.hours)
-                clock.set(sandbank.askAt)
+                clock.set(later.end)
                 listOf(sandbank, elsewhere, later).forEach { alex.reports.plan(it).value() }
 
                 alex.reports.answer(sandbank, WindAnswer.DID_NOT_RIDE).value()
@@ -81,7 +81,7 @@ class WindReportRepositoryTest {
             world {
                 val alex = device(recording(this@runTest, sent))
                 val spot = alex.addSpot()
-                clock.set(sandbank.askAt)
+                clock.set(sandbank.end)
                 alex.reports.plan(sandbank).value()
                 server.networkMode = NetworkMode.OFFLINE
                 alex.reports.answer(sandbank.copy(spotId = spot.id, start = sandbank.start - 1.days), WindAnswer.DID_NOT_RIDE).value()
@@ -102,7 +102,7 @@ class WindReportRepositoryTest {
                 val alex = device()
                 val other = sandbank.copy(spotId = SpotId("spt_0002"))
                 listOf(sandbank, other).forEach { alex.reports.plan(it).value() }
-                clock.set(sandbank.askAt)
+                clock.set(sandbank.end)
                 alex.settingsFile.edit { it[PLANNED] = it[PLANNED]!!.replaceFirst("\"windLowMps\":8.23", "\"windLowMps\":\"calm\"") }
                 alex.settingsFile.edit { it[UNSENT] = """[{"spotId":"spt_0001","key":"k","report":{"answer":"MAYBE"}}, 7]""" }
 
@@ -121,7 +121,7 @@ class WindReportRepositoryTest {
             world {
                 val alex = device()
                 alex.reports.plan(sandbank).value()
-                clock.set(sandbank.askAt)
+                clock.set(sandbank.end)
                 alex.disk.full = true
 
                 assertEquals(AppError.Storage, alex.reports.plan(sandbank).errorOrNull())

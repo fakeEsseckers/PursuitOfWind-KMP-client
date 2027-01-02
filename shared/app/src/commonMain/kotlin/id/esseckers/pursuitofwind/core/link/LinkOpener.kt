@@ -7,6 +7,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import id.esseckers.pursuitofwind.core.platform.LinkLauncher
 import id.esseckers.pursuitofwind.core.resources.Res
 import id.esseckers.pursuitofwind.core.resources.link_failed
+import id.esseckers.pursuitofwind.core.resources.privacy_policy_link
 import id.esseckers.pursuitofwind.core.resources.route_failed
 import id.esseckers.pursuitofwind.data.model.GeoPoint
 import kotlinx.coroutines.launch
@@ -38,6 +39,22 @@ internal fun rememberForecastSourceOpener(
 ): () -> Unit {
     val open = rememberLinkOpener(snackbarHostState, stringResource(Res.string.link_failed), launcher)
     return remember(open) { { open(FORECAST_SOURCE_LINK) } }
+}
+
+/**
+ * What the privacy policy's line on Welcome and its button in the Profile tab do: opens the page with it in the app's
+ * language, through [launcher], and when nothing can open it, says so in [snackbarHostState]. The pages are
+ * `docs/privacy-policy*.md` of this repository on its main branch, so a change of the text needs no release; moving the
+ * files does.
+ */
+@Composable
+internal fun rememberPrivacyPolicyOpener(
+    snackbarHostState: SnackbarHostState,
+    launcher: LinkLauncher = koinInject(),
+): () -> Unit {
+    val open = rememberLinkOpener(snackbarHostState, stringResource(Res.string.link_failed), launcher)
+    val page = stringResource(Res.string.privacy_policy_link)
+    return remember(open, page) { { open(page) } }
 }
 
 /**

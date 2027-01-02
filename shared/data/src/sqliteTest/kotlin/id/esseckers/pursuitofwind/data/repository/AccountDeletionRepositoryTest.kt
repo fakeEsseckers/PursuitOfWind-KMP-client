@@ -41,7 +41,7 @@ class AccountDeletionRepositoryTest {
         alerts.setEnabled(true).value()
         val start = clock.now() + 5.hours
         alerts.saveNotified(listOf(NotifiedWindow(spot.id, LocalDate(2026, 7, 16), start, start + 3.hours))).value()
-        val session = PlannedSession(spot.id, start, start + 3.hours, WindSpeed(8.0), WindSpeed(10.0), askAt = start + 3.hours)
+        val session = PlannedSession(spot.id, start, start + 3.hours, WindSpeed(8.0), WindSpeed(10.0))
         reports.plan(session).value()
         settings.answerPlannedSession(UnsentWindReport(spot.id, "key", session.toReport(WindAnswer.WEAKER))) { it }
         assertTrue(preferences.claimLocationAsk().value())

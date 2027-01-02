@@ -159,6 +159,11 @@
     <string name="details_wind">%1$s, порывы %2$s, ветер %3$s</string>
     <string name="details_temperature">%1$d °C</string>
 
+    <!-- The wind over the small map of a spot: %1$s is "21 уз", %2$s where it comes from -->
+    <string name="map_wind">%2$s %1$s</string>
+    <string name="map_wind_at">%1$s, %2$s</string>
+    <string name="map_wind_now">Ветер сейчас: %1$s</string>
+
     <!-- Where the wind comes from -->
     <string name="compass_n_long">северный</string>
     <string name="compass_ne_long">северо-восточный</string>
@@ -197,6 +202,10 @@
     <string name="welcome_point_decision">Чёткое «едем» или «не едем» по твоим спотам на сегодня и два дня вперёд</string>
     <string name="welcome_point_kite">Окно, нужный кайт и когда выезжать</string>
     <string name="action_get_started">Начать</string>
+    <!-- %1$s is welcome_consent_policy, the underlined part of the line. -->
+    <string name="welcome_consent">Продолжая, ты принимаешь %1$s</string>
+    <string name="welcome_consent_policy">политику конфиденциальности</string>
+    <string name="privacy_policy_open">открыть политику конфиденциальности</string>
 
     <!-- Profile -->
     <string name="profile_title">Профиль</string>
@@ -248,6 +257,10 @@
     <string name="profile_error_wind_order">Должен быть больше минимального</string>
     <string name="profile_fix_fields">Проверь отмеченные поля выше.</string>
     <string name="profile_saved">Профиль сохранён</string>
+
+    <!-- What the app keeps about the rider: a quiet button near the end of the Profile tab, and the page it opens -->
+    <string name="profile_privacy">Политика конфиденциальности</string>
+    <string name="privacy_policy_link">https://github.com/fakeEsseckers/PursuitOfWind-KMP-client/blob/main/docs/privacy-policy.ru.md</string>
 
     <!-- Deleting the account: a quiet button at the end of the Profile tab, and its dialog -->
     <string name="profile_delete_account">Удалить аккаунт</string>

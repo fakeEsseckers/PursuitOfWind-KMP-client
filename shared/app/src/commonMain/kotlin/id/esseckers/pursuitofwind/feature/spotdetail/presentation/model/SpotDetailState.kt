@@ -49,8 +49,9 @@ internal data class SpotDetailState(
         ) : Content
 
         /**
-         * The forecast of one [day]: the [map] preview of the spot above the [chart], and the [selected] hour; [nowOffset]
-         * is how far into the chart's first hour the current time is, from 0 to 1, or null when the day is not today.
+         * The forecast of one [day]: the [map] preview of the spot above the [chart], with the wind of the [selected] hour
+         * over it, and that hour in words; [nowOffset] is how far into the chart's first hour the current time is, from 0 to
+         * 1, or null when the day is not today.
          * Each part keeps its instance while it does not change, so Compose redraws only what did.
          */
         data class Ready(

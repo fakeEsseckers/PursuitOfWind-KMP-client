@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -50,8 +51,8 @@ import kotlin.test.assertTrue
 /**
  * The links the app hands to other apps, with the app's real screens on the real data layer. "Route": a press on a GO day
  * of Today, and on a spot's forecast, hands the system the link to that spot's place. The credit under a forecast hands it
- * the site of the forecast's source. Each says so in a message when nothing can open the link. The system's link opening
- * is a [RecordingLinkLauncher].
+ * the site of the forecast's source, and "Privacy policy" in the Profile tab the page with it. Each says so in a message
+ * when nothing can open the link. The system's link opening is a [RecordingLinkLauncher].
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class RouteNavigationTest {
@@ -189,6 +190,40 @@ class RouteNavigationTest {
             assertEquals(listOf(FORECAST_SOURCE, FORECAST_SOURCE), launcher.opened)
         }
 
+    @Test
+    fun `Privacy policy in the Profile tab opens the page with it and a message says so when nothing can`() =
+        runComposeUiTest {
+            showApp()
+            openProfile()
+
+            onNodeWithTag("profile.privacy").performScrollTo().performClick()
+            assertEquals(listOf(PRIVACY_POLICY), launcher.opened)
+            onNodeWithText("No app could open the link").assertDoesNotExist()
+
+            launcher.result = false
+            onNodeWithTag("profile.privacy").performClick()
+            waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasText("No app could open the link")).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(listOf(PRIVACY_POLICY, PRIVACY_POLICY), launcher.opened)
+        }
+
+    @Test
+    fun `Privacy policy opens in Russian for a rider who reads the app in Russian`() =
+        runComposeUiTest {
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            showApp()
+            openProfile()
+
+            onNodeWithTag("profile.privacy").performScrollTo().assert(hasText("Политика конфиденциальности")).performClick()
+
+            assertEquals(listOf(PRIVACY_POLICY_RU), launcher.opened)
+        }
+
+    private fun ComposeUiTest.openProfile() {
+        waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("tab.profile")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("tab.profile").performClick()
+        waitUntil(timeoutMillis = TIMEOUT_MS) { onAllNodes(hasTestTag("profile.privacy")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     /** The app on the test graph, at Today. */
     private fun ComposeUiTest.showApp() {
         setContent {
@@ -207,5 +242,9 @@ class RouteNavigationTest {
 
         /** Where the credit under a forecast leads. */
         const val FORECAST_SOURCE = "https://open-meteo.com/"
+
+        /** The pages with the privacy policy. Released builds carry these links, so the files stay where they are. */
+        const val PRIVACY_POLICY = "https://github.com/fakeEsseckers/PursuitOfWind-KMP-client/blob/main/docs/privacy-policy.md"
+        const val PRIVACY_POLICY_RU = "https://github.com/fakeEsseckers/PursuitOfWind-KMP-client/blob/main/docs/privacy-policy.ru.md"
     }
 }

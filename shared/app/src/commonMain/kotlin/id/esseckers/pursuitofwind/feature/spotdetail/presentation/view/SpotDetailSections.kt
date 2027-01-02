@@ -38,8 +38,10 @@ import id.esseckers.pursuitofwind.core.resources.decimal_separator
 import id.esseckers.pursuitofwind.core.resources.details_temperature
 import id.esseckers.pursuitofwind.core.resources.details_wind
 import id.esseckers.pursuitofwind.core.resources.today_kite
+import id.esseckers.pursuitofwind.core.ui.compassWords
 import id.esseckers.pursuitofwind.core.ui.formatKiteSize
 import id.esseckers.pursuitofwind.core.ui.reasonLabel
+import id.esseckers.pursuitofwind.core.ui.windText
 import id.esseckers.pursuitofwind.data.model.GeoPoint
 import id.esseckers.pursuitofwind.engine.model.Verdict
 import id.esseckers.pursuitofwind.feature.spotdetail.presentation.model.HourDetailsUi

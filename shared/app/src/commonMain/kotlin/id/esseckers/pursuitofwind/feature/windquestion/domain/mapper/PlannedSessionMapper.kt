@@ -10,17 +10,14 @@ import id.esseckers.pursuitofwind.engine.model.ForecastHour
 import id.esseckers.pursuitofwind.engine.model.SpotForecast
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlin.time.Duration
 import kotlin.time.Instant
 
 /**
- * The session a rider sets out for when they open the way to a spot or share it at [now]. The question about it is due when
- * its window is over, or [askAfter] from [now] in a build for testing.
+ * The session a rider sets out for when they open the way to a spot or share it at [now].
  */
 internal class PlannedSessionMapper(
     private val now: Instant,
     private val riderZone: TimeZone,
-    private val askAfter: Duration?,
 ) {
     /**
      * The window the app recommends at [spot] on [date], or its next one without a date: the same times and wind as on the
@@ -50,7 +47,6 @@ internal class PlannedSessionMapper(
                 end = window.end,
                 windLow = winds.min(),
                 windHigh = winds.max(),
-                askAt = askAfter?.let { now + it } ?: window.end,
             )
         }
     }

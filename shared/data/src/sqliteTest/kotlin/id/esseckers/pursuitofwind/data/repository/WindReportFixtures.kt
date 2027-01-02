@@ -24,7 +24,6 @@ internal val sandbank =
         end = THURSDAY_MORNING + 8.hours,
         windLow = WindSpeed(8.23),
         windHigh = WindSpeed(10.81),
-        askAt = THURSDAY_MORNING + 8.hours,
     )
 
 /** An engine to the world's server that notes each report the server has taken in [sent]; [fails] get a `500`. */

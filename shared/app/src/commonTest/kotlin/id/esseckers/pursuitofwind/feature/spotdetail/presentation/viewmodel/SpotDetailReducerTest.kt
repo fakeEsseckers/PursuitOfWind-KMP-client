@@ -92,7 +92,9 @@ class SpotDetailReducerTest {
 
         assertEquals(at(SATURDAY, 10), after.selected.start)
         assertSame(before.chart, after.chart)
-        assertSame(before.map, after.map)
+        // The map is the same picture, with the wind of the new hour over it.
+        assertEquals("10:00", after.map.wind?.time)
+        assertEquals(before.map, after.map.copy(wind = before.map.wind))
     }
 
     @Test

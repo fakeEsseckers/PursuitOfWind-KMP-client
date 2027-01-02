@@ -3,6 +3,7 @@ package id.esseckers.pursuitofwind.feature.spots.presentation.viewmodel
 import androidx.lifecycle.viewModelScope
 import id.esseckers.pursuitofwind.core.launchFinishing
 import id.esseckers.pursuitofwind.core.mvi.MviViewModel
+import id.esseckers.pursuitofwind.core.ticks
 import id.esseckers.pursuitofwind.core.ui.SPOT_DRIVE_STEPS
 import id.esseckers.pursuitofwind.core.ui.Step
 import id.esseckers.pursuitofwind.core.ui.message
@@ -13,19 +14,25 @@ import id.esseckers.pursuitofwind.data.model.Spot
 import id.esseckers.pursuitofwind.engine.model.SpotId
 import id.esseckers.pursuitofwind.feature.spots.domain.entity.RemovedSpot
 import id.esseckers.pursuitofwind.feature.spots.domain.repository.SpotsRepository
+import id.esseckers.pursuitofwind.feature.spots.presentation.mapper.WindNowMapper
 import id.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsEffect
 import id.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsIntent
 import id.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsState
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 
 /**
  * The Spots tab in MVI. It starts with the spots as the app read them last, so they are there from its first frame, and
  * while it is shown, the cached spots come in as results. It fetches them only when they never were, and when the rider
- * pulls: the rider alone changes them, and Today fetches them with the forecasts. Changes are saved as the rider makes
+ * pulls: the rider alone changes them, and Today fetches them with the forecasts. The wind on their maps comes from those
+ * cached forecasts, for the hour it is now by the [clock], which is asked every [TICK]. Changes are saved as the rider makes
  * them and show at once:
  *
  * - One save at a time per spot. Taps while it runs only change the edit in the state, and the running save sends the
@@ -39,6 +46,7 @@ import kotlin.time.Duration.Companion.minutes
  */
 internal class SpotsViewModel(
     private val repository: SpotsRepository,
+    private val clock: Clock,
 ) : MviViewModel<SpotsState, SpotsIntent, SpotsResult, SpotsEffect>(firstState(repository.latest), SpotsReducer) {
     override fun onIntent(intent: SpotsIntent) {
         when (intent) {
@@ -57,6 +65,12 @@ internal class SpotsViewModel(
     }
 
     override fun bind(): Flow<SpotsResult> =
+        merge(
+            spots(),
+            combine(repository.forecasts, clock.ticks(TICK), WindNowMapper::map).distinctUntilChanged().map { SpotsResult.WindChanged(it) },
+        )
+
+    private fun spots(): Flow<SpotsResult> =
         repository.spots
             .map<_, SpotsResult> { SpotsResult.DataChanged(it) }
             .onStart {
@@ -180,6 +194,10 @@ internal class SpotsViewModel(
                 }
             }
         }
+    }
+
+    private companion object {
+        val TICK = 1.minutes
     }
 }
 

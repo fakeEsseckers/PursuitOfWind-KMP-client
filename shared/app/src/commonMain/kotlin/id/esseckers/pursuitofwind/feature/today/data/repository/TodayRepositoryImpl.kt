@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
@@ -80,11 +79,5 @@ internal class TodayRepositoryImpl(
         spots.forecastChoice
             .map { choice -> choice.inForecast.value.map { it.id } }
             .distinctUntilChanged()
-            .flatMapLatest { ids ->
-                if (ids.isEmpty()) {
-                    flowOf(emptyMap())
-                } else {
-                    combine(ids.map { id -> forecasts.forecast(id).map { id to it } }) { pairs -> pairs.toMap() }
-                }
-            }
+            .flatMapLatest { forecasts.forecastsOf(it) }
 }

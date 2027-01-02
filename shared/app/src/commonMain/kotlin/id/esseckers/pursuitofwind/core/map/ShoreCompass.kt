@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -63,10 +64,22 @@ internal fun ShoreCompass(
                 Modifier
                     .offset { label }
                     .background(arrow, MaterialTheme.shapes.small)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .padding(horizontal = 6.dp, vertical = LABEL_PADDING),
         )
     }
 }
+
+/** How far up from its middle a [ShoreCompass] reaches with its label on the side of the [water], when north is up. */
+@Composable
+internal fun shoreReachUp(water: Bearing): Dp {
+    val label = lineHeight(MaterialTheme.typography.labelLarge) + LABEL_PADDING * 2
+    val towardsWater = (RING_SIZE / 2 + LABEL_GAP) * cos(water.degrees * PI / HALF_TURN_DEG).toFloat()
+    return maxOf(RING_SIZE / 2 + OUTLINE, towardsWater + label / 2)
+}
+
+/** How tall a line of text in this [style] is, at the rider's font size. */
+@Composable
+internal fun lineHeight(style: TextStyle): Dp = with(LocalDensity.current) { style.lineHeight.toDp() }
 
 /** Where the label sits: just outside the ring, towards the water. */
 @Composable
@@ -126,6 +139,7 @@ private val RING_SIZE: Dp = 112.dp
 private val RING_WIDTH: Dp = 14.dp
 private val OUTLINE: Dp = 3.dp
 private val LABEL_GAP: Dp = 22.dp
+private val LABEL_PADDING: Dp = 2.dp
 private val ARROW_HEAD: Dp = 14.dp
 private val ARROW_WIDTH: Dp = 4.dp
 

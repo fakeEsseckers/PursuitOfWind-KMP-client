@@ -68,6 +68,23 @@ class ForecastRepositoryTest {
         }
 
     @Test
+    fun `the forecasts of several spots come together and a spot without one has no hours`() =
+        runTest {
+            world {
+                val alex = device()
+                val (bay, lagoon) = listOf("Nordstrand Bay", "Salt Lagoon").map { alex.addSpot(it).id }
+                alex.forecasts.refresh(bay).value()
+
+                val together = alex.forecasts.forecastsOf(listOf(bay, lagoon)).first()
+
+                assertEquals(setOf(bay, lagoon), together.keys)
+                assertEquals(alex.forecasts.forecast(bay).first(), together[bay])
+                assertEquals(Cached(emptyList(), updatedAt = null), together[lagoon])
+                assertEquals(emptyMap(), alex.forecasts.forecastsOf(emptyList()).first())
+            }
+        }
+
+    @Test
     fun `cached profile spots and forecasts go into the decision engine unchanged`() =
         runTest {
             world {

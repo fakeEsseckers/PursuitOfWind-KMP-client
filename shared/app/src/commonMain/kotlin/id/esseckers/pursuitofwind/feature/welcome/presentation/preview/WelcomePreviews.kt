@@ -7,8 +7,8 @@ import id.esseckers.pursuitofwind.feature.welcome.presentation.view.WelcomeScree
 
 @Preview
 @Composable
-private fun WelcomePreview() = PursuitOfWindTheme(darkTheme = false) { WelcomeScreen(onGetStarted = {}) }
+private fun WelcomePreview() = PursuitOfWindTheme(darkTheme = false) { WelcomeScreen(onGetStarted = {}, onOpenPrivacyPolicy = {}) }
 
 @Preview
 @Composable
-private fun WelcomeDarkPreview() = PursuitOfWindTheme(darkTheme = true) { WelcomeScreen(onGetStarted = {}) }
+private fun WelcomeDarkPreview() = PursuitOfWindTheme(darkTheme = true) { WelcomeScreen(onGetStarted = {}, onOpenPrivacyPolicy = {}) }

@@ -9,15 +9,24 @@ import id.esseckers.pursuitofwind.data.model.Spot
 import id.esseckers.pursuitofwind.data.model.errorOrNull
 import id.esseckers.pursuitofwind.data.model.outcomeOf
 import id.esseckers.pursuitofwind.data.model.valueOrNull
+import id.esseckers.pursuitofwind.data.repository.ForecastRepository
+import id.esseckers.pursuitofwind.data.repository.ProfileRepository
 import id.esseckers.pursuitofwind.data.repository.SpotRepository
 import id.esseckers.pursuitofwind.data.repository.WindowAlertsRepository
+import id.esseckers.pursuitofwind.engine.model.SpotForecast
 import id.esseckers.pursuitofwind.engine.model.SpotId
 import id.esseckers.pursuitofwind.feature.spots.domain.entity.RemovedSpot
+import id.esseckers.pursuitofwind.feature.spots.domain.entity.SpotForecastsEntity
 import id.esseckers.pursuitofwind.feature.spots.domain.repository.SpotsRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -29,6 +38,8 @@ import kotlin.time.Duration
  */
 internal class SpotsRepositoryImpl(
     private val shared: SpotRepository,
+    private val profiles: ProfileRepository,
+    private val cachedForecasts: ForecastRepository,
     private val alerts: WindowAlertsRepository,
 ) : SpotsRepository {
     /** One write at a time, in the order asked for: the lock is fair, and a write takes it before it suspends. */
@@ -37,6 +48,24 @@ internal class SpotsRepositoryImpl(
     private val read = MutableStateFlow<ForecastChoice?>(null)
 
     override val spots: Flow<ForecastChoice> = shared.forecastChoice
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val forecasts: Flow<SpotForecastsEntity> =
+        shared.spots
+            .map { it.value }
+            .distinctUntilChanged()
+            .flatMapLatest { spots ->
+                combine(profiles.profile, cachedForecasts.forecastsOf(spots.map { it.id })) { profile, forecasts ->
+                    SpotForecastsEntity(
+                        profile = profile.value,
+                        spots =
+                            spots.map { spot ->
+                                val (hours, updatedAt) = forecasts.getValue(spot.id)
+                                Cached(SpotForecast(spot.toSpotConfig(), hours), updatedAt)
+                            },
+                    )
+                }
+            }
 
     override val latest: ForecastChoice? get() = read.value
 

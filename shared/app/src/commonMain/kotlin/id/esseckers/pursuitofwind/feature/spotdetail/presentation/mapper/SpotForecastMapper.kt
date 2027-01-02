@@ -1,5 +1,6 @@
 package id.esseckers.pursuitofwind.feature.spotdetail.presentation.mapper
 
+import id.esseckers.pursuitofwind.core.map.MapWindUi
 import id.esseckers.pursuitofwind.core.ui.Compass
 import id.esseckers.pursuitofwind.core.ui.DayLabel
 import id.esseckers.pursuitofwind.core.ui.dayLabelOf
@@ -103,6 +104,17 @@ internal class SpotForecastMapper(
             compass = Compass.of(verdict.wind.bearing.degrees),
             kiteM2 = verdict.recommendedKiteM2,
             tempC = hour.tempC.roundToInt(),
+        )
+    }
+
+    /** The wind of the hour at [index], for the map above the chart. */
+    fun wind(index: Int): MapWindUi {
+        val wind = verdicts[index].wind
+        return MapWindUi(
+            from = wind.bearing,
+            speed = wind.mean,
+            unit = profile.windUnit,
+            time = localHourLabel(forecast[index].start, zone),
         )
     }
 

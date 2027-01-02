@@ -2,6 +2,14 @@ package id.esseckers.pursuitofwind.core.ui
 
 import androidx.compose.runtime.Composable
 import id.esseckers.pursuitofwind.core.resources.Res
+import id.esseckers.pursuitofwind.core.resources.compass_e_long
+import id.esseckers.pursuitofwind.core.resources.compass_n_long
+import id.esseckers.pursuitofwind.core.resources.compass_ne_long
+import id.esseckers.pursuitofwind.core.resources.compass_nw_long
+import id.esseckers.pursuitofwind.core.resources.compass_s_long
+import id.esseckers.pursuitofwind.core.resources.compass_se_long
+import id.esseckers.pursuitofwind.core.resources.compass_sw_long
+import id.esseckers.pursuitofwind.core.resources.compass_w_long
 import id.esseckers.pursuitofwind.core.resources.reason_cold
 import id.esseckers.pursuitofwind.core.resources.reason_dark
 import id.esseckers.pursuitofwind.core.resources.reason_day_dark_later
@@ -94,6 +102,13 @@ internal fun windUnitLabel(unit: WindUnit): StringResource =
         WindUnit.BEAUFORT -> Res.string.unit_beaufort
     }
 
+/** `18 kn`. */
+@Composable
+internal fun windText(
+    value: Int,
+    unit: WindUnit,
+): String = stringResource(Res.string.wind_single, value, stringResource(windUnitLabel(unit)))
+
 /** `18–22 kn`, or `20 kn` when both ends are the same. */
 @Composable
 internal fun windRangeText(
@@ -120,3 +135,16 @@ internal suspend fun windRangeMessage(
         else -> getString(Res.string.wind_range, low, high, unitLabel)
     }
 }
+
+/** `from the northwest`: where the wind comes from, in words. */
+internal fun compassWords(compass: Compass): StringResource =
+    when (compass) {
+        Compass.N -> Res.string.compass_n_long
+        Compass.NE -> Res.string.compass_ne_long
+        Compass.E -> Res.string.compass_e_long
+        Compass.SE -> Res.string.compass_se_long
+        Compass.S -> Res.string.compass_s_long
+        Compass.SW -> Res.string.compass_sw_long
+        Compass.W -> Res.string.compass_w_long
+        Compass.NW -> Res.string.compass_nw_long
+    }

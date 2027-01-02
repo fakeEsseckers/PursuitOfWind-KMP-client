@@ -58,7 +58,7 @@ import id.esseckers.pursuitofwind.feature.spotdetail.presentation.navigation.Spo
 import id.esseckers.pursuitofwind.feature.spotmap.presentation.navigation.SpotMapRoute
 import id.esseckers.pursuitofwind.feature.spots.presentation.navigation.SpotsRoute
 import id.esseckers.pursuitofwind.feature.today.presentation.navigation.TodayRoute
-import id.esseckers.pursuitofwind.feature.welcome.presentation.view.WelcomeScreen
+import id.esseckers.pursuitofwind.feature.welcome.presentation.navigation.WelcomeRoute
 import id.esseckers.pursuitofwind.feature.windquestion.presentation.navigation.WindQuestionRoute
 import id.esseckers.pursuitofwind.feature.windquestion.presentation.viewmodel.WindQuestionViewModel
 import kotlinx.datetime.LocalDate
@@ -156,7 +156,7 @@ private fun entries(
 /** Welcome, the rider's profile, and the map to add the first spot, which the screens that show spots open too. */
 private fun EntryProviderScope<NavKey>.onboarding(navigator: Navigator) {
     entry<Destination.Welcome> {
-        WelcomeScreen(onGetStarted = { navigator.open(Destination.SetUpProfile) })
+        WelcomeRoute(onGetStarted = { navigator.open(Destination.SetUpProfile) })
     }
     entry<Destination.SetUpProfile> { key ->
         ProfileRoute(
