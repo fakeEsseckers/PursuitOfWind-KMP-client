@@ -218,6 +218,21 @@ class SpotsScreenTest {
         }
 
     @Test
+    fun `the small map says the wind there now and nothing for a spot without a forecast`() =
+        runComposeUiTest {
+            show(SpotsPreviewData.ready)
+
+            onNodeWithTag("myspots.map.lake-weiss.wind")
+                .assert(hasText("6 kn from the east"))
+                .assert(hasContentDescription("Wind now: 6 kn from the east"))
+            scrollTo("myspots.card.nordstrand-bay")
+            onNodeWithTag("myspots.map.nordstrand-bay.wind").assert(hasText("21 kn from the southwest"))
+            scrollTo("myspots.card.salt-lagoon")
+            onNodeWithTag("myspots.map.salt-lagoon.wind").assertDoesNotExist()
+            assertEquals(null, assertNotNull(map.preview).wind)
+        }
+
+    @Test
     fun `the tabs turn between the forecast and all spots and there is no refresh button`() =
         runComposeUiTest {
             show(SpotsPreviewData.ready)

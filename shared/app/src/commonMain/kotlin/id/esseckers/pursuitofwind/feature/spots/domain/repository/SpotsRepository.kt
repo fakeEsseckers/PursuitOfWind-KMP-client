@@ -7,6 +7,7 @@ import id.esseckers.pursuitofwind.data.model.Outcome
 import id.esseckers.pursuitofwind.data.model.Spot
 import id.esseckers.pursuitofwind.engine.model.SpotId
 import id.esseckers.pursuitofwind.feature.spots.domain.entity.RemovedSpot
+import id.esseckers.pursuitofwind.feature.spots.domain.entity.SpotForecastsEntity
 import kotlinx.coroutines.flow.Flow
 import kotlin.time.Duration
 
@@ -20,6 +21,9 @@ import kotlin.time.Duration
 internal interface SpotsRepository {
     /** The spots by name, as cached, and which of them the rider left out of the forecast; emits again on every change. */
     val spots: Flow<ForecastChoice>
+
+    /** The cached forecasts of all the spots, in the daily forecast or not; emits again on every change. */
+    val forecasts: Flow<SpotForecastsEntity>
 
     /** What [spots] gave last, there at once for the first frame of the tab; null while [follow] has not read them. */
     val latest: ForecastChoice?

@@ -253,6 +253,18 @@ class SpotDetailScreenTest {
         }
 
     @Test
+    fun `the map says the wind of the selected hour and a tap on those words opens the map too`() =
+        runComposeUiTest {
+            show(data.ready)
+            val hour = (data.ready.content as SpotDetailState.Content.Ready).selected
+
+            val words = "${hour.time}, ${hour.mean} kn from the southwest"
+            onNodeWithTag("spot.map.wind").assert(hasText(words)).performTouchInput { click() }
+
+            assertEquals(1, mapOpened)
+        }
+
+    @Test
     fun `the preview tells the screen whether the base map loaded and a failure puts a quiet placeholder in its place`() =
         runComposeUiTest {
             var state by mutableStateOf(data.ready)
@@ -281,6 +293,9 @@ class SpotDetailScreenTest {
             onNodeWithTag("spot.chart").assertIsDisplayed()
             onNodeWithTag("spot.details").assertIsDisplayed()
             onNodeWithTag("spot.map").assert(hasClickAction())
+            // The wind is known without a map: its words stay, and nothing streams under the placeholder.
+            onNodeWithTag("spot.map.wind").assertIsDisplayed()
+            assertEquals(null, runOnIdle { checkNotNull(map.preview).wind })
             assertEquals(listOf<SpotDetailIntent>(SpotDetailIntent.BaseMap(loaded = false)), intents)
         }
 

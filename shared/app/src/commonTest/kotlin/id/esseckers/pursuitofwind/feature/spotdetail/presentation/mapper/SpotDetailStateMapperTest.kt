@@ -1,5 +1,6 @@
 package id.esseckers.pursuitofwind.feature.spotdetail.presentation.mapper
 
+import id.esseckers.pursuitofwind.core.map.MapWindUi
 import id.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import id.esseckers.pursuitofwind.core.refresh.RefreshStatus
 import id.esseckers.pursuitofwind.core.resources.Res
@@ -7,6 +8,9 @@ import id.esseckers.pursuitofwind.core.resources.error_network
 import id.esseckers.pursuitofwind.core.resources.spot_no_forecast
 import id.esseckers.pursuitofwind.core.ui.DayLabel
 import id.esseckers.pursuitofwind.data.model.AppError
+import id.esseckers.pursuitofwind.data.model.WindUnit
+import id.esseckers.pursuitofwind.engine.model.Bearing
+import id.esseckers.pursuitofwind.engine.model.WindSpeed
 import id.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import id.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
 import id.esseckers.pursuitofwind.feature.spotdetail.SUNDAY
@@ -213,5 +217,20 @@ class SpotDetailStateMapperTest {
         val content = assertIs<Content.Ready>(state { it.copy(selection = Selection.Hour(at(SATURDAY, 10))) }.content)
 
         assertEquals(at(SATURDAY, 10), content.selected.start)
+    }
+
+    @Test
+    fun `the wind over the map is the one of the selected hour in the rider's unit and at the spot's time`() {
+        val ready = state()
+        val opened = assertIs<Content.Ready>(ready.content)
+        val later = assertIs<Content.Ready>(SpotDetailStateMapper.select(ready, Selection.Hour(at(SATURDAY, 15))).content)
+
+        // The screen opens at the first hour worth riding.
+        assertEquals(
+            MapWindUi(from = Bearing(240.0), speed = WindSpeed.knots(18.0), unit = WindUnit.KNOTS, time = "13:00"),
+            opened.map.wind,
+        )
+        assertEquals(MapWindUi(from = Bearing(240.0), speed = WindSpeed.knots(22.0), unit = WindUnit.KNOTS, time = "15:00"), later.map.wind)
+        assertEquals(opened.map, later.map.copy(wind = opened.map.wind), "Only the wind changes with the hour")
     }
 }

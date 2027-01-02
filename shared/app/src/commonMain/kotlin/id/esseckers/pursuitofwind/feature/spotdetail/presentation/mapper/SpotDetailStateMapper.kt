@@ -1,6 +1,7 @@
 package id.esseckers.pursuitofwind.feature.spotdetail.presentation.mapper
 
 import id.esseckers.pursuitofwind.core.map.MapCameraUi
+import id.esseckers.pursuitofwind.core.map.MapWindUi
 import id.esseckers.pursuitofwind.core.map.SpotMapUi
 import id.esseckers.pursuitofwind.core.refresh.RefreshNoticeMapper
 import id.esseckers.pursuitofwind.core.refresh.RefreshStatus
@@ -66,7 +67,8 @@ internal object SpotDetailStateMapper {
 
     /**
      * [state] with the hour [selection] points to. Only the selection changed, so the engine's answer and the chart stay
-     * and only that hour is worked out; without a chart on screen, everything is computed as by [map].
+     * and only that hour is worked out, with its wind on the map; without a chart on screen, everything is computed as by
+     * [map].
      */
     fun select(
         state: SpotDetailState,
@@ -76,7 +78,11 @@ internal object SpotDetailStateMapper {
         val content = state.content as? Content.Ready
         val forecast = state.evaluation?.let { forecastOf(inputs, it) }
         if (content == null || forecast == null) return map(inputs)
-        return state.copy(inputs = inputs, content = content.copy(selected = forecast.details(forecast.indexOf(selection))))
+        val index = forecast.indexOf(selection)
+        return state.copy(
+            inputs = inputs,
+            content = content.copy(map = content.map.copy(wind = forecast.wind(index)), selected = forecast.details(index)),
+        )
     }
 
     /** The chart's forecast for [inputs] from an [evaluation] already made; null without a profile or a time. */
@@ -93,23 +99,29 @@ internal object SpotDetailStateMapper {
         forecast: SpotForecastMapper,
         spot: Spot,
         inputs: SpotDetailInputs,
-    ): Content.Ready =
-        Content.Ready(
+    ): Content.Ready {
+        val index = forecast.indexOf(inputs.selection)
+        return Content.Ready(
             day = forecast.day,
-            map = preview(spot),
+            map = preview(spot, forecast.wind(index)),
             chart = forecast.chart(),
-            selected = forecast.details(forecast.indexOf(inputs.selection)),
+            selected = forecast.details(index),
             nowOffset = forecast.nowOffset,
         )
+    }
 
-    /** The map preview: the spot's pin with the arrow to its water, close enough to see the beach. */
-    private fun preview(spot: Spot): SpotMapUi =
+    /** The map preview: the spot's pin with the arrow to its water, close enough to see the beach, and the [wind] over them. */
+    private fun preview(
+        spot: Spot,
+        wind: MapWindUi,
+    ): SpotMapUi =
         SpotMapUi(
             pin = spot.location,
             water = spot.water,
             sectors = DecisionEngine.sectorsFacing(spot.water),
             start = MapCameraUi(spot.location, MapCameraUi.SPOT_ZOOM),
             preview = true,
+            wind = wind,
         )
 
     /**

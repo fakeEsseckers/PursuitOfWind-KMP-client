@@ -17,6 +17,8 @@ import id.esseckers.pursuitofwind.data.model.Outcome
 import id.esseckers.pursuitofwind.engine.model.ForecastHour
 import id.esseckers.pursuitofwind.engine.model.SpotId
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
 
@@ -33,6 +35,14 @@ public class ForecastRepository internal constructor(
     /** The cached hours of [spotId], oldest first. */
     public fun forecast(spotId: SpotId): Flow<Cached<List<ForecastHour>>> =
         sync.cached(SyncKeys.forecast(spotId.value), forecasts.hours(spotId.value).map { list -> list.map { it.toForecastHour() } })
+
+    /** [forecast] of each of [spotIds] together; emits again when one of them changes. */
+    public fun forecastsOf(spotIds: List<SpotId>): Flow<Map<SpotId, Cached<List<ForecastHour>>>> =
+        if (spotIds.isEmpty()) {
+            flowOf(emptyMap())
+        } else {
+            combine(spotIds.map { id -> forecast(id).map { id to it } }) { it.toMap() }
+        }
 
     /**
      * Replaces the cached forecast of [spotId] with [hours] hours from the start of the current hour. A forecast is for a

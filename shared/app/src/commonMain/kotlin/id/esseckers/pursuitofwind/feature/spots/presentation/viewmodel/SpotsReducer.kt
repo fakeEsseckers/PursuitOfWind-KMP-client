@@ -25,6 +25,10 @@ internal object SpotsReducer : Reducer<SpotsState, SpotsResult> {
                     inputs.with(result.choice)
                 }
 
+                is SpotsResult.WindChanged -> {
+                    inputs.copy(winds = result.winds)
+                }
+
                 SpotsResult.Arrived -> {
                     inputs.copy(arriving = true)
                 }

@@ -25,8 +25,9 @@ internal interface SpotMap {
      * so (`true`), or says there is none (`false`) after a short wait.
      *
      * A [SpotMapUi.preview] is a picture: no gestures, no controls, no position, nothing to tap; only the map's credits
-     * stay, unless it is too small for them ([SpotMapUi.credits]), and only [onBaseMap] is answered. The caller gives
-     * it its size and the click that goes with it.
+     * stay, unless it is too small for them ([SpotMapUi.credits]), and only [onBaseMap] is answered. Its
+     * [SpotMapUi.wind] streams over the map, under the pin's shore ([WindStreams]). The caller gives it its size, the
+     * click that goes with it and the wind in words ([MapPreview]).
      */
     @Composable
     fun Show(

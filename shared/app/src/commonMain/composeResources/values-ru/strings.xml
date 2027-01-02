@@ -159,6 +159,11 @@
     <string name="details_wind">%1$s, порывы %2$s, ветер %3$s</string>
     <string name="details_temperature">%1$d °C</string>
 
+    <!-- The wind over the small map of a spot: %1$s is "21 уз", %2$s where it comes from -->
+    <string name="map_wind">%2$s %1$s</string>
+    <string name="map_wind_at">%1$s, %2$s</string>
+    <string name="map_wind_now">Ветер сейчас: %1$s</string>
+
     <!-- Where the wind comes from -->
     <string name="compass_n_long">северный</string>
     <string name="compass_ne_long">северо-восточный</string>

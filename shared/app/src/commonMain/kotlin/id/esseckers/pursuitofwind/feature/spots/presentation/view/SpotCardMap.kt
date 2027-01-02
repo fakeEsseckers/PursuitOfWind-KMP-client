@@ -47,10 +47,10 @@ import id.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsIntent
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Where the spot is, at the top of its card: a small map with a pin in its middle. A tap on it opens the spot's forecast.
- * The switch on it takes the spot into the daily forecast or out of it. The map stands still, in dark colors in the dark
- * theme, and too small to name its sources: the map of the spot's screen does. Without a connection a quiet strip with
- * the pin takes its place.
+ * Where the spot is, at the top of its card: a small map with a pin in its middle and the wind there now over it. A tap
+ * on it opens the spot's forecast. The switch on it takes the spot into the daily forecast or out of it. The map stands
+ * still, in dark colors in the dark theme, and too small to name its sources: the map of the spot's screen does. Without
+ * a connection a quiet strip with the pin takes its place.
  */
 @Composable
 internal fun SpotCardMap(
@@ -70,6 +70,7 @@ internal fun SpotCardMap(
                     preview = true,
                     dark = MaterialTheme.colorScheme.background.luminance() < DARK_LUMINANCE,
                     credits = false,
+                    wind = spot.wind,
                 ),
             map = map,
             baseMapFailed = baseMapFailed,

@@ -1,5 +1,6 @@
 package id.esseckers.pursuitofwind.feature.spots.presentation.model
 
+import id.esseckers.pursuitofwind.core.map.MapWindUi
 import id.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import id.esseckers.pursuitofwind.data.model.GeoPoint
 import id.esseckers.pursuitofwind.engine.model.SpotId
@@ -60,9 +61,9 @@ internal data class RemovalUi(
 )
 
 /**
- * A spot as the tab shows it: where it is on its small map, and whether Today counts it ([inForecast]). [saving] is true
- * while a change the rider made has not reached the cache yet, [restoring] while the spot comes back after "Undo";
- * [drive] changes in steps while [canShorten] or [canLengthen].
+ * A spot as the tab shows it: where it is on its small map with the [wind] there now, null without a forecast of this hour,
+ * and whether Today counts it ([inForecast]). [saving] is true while a change the rider made has not reached the cache
+ * yet, [restoring] while the spot comes back after "Undo"; [drive] changes in steps while [canShorten] or [canLengthen].
  */
 internal data class MySpotUi(
     val id: SpotId,
@@ -74,4 +75,5 @@ internal data class MySpotUi(
     val canLengthen: Boolean,
     val saving: Boolean,
     val restoring: Boolean,
+    val wind: MapWindUi? = null,
 )

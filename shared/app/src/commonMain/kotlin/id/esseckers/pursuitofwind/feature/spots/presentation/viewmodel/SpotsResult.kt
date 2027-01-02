@@ -1,5 +1,6 @@
 package id.esseckers.pursuitofwind.feature.spots.presentation.viewmodel
 
+import id.esseckers.pursuitofwind.core.map.MapWindUi
 import id.esseckers.pursuitofwind.data.model.AppError
 import id.esseckers.pursuitofwind.data.model.Cached
 import id.esseckers.pursuitofwind.data.model.ForecastChoice
@@ -12,6 +13,11 @@ import id.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsTab
 internal sealed interface SpotsResult {
     data class DataChanged(
         val choice: ForecastChoice,
+    ) : SpotsResult
+
+    /** The wind at the spots now, for those that have a forecast of this hour. */
+    data class WindChanged(
+        val winds: Map<SpotId, MapWindUi>,
     ) : SpotsResult
 
     /** The rider came to the tab; the spots follow. */

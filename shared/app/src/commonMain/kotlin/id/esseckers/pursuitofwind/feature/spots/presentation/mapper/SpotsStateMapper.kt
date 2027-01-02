@@ -50,7 +50,7 @@ internal object SpotsStateMapper {
         val listed =
             cached
                 .filter { it.id !in inputs.removing }
-                .map { spotUi(it, inForecast = it.id !in inputs.leftOut, edit = inputs.edits[it.id]) }
+                .map { spotUi(it, inForecast = it.id !in inputs.leftOut, edit = inputs.edits[it.id]).copy(wind = inputs.winds[it.id]) }
         // A spot coming back after "Undo" shows at once, in its place by name, until the cache holds the one added for it,
         // which has another id.
         val returning =

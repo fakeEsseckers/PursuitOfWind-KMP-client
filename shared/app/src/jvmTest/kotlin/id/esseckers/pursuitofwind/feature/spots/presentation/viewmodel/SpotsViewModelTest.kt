@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import id.esseckers.pursuitofwind.app.di.followStorage
+import id.esseckers.pursuitofwind.core.map.MapWindUi
 import id.esseckers.pursuitofwind.core.resources.Res
 import id.esseckers.pursuitofwind.core.resources.error_network
 import id.esseckers.pursuitofwind.core.ui.Step
@@ -16,11 +17,17 @@ import id.esseckers.pursuitofwind.data.fake.NetworkMode
 import id.esseckers.pursuitofwind.data.model.ForecastChoice
 import id.esseckers.pursuitofwind.data.model.GeoPoint
 import id.esseckers.pursuitofwind.data.repository.AccountRepository
+import id.esseckers.pursuitofwind.data.repository.ForecastRepository
+import id.esseckers.pursuitofwind.data.repository.ProfileRepository
 import id.esseckers.pursuitofwind.data.repository.SpotRepository
+import id.esseckers.pursuitofwind.engine.DecisionEngine
+import id.esseckers.pursuitofwind.engine.model.ForecastHour
 import id.esseckers.pursuitofwind.engine.model.SpotId
 import id.esseckers.pursuitofwind.feature.spotdetail.NORDSTRAND
 import id.esseckers.pursuitofwind.feature.spotdetail.SATURDAY
+import id.esseckers.pursuitofwind.feature.spotdetail.alex
 import id.esseckers.pursuitofwind.feature.spotdetail.at
+import id.esseckers.pursuitofwind.feature.spotdetail.nordstrand
 import id.esseckers.pursuitofwind.feature.spots.domain.entity.RemovedSpot
 import id.esseckers.pursuitofwind.feature.spots.domain.repository.SpotsRepository
 import id.esseckers.pursuitofwind.feature.spots.presentation.model.MySpotUi
@@ -99,7 +106,7 @@ class SpotsViewModelTest {
     private fun viewModel(): SpotsViewModel =
         ViewModelProvider.create(
             viewModels,
-            viewModelFactory { initializer { SpotsViewModel(repository = koin.get()) } },
+            viewModelFactory { initializer { SpotsViewModel(repository = koin.get(), clock = clock) } },
         )[
             SpotsViewModel::class,
         ]
@@ -539,6 +546,34 @@ class SpotsViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @Test
+    fun `the wind now shows on a spot with a cached forecast and follows the clock into the next hour`() =
+        runTest(dispatcher) {
+            twoSpots()
+            koin.get<ProfileRepository>().save(alex()).value()
+            spots.refresh().value()
+            val forecasts = koin.get<ForecastRepository>()
+            forecasts.refresh(saltLagoon).value()
+            val hours = forecasts.forecast(saltLagoon).first().value
+
+            viewModel().state.test(timeout = TURBINE_TIMEOUT) {
+                val now = awaitState { state -> state.spots().any { it.wind != null } }
+                clock.advanceBy(1.hours)
+                val later = awaitState { it.spots().isNotEmpty() && it.salt().wind != now.salt().wind }
+
+                assertEquals(windOf(hours[0]), now.salt().wind)
+                assertEquals(windOf(hours[1]), later.salt().wind)
+                assertEquals(listOf(null), now.spots().filter { it.id != saltLagoon }.map { it.wind }, "Only the lagoon has a forecast")
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    /** What the spot's own screen shows for [hour]. */
+    private fun windOf(hour: ForecastHour): MapWindUi {
+        val wind = DecisionEngine.evaluateHour(hour, alex().rider, nordstrand().toSpotConfig()).wind
+        return MapWindUi(from = wind.bearing, speed = wind.mean, unit = alex().windUnit)
+    }
 
     @Test
     fun `the app graph creates the view model of the Spots tab`() =

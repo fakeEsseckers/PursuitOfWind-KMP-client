@@ -7,32 +7,16 @@ import id.esseckers.pursuitofwind.core.resources.Res
 import id.esseckers.pursuitofwind.core.resources.chart_hour
 import id.esseckers.pursuitofwind.core.resources.chart_window_session
 import id.esseckers.pursuitofwind.core.resources.chart_window_short
-import id.esseckers.pursuitofwind.core.resources.compass_e_long
-import id.esseckers.pursuitofwind.core.resources.compass_n_long
-import id.esseckers.pursuitofwind.core.resources.compass_ne_long
-import id.esseckers.pursuitofwind.core.resources.compass_nw_long
-import id.esseckers.pursuitofwind.core.resources.compass_s_long
-import id.esseckers.pursuitofwind.core.resources.compass_se_long
-import id.esseckers.pursuitofwind.core.resources.compass_sw_long
-import id.esseckers.pursuitofwind.core.resources.compass_w_long
-import id.esseckers.pursuitofwind.core.resources.wind_single
 import id.esseckers.pursuitofwind.core.ui.Compass
 import id.esseckers.pursuitofwind.core.ui.DayLabel
+import id.esseckers.pursuitofwind.core.ui.compassWords
 import id.esseckers.pursuitofwind.core.ui.dayLabel
 import id.esseckers.pursuitofwind.core.ui.windUnitLabel
 import id.esseckers.pursuitofwind.data.model.WindUnit
 import id.esseckers.pursuitofwind.engine.model.Verdict
 import id.esseckers.pursuitofwind.feature.spotdetail.presentation.model.ChartHourUi
 import id.esseckers.pursuitofwind.feature.spotdetail.presentation.model.HourWindow
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-
-/** `18 kn`. */
-@Composable
-internal fun windText(
-    value: Int,
-    unit: WindUnit,
-): String = stringResource(Res.string.wind_single, value, stringResource(windUnitLabel(unit)))
 
 /**
  * The words every hour of the chart shares: the wind [unit], the names of its [days], the [compass] directions, the
@@ -88,16 +72,3 @@ internal fun hourDescription(
         HourWindow.TOO_SHORT -> "$description, ${words.tooShort}"
     }
 }
-
-/** `from the northwest`, for screen readers. */
-internal fun compassWords(compass: Compass): StringResource =
-    when (compass) {
-        Compass.N -> Res.string.compass_n_long
-        Compass.NE -> Res.string.compass_ne_long
-        Compass.E -> Res.string.compass_e_long
-        Compass.SE -> Res.string.compass_se_long
-        Compass.S -> Res.string.compass_s_long
-        Compass.SW -> Res.string.compass_sw_long
-        Compass.W -> Res.string.compass_w_long
-        Compass.NW -> Res.string.compass_nw_long
-    }

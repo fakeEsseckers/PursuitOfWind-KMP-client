@@ -1,5 +1,6 @@
 package id.esseckers.pursuitofwind.feature.spots.presentation.mapper
 
+import id.esseckers.pursuitofwind.core.map.MapWindUi
 import id.esseckers.pursuitofwind.core.refresh.RefreshNotice
 import id.esseckers.pursuitofwind.core.refresh.RefreshStatus
 import id.esseckers.pursuitofwind.core.resources.Res
@@ -8,7 +9,10 @@ import id.esseckers.pursuitofwind.core.ui.SPOT_DRIVE_STEPS
 import id.esseckers.pursuitofwind.data.model.AppError
 import id.esseckers.pursuitofwind.data.model.Cached
 import id.esseckers.pursuitofwind.data.model.Spot
+import id.esseckers.pursuitofwind.data.model.WindUnit
+import id.esseckers.pursuitofwind.engine.model.Bearing
 import id.esseckers.pursuitofwind.engine.model.SpotId
+import id.esseckers.pursuitofwind.engine.model.WindSpeed
 import id.esseckers.pursuitofwind.feature.spots.domain.entity.RemovedSpot
 import id.esseckers.pursuitofwind.feature.spots.presentation.model.RemovalUi
 import id.esseckers.pursuitofwind.feature.spots.presentation.model.SpotsInputs
@@ -188,5 +192,14 @@ class SpotsStateMapperTest {
         assertTrue(SpotsStateMapper.map(inputs(nordstrand)).showsAddSpot)
         assertTrue(SpotsStateMapper.map(failed).showsAddSpot)
         assertFalse(SpotsStateMapper.map(inputs()).showsAddSpot)
+    }
+
+    @Test
+    fun `each spot has its own wind and one without a forecast of this hour has none`() {
+        val west = MapWindUi(from = Bearing(270.0), speed = WindSpeed.knots(21.0), unit = WindUnit.KNOTS)
+
+        val spots = inputs(lakeWeiss, nordstrand).copy(winds = mapOf(nordstrand.id to west)).spots()
+
+        assertEquals(listOf(null, west), spots.map { it.wind })
     }
 }

@@ -115,7 +115,11 @@ internal class MapLibreSpotMap(
                 interactions = interactions,
                 uiOptions = if (map.preview) previewOptions else MapUiOptions.Standard,
                 overlay = {
+                    // Under the credits, the pin and the shore, which stay readable.
+                    currentMap.wind?.let { WindStreams(it, onDark = map.dark, modifier = Modifier.matchParentSize()) }
                     include(map.ornaments())
+                    // The layers of the map lie under everything drawn here, so the pin of a picture is drawn here too.
+                    currentMap.pin?.takeIf { map.preview }?.let { PinDot(colors.pin, colors.outline, Modifier.placedAt(it.toPosition())) }
                     Shore(currentMap, state, colors)
                 },
             )
@@ -214,7 +218,7 @@ private data class MapColors(
 
 /**
  * The pin of the spot being placed under the markers, so a marker on top of the pin stays tappable, and the
- * rider's position ([location]) when the screen shows it.
+ * rider's position ([location]) when the screen shows it. A picture has its pin in the overlay ([PinDot]).
  */
 @Composable
 @MaplibreComposable
@@ -225,15 +229,15 @@ private fun SpotLayers(
     location: LocationState,
 ) {
     val pin = map.pin
-    if (pin != null) {
+    if (pin != null && !map.preview) {
         val point = rememberGeoJsonSource(points(listOf(pin to JsonObject(emptyMap()))))
         CircleLayer(
             id = "spot-pin",
             source = point,
             color = const(colors.pin),
-            radius = const(9.dp),
+            radius = const(PIN_RADIUS),
             strokeColor = const(colors.outline),
-            strokeWidth = const(2.dp),
+            strokeWidth = const(PIN_OUTLINE),
         )
     }
     // The rider's own position, under the spots so that a spot next to it stays tappable.
