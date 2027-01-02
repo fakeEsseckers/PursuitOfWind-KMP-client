@@ -27,6 +27,11 @@ android {
         // these defaults. Google Play refuses an upload whose versionCode it has seen.
         versionCode = providers.gradleProperty("pursuitofwind.versionCode").map(String::toInt).getOrElse(1)
         versionName = providers.gradleProperty("pursuitofwind.version").getOrElse("0.1.0")
+        // The map's engine has no 32-bit x86 build, while other libraries have one. Left to themselves they would let
+        // Google Play offer the app to such a device, where no map would open.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
     }
 
     buildFeatures {

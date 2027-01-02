@@ -2,11 +2,11 @@
 
 [Русский](privacy-policy.ru.md)
 
-In force since: TODO_DATE
+In force since: 2 January 2027
 
 ## Who is responsible for the data
 
-The developer of the Pursuit Of Wind app, named on its page in the app store. The address for any question about the data: TODO_EMAIL.
+The developer of the Pursuit Of Wind app, named on its page in the app store. The address for any question about the data: pursuitofwind.support@gmail.com.
 
 ## In short
 
@@ -33,7 +33,7 @@ What the server keeps are the coordinates of the spot you marked yourself. Every
 
 ## Who receives data
 
-- **Railway** hosts the server and the database. Where they are kept: TODO_REGION.
+- **Railway** hosts the server and the database. Where they are kept: Virginia, USA.
 - **Open-Meteo** receives from our server the coordinates of a place, rounded to a hundredth of a degree (about a kilometre), without anything about whose spot it is.
 - **OpenFreeMap** provides the map, including the small maps of your spots. The phone asks it directly, so the service sees the IP address and the parts of the map shown on the screen.
 - **Google Maps** opens when you press "Route". Google receives the spot's coordinates, and its own rules apply from there.
@@ -55,7 +55,7 @@ When you press "Share", the message goes through the app you choose. It holds th
 
 **If the app is no longer on the phone,** there are two ways:
 
-- Write to TODO_EMAIL with the subject "Delete account" and give the name and the rough place of one or two of your spots. The account has no name and no e-mail address in it, so we look for it by its spots.
+- Write to pursuitofwind.support@gmail.com with the subject "Delete account" and give the name and the rough place of one or two of your spots. The account has no name and no e-mail address in it, so we look for it by its spots.
 - On Android you can install the app again on the same phone: usually the account comes back, and you can delete it in Profile.
 
 Once we have your letter, we will delete the account within 30 days and answer you. Removing the app from the phone does not delete the account by itself.
@@ -64,7 +64,7 @@ What stays after the deletion is the server's log, for no longer than 30 days, a
 
 ## Your rights
 
-You can correct and delete your data in the app itself. To learn what is kept about you, or to ask a question, write to TODO_EMAIL. If it is about your account, give the name and the rough place of one or two spots, so that we can find it.
+You can correct and delete your data in the app itself. To learn what is kept about you, or to ask a question, write to pursuitofwind.support@gmail.com. If it is about your account, give the name and the rough place of one or two spots, so that we can find it.
 
 ## Changes
 
